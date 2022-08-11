@@ -1,4 +1,4 @@
-CleanProcessTradePlanningToolUSA/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -6,7 +6,8 @@ __pycache__/
 
 # C extensions
 *.so
-
+*.xlsx
+*.xlsm
 # Distribution / packaging
 .Python
 build/
