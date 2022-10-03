@@ -8,6 +8,8 @@ __pycache__/
 *.so
 *.xlsx
 *.xlsm
+
+requirements.txt
 # Distribution / packaging
 .Python
 build/
