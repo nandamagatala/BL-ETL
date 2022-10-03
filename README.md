@@ -1,1 +1,1 @@
-# Azure functions for data cleaning process
+# Scripts for data cleaning process
