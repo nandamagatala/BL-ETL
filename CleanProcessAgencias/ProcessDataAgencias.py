@@ -69,12 +69,11 @@ class GlobalLog:
         self.add_log(msg, False, "info", optExcInfo)
         
 class CleanProcess():
-    def __init__(self, path, connection_string, in_container, out_container, result_container, actual_date, globallog):
+    def __init__(self, path, connection_string, in_container, out_container, actual_date, globallog):
         self.path = path
         self.dl_connection = connection_string
         self.in_container = in_container
         self.out_container = out_container
-        self.result_container = result_container
         self.actual_date = actual_date
         self.file = ""
         self.globallog = globallog
@@ -111,14 +110,13 @@ def transformData():
     dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('IN_CONTAINER')
     out_container = os.environ.get('OUT_CONTAINER')
-    result_container = os.environ.get('RESULT_CONTAINER')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file =  in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/AGENCIES.xlsx'
+    path_file =  in_container + '/' + path + actual_date + '/AGENCIES.xlsx'
     log = GlobalLog(path_file, actual_date, 'Agencias', dl_connection, log_container, log_file)
 
-    clean_process = CleanProcess(path, dl_connection, in_container, out_container, result_container, actual_date, log)
+    clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
     
     clean_process.extractFileSharepoint(path_file)
     clean_process.processData()
