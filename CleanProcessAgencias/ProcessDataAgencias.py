@@ -118,7 +118,9 @@ def transformData():
 
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
     
+    log.info('Inicio de Procesamiento Sharepoint', ignore=False)
     clean_process.extractFileSharepoint(path_file)
     clean_process.processData()
+    log.info('Fin de Procesamiento Sharepoint', ignore=False)
     
 transformData()
