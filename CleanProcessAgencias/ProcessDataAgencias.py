@@ -114,7 +114,7 @@ def transformData():
     log_file =  os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file =  in_container + '/' + path + actual_date + '/AGENCIES.xlsx'
-    log = GlobalLog(path_file, actual_date, 'Agencias', dl_connection, log_container, log_file)
+    log = GlobalLog('AGENCIES.xlsx', actual_date, 'Agencias', dl_connection, log_container, log_file)
 
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
     
