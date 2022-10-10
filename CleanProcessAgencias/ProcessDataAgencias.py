@@ -121,7 +121,7 @@ class CleanProcess():
                 "Real o Proyeccion":"real_proyection"
             }
 
-            df.rename(columns=columns)
+            df = df.rename(columns=columns)
 
             blob_service_client = BlobServiceClient.from_connection_string(
                 self.dl_connection)
