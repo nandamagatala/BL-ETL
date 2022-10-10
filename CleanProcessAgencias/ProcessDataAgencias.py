@@ -100,7 +100,7 @@ class CleanProcess():
             # Process to save data in zona-procesados
             df_parquet = df.to_parquet(index=False)
             
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + str(date.today().year) + '/' + str(date.today().month) + '/AGENCIES.parquet'))
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/AGENCIES.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
             self.globallog.error(f'Error al procesar Agencias', optExcInfo = sys.exc_info())
