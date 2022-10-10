@@ -117,8 +117,8 @@ class CleanProcess():
                 "Periodicidad":"periodicity",
                 "Free press":"free_press",
                 "Sampling contacts":"sampling_contacts",
-                "Fcha":"date",
-                "Real o Proyeccion":"real_proyection"
+                "Fecha":"date",
+                "Real o Proyección":"real_proyection"
             }
 
             df = df.rename(columns=columns)
