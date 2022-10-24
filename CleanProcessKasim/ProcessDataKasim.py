@@ -1,4 +1,6 @@
+# Databricks notebook source
 import pandas as pd
+import numpy as np
 import io
 import os
 import sys
@@ -10,6 +12,8 @@ from azure.storage.blob import BlobClient, BlobServiceClient
 from office365.runtime.auth.authentication_context import AuthenticationContext
 from office365.sharepoint.client_context import ClientContext
 from office365.sharepoint.files.file import File
+
+# COMMAND ----------
 
 class GlobalLog:
 
@@ -70,84 +74,8 @@ class GlobalLog:
         if ignore:
             return
         self.add_log(msg, False, "info", optExcInfo)
-        
-class CleanProcess():
-    def __init__(self, path, connection_string, in_container, out_container, result_container, actual_date, data_dictionary, data_aop_fcst, globallog):
-        self.path = path
-        self.dl_connection = connection_string
-        self.in_container = in_container
-        self.out_container = out_container
-        self.result_container = result_container
-        self.actual_date = actual_date
-        self.data_dictionary = data_dictionary
-        self.data_aop_fcst = data_aop_fcst
-        self.file = ""
-        self.globallog = globallog
-    
-    def extractFileSharepoint(self, path_file):
-        try:
-            path_file = path_file.replace((self.in_container + '/'),'')
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name = self.in_container,  blob_name=path_file)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            self.file = bytes_data
-        except Exception as e:
-            self.globallog.error(f'Error al obtener el documento del container zona-crudos', optExcInfo = sys.exc_info())
-            
-    def processDataKasim(self):
-        try:
-            # revisar los datos de la hoja extra
-            df_trend = pd.read_excel(self.file, sheet_name=0, usecols='D:Q', names=['sku','sku_description','january','february','march','april','may','june','july','august','september','october','november','december'])
-            df_input = pd.read_excel(self.file, sheet_name=2, usecols='A:C', names=['sku','sku_description','january','february','march','april','may','june','july','august','september','october','november','december'])
-            df_trend = pd.concat([df_trend, df_input], axis=0)
-            df_trend = df_trend.dropna(subset=["sku"])
-            df_trend['ingest_date'] = pd.to_datetime(self.actual_date)
-            
-            df_csv = df_trend.to_csv(index=False)
-            
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'kasim/' + str(date.today().year) + '/9/1' + '/' + 'Kasim.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla Kasim', optExcInfo = sys.exc_info())
-        
-    def processDictionary(self):
-        try:
-            df_dictionary = pd.read_excel(self.data_dictionary, sheet_name=1, usecols="A:F")
-            
-            df_csv = df_dictionary.to_csv(index=False)
-            
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'dictionary/' + str(date.today().year) + '/9/1' + '/' + 'Dictionary.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla Dictionary', optExcInfo = sys.exc_info())
-            
-    def processAOP(self):
-        try:
-            df_aop = pd.read_excel(self.data_dictionary, sheet_name=0, names=['sku_description', 'jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'])
-            
-            df_csv = df_aop.to_csv(index=False)
-            
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'aop/' + str(date.today().year) + '/9/1' + '/' + 'AOP.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla AOP', optExcInfo = sys.exc_info())
-        
-    def processFCST(self):
-        try:
-            df_fcst = pd.read_excel(self.data_aop_fcst, sheet_name=1, names=['sku_description', 'jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'])
-            
-            df_csv = df_fcst.to_csv(index=False)
-            
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'fcst/' + str(date.today().year) + '/9/1' + '/' + 'FCST.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla FCST', optExcInfo = sys.exc_info())
 
+# COMMAND ----------
 
 class GetDictionary():
     def __init__(self, url, client_id, client_secret, file_url, file_name, globallog):
@@ -161,7 +89,7 @@ class GetDictionary():
     def connectSharepoint(self):
         try:
             self.GLOBALLOG.info('Credenciales de sharepoint')
-            auth = AuthenticationContext(authority_url=self.url)
+            auth = AuthenticationContext(self.url)
             auth.acquire_token_for_app(client_id=self.client_id, client_secret=self.client_secret)
             return auth
         except Exception as e:
@@ -194,6 +122,146 @@ def get_file_sharepoint(url, client_id, client_secret, file_url, file_name, log)
 
     return bytes_data
         
+
+# COMMAND ----------
+
+class CleanProcess():
+    def __init__(self, path, connection_string, in_container, out_container, actual_date, data_dictionary, data_aop_fcst_hist, globallog):
+        self.path = path
+        self.dl_connection = connection_string
+        self.in_container = in_container
+        self.out_container = out_container
+        self.actual_date = actual_date
+        self.data_dictionary = data_dictionary
+        self.data_aop_fcst_hist = data_aop_fcst_hist
+        self.file = ""
+        self.globallog = globallog
+    
+    def extractFileSharepoint(self, path_file):
+        try:
+            path_file = path_file.replace((self.in_container + '/'),'')
+            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name = self.in_container,  blob_name=path_file)
+            blob_data = blob_client.download_blob()
+            bytes_data = io.BytesIO()
+            blob_data.download_to_stream(bytes_data)
+            self.file = bytes_data
+        except Exception as e:
+            self.globallog.error(f'Error al obtener el documento del container zona-crudos', optExcInfo = sys.exc_info())
+            
+    def processDataKasim(self):
+        try:
+            df_trend = pd.read_excel(self.file, sheet_name=0, usecols='D:Q', names=['sku','sku_description','january','february','march','april','may','june','july','august','september','october','november','december'])
+            df_input = pd.read_excel(self.file, sheet_name=2, usecols='A:C', names=['month','days_elapsed','business_days'])
+            
+            df_trend['year'] = date.today().year
+            df_trend['month'] = df_input['month'][0]
+            df_trend['days_elapsed'] = df_input['days_elapsed'][0]
+            df_trend['business_days'] = df_input['business_days'][0]
+            
+            df_trend = df_trend.dropna(subset=["sku"])
+            df_trend['year'] = date.today().year
+            df_trend = df_trend.reset_index(drop=True)
+            
+            return df_trend
+        except Exception as e:
+            self.globallog.error(f'Error al procesar la tabla Kasim', optExcInfo = sys.exc_info())
+        
+    def processDictionary(self):
+        try:
+            df_dictionary = pd.read_excel(self.data_dictionary, sheet_name=1, usecols="A:F")
+            
+            return df_dictionary
+        except Exception as e:
+            self.globallog.error(f'Error al procesar la tabla Dictionary', optExcInfo = sys.exc_info())
+            
+    def processHistorical(self):
+        try:
+            df_aux = pd.read_excel(self.data_aop_fcst_hist, None)
+            keysList = list(df_aux.keys())
+            
+            df_hist = pd.DataFrame(columns=['sku_description','january','february','march','april','may','june','july','august','september','october','november','december'])
+            for i in range(3,len(keysList)):
+                df_aux = pd.read_excel(self.data_aop_fcst_hist, sheet_name=i, usecols="A:M", names=['sku_description','january','february','march','april','may','june','july','august','september','october','november','december'])
+                df_aux['year'] = int(keysList[i])
+                df_hist = pd.concat([df_hist, df_aux], ignore_index=True)
+                
+            return df_hist
+        except Exception as e:
+            self.globallog.error(f'Error al procesar la tabla Dictionary', optExcInfo = sys.exc_info())
+            
+    def processAOP(self):
+        try:
+            df_aop = pd.read_excel(self.data_aop_fcst_hist, sheet_name=0, names=['sku_description', 'january_aop','february_aop','march_aop','april_aop','may_aop','june_aop','july_aop','august_aop','september_aop','october_aop','november_aop','december_aop'])
+            df_aop['year'] = date.today().year
+            return df_aop
+        except Exception as e:
+            self.globallog.error(f'Error al procesar la tabla AOP', optExcInfo = sys.exc_info())
+        
+    def processFCST1(self):
+        try:
+            df_fcst = pd.read_excel(self.data_aop_fcst_hist, sheet_name=1, names=['sku_description', 'january_fcst1','february_fcst1','march_fcst1','april_fcst1','may_fcst1','june_fcst1','july_fcst1','august_fcst1','september_fcst1','october_fcst1','november_fcst1','december_fcst1'])
+            df_fcst['year'] = date.today().year
+            
+            return df_fcst
+        except Exception as e:
+            self.globallog.error(f'Error al procesar la tabla FCST', optExcInfo = sys.exc_info())
+            
+    def processFCST2(self):
+        try:
+            df_fcst = pd.read_excel(self.data_aop_fcst_hist, sheet_name=2, names=['sku_description', 'january_fcst2','february_fcst2','march_fcst2','april_fcst2','may_fcst2','june_fcst2','july_fcst2','august_fcst2','september_fcst2','october_fcst2','november_fcst2','december_fcst2'])
+            df_fcst['year'] = date.today().year
+            
+            return df_fcst
+        except Exception as e:
+            self.globallog.error(f'Error al procesar la tabla FCST', optExcInfo = sys.exc_info())
+    
+    def finalTable(self, data_kasim, dictionary, aop, fcst1, fcst2, historical):
+        try:
+            # Fusion between Kasim actual year with AOP
+            df_fusion = data_kasim.merge(aop, how='right', on=['sku_description', 'year'])
+            
+            # Fusion between Kasim actual year with FCST
+            df_fusion = df_fusion.merge(fcst1, how='right', on=['sku_description', 'year'])
+            df_fusion = df_fusion.merge(fcst2, how='right', on=['sku_description', 'year'])
+            
+            # Fusion between Kasim actual year with dictionary about Beliv structure
+            df_fusion = df_fusion.merge(dictionary, how='left', left_on=['sku_description'], right_on=['SKU'])
+            df_fusion = df_fusion.drop(['Codigo', 'SKU'], axis=1)
+            
+            # Processing the historical information
+            historical[['month','days_elapsed','business_days']] = np.nan 
+            historical[['january_aop','february_aop','march_aop','april_aop','may_aop','june_aop','july_aop','august_aop','september_aop','october_aop','november_aop','december_aop']] = np.nan
+            historical[['january_fcst1','february_fcst1','march_fcst1','april_fcst1','may_fcst1','june_fcst1','july_fcst1','august_fcst1','september_fcst1','october_fcst1','november_fcst1','december_fcst1']] = np.nan
+            historical[['january_fcst2','february_fcst2','march_fcst2','april_fcst2','may_fcst2','june_fcst2','july_fcst2','august_fcst2','september_fcst2','october_fcst2','november_fcst2','december_fcst2']] = np.nan
+            
+            historical = historical.merge(dictionary, how='left', left_on=['sku_description'], right_on=['SKU'])
+            historical = historical.drop(['SKU'], axis=1)
+            historical.rename(columns={'Codigo': 'sku'}, inplace=True)
+            
+            # Fusion between the previous fusion with historical data Kasim
+            df_fusion = pd.concat([df_fusion, historical], ignore_index=True)
+            
+            df_fusion.rename(columns={'sku_description':'sku_description_kasim', 'sku':'sku_kasim', 'Trade Investment Tool':'sku_description_beliv', 'SKU_Beliv':'sku_beliv'}, inplace=True)
+            
+            # Reordering the dataframe columns
+            df_fusion = df_fusion[['sku_kasim','sku_description_kasim','sku_description_beliv','sku_beliv','Tamaño','Sabor','january','february','march','april','may','june','july','august','september','october','november','december','year','january_aop','february_aop','march_aop','april_aop','may_aop','june_aop','july_aop','august_aop','september_aop','october_aop','november_aop','december_aop','january_fcst1','february_fcst1','march_fcst1','april_fcst1','may_fcst1','june_fcst1','july_fcst1','august_fcst1','september_fcst1','october_fcst1','november_fcst1','december_fcst1','january_fcst2','february_fcst2','march_fcst2','april_fcst2','may_fcst2','june_fcst2','july_fcst2','august_fcst2','september_fcst2','october_fcst2','november_fcst2','december_fcst2','month','days_elapsed','business_days']]
+            
+            # Date of data processing
+            df_fusion['ingest_date'] = pd.to_datetime(self.actual_date)
+            
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
+            
+            # Process to save data in zona-procesados
+            
+            df_parquet = df_fusion.to_parquet(index=False)
+            
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + str(date.today().year) + "/" + 'kasim' + '.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
+        except Exception as e:
+            self.globallog.error(f'Error al procesar la tabla final', optExcInfo = sys.exc_info())
+
+# COMMAND ----------
+
 def transformData():
     path = os.environ.get('BLOB_BASE_KASIM') 
     dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
@@ -208,22 +276,28 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file =  in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/dlk-reporte_de_ventas_kasim.xlsx'
+    path_file =  in_container + '/' + path + str(date.today().year) + '/' + date.today().strftime("%m") + '/' +  date.today().strftime("%d") + '/dlk-reporte_de_ventas_kasim.xlsx'
     log = GlobalLog(path_file, actual_date, 'Kasim', dl_connection, log_container, log_file)
     
     data_dictionary = get_file_sharepoint(url, client_id, client_secret, file_dictionary_url, 'Diccionario.xlsx', log)
-    data_aop_fcst = get_file_sharepoint(url, client_id, client_secret, file_aop_fcst_url, 'AOP_FCST.xlsx', log)
+    data_aop_fcst_hist = get_file_sharepoint(url, client_id, client_secret, file_aop_fcst_url, 'AOP_FCST_HIST.xlsx', log)
     
     # Process to save data in zona-procesados
     
-    process_data = CleanProcess(path, dl_connection, in_container, out_container, result_container, actual_date, data_dictionary, data_aop_fcst, log)
+    process_data = CleanProcess(path, dl_connection, in_container, out_container, actual_date, data_dictionary, data_aop_fcst_hist, log)
     process_data.extractFileSharepoint(path_file)
-    process_data.processDataKasim()
-    process_data.processDictionary()
-    process_data.processAOP()
-    process_data.processFCST()
+    data_kasim = process_data.processDataKasim()
+    dictionary = process_data.processDictionary()
+    aop = process_data.processAOP()
+    fcst1 = process_data.processFCST1()
+    fcst2 = process_data.processFCST2()
+    historical = process_data.processHistorical()
+    process_data.finalTable(data_kasim, dictionary, aop, fcst1, fcst2, historical)
     
     # Process to save data in zona-resultados
     print("ResultProcess")
-    
+
+
+# COMMAND ----------
+
 transformData()

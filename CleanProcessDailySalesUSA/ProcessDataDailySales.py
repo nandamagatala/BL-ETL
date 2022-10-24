@@ -1,4 +1,5 @@
 import pandas as pd
+import pyarrow as pa
 import io
 import os
 import sys
@@ -69,12 +70,11 @@ class GlobalLog:
         self.add_log(msg, False, "info", optExcInfo)
 
 class CleanProcess():
-    def __init__(self, path, connection_string, in_container, out_container, result_container, actual_date, globallog):
+    def __init__(self, path, connection_string, in_container, out_container, actual_date, globallog):
         self.path = path
         self.dl_connection = connection_string
         self.in_container = in_container
         self.out_container = out_container
-        self.result_container = result_container
         self.actual_date = actual_date
         self.file = ''
         self.globallog = globallog
@@ -94,7 +94,12 @@ class CleanProcess():
         try:
             df = pd.read_excel(self.file, sheet_name=4, usecols='A:Q', names=['dates','customer','business_unit','business_segment','brand','product_brand','product_family','pack_group','division','channel','national_group','group_to','cases','draft_posted','shipped_order','upc','gtin'])
             df.sort_values(by=['dates'])
-            df = df[df['dates']>=(str(date.today().year) + '-'  + str(date.today().month) + "-1")]
+            df = df[(df['dates'].dt.year == date.today().year) & (df['dates'].dt.month==date.today().month)]
+            df = df.astype({'business_segment': 'string'})
+            df = df.astype({'product_brand': 'string'})
+            df = df.astype({'shipped_order': 'string'})
+            df = df.astype({'upc': 'string'})
+            df = df.astype({'gtin': 'string'})
             df = df.reset_index(drop=True)
             
             df['ingest_date'] = pd.to_datetime(self.actual_date)
@@ -103,24 +108,17 @@ class CleanProcess():
             
             # Process to save data in zona-procesados
             
-            df_csv = df.to_csv(index=False)
+            df_parquet = df.to_parquet(index=False)
             
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'daily_sales/' + str(date.today().year) + '/'  + str(date.today().month) + "/1/" + 'DailySales' + '.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
-            
-            # Process to save data in zona-resultados
-            
-            df_csv = df.to_csv(index=False)
-            
-            blob_client = blob_service_client.get_blob_client(container=self.result_container, blob=(self.path + 'daily_sales/' + str(date.today().year) + '/'  + str(date.today().month) + "/1/" + 'DailySales' + '.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'daily_sales/' + str(date.today().year) +'/' + 'DailySales_' + str(date.today().month) + '.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
             
         except Exception as e:
             self.globallog.error(f'Error al procesar la tabla Daily Sales', optExcInfo = sys.exc_info())
         
     def processProductAttributes(self):
         try:
-            df = pd.read_excel(self.file, sheet_name=6, names=['product','material_number','brand','vendor','category','product_segment_group','format','product_group','unit','packaging','individual_selling_unit_size','unit_of_measure','no_of_selling_units_per_case','gallons_per_case','description','item_flavor','upc_12','gtin','case_price_effective','unit_price_effective','cogs'])
+            df = pd.read_excel(self.file, sheet_name=6, names=['product','sku_description','brand','vendor','category','product_segment_group','format','product_group','unit','packaging','individual_selling_unit_size','unit_of_measure','no_of_selling_units_per_case','gallons_per_case','description','item_flavor','upc_12','gtin','case_price_effective','unit_price_effective','cogs'])
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             df = df.drop(labels=0, axis=0)
@@ -129,17 +127,11 @@ class CleanProcess():
             
             # Process to save data in zona-procesados
             
-            df_csv = df.to_csv(index=False)
+            df_parquet = df.to_parquet(index=False)
             
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'product_attributes/' + str(date.today().year) + "/8/10/" + 'ProductAttributes' + '.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
-            
-            # Process to save data in zona-resultados
-            
-            df_csv = df.to_csv(index=False)
-            
-            blob_client = blob_service_client.get_blob_client(container=self.result_container, blob=(self.path + 'product_attributes/' + str(date.today().year) + "/8/10/" + 'ProductAttributes' + '.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'product_attributes/' + str(date.today().year) + "/" + 'ProductAttributes' + '.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
+              
         except Exception as e:
             self.globallog.error(f'Error al procesar la tabla Product Attributes', optExcInfo = sys.exc_info())
         
@@ -150,38 +142,31 @@ class CleanProcess():
             
             # Process to save data from AOP - FCST Cases (zona-procesados)
             
-            df_cases = pd.read_excel(self.file, sheet_name=3, header=20, usecols='Q:AD', skipfooter=13, names=['pack_group','january','february','march','april','may','june','july','august','september','october','november','december','total'])
+            df_cases = pd.read_excel(self.file, sheet_name=3, header=20, usecols='Q:AD', skipfooter=27, names=['pack_group','january','february','march','april','may','june','july','august','september','october','november','december','total'])
             df_cases['ingest_date'] = pd.to_datetime(self.actual_date)
+            df_parquet = df_cases.to_parquet(index=False)
             
-            df_csv = df_cases.to_csv(index=False)
-            
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'aop_fcst_cases/' + str(date.today().year) + "/8/10/" + 'AOP_FCST_Cases' + '.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'aop_fcst_cases/' + str(date.today().year) + "/" + 'AOP_FCST_Cases' + '.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
             
             # Process to save data from AOP - FCST GS USD (zona-procesados)
             
             df_gs_usd = pd.read_excel(self.file, sheet_name=5, header=19, usecols='Q:AE', skipfooter=12, names=['pack_group','gs_usd_per_case','january','february','march','april','may','june','july','august','september','october','november','december','total'])
             df_gs_usd['ingest_date'] = pd.to_datetime(self.actual_date)
+            #print(df_gs_usd)
+            df_parquet = df_gs_usd.to_parquet(index=False)
             
-            df_csv = df_gs_usd.to_csv(index=False)
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'aop_fcst_usd/' + str(date.today().year) + "/" + 'AOP_FCST_GS_USD' + '.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
             
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'aop_fcst_usd/' + str(date.today().year) + "/8/10/" + 'AOP_FCST_GS_USD' + '.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
-            
-            # Process to save information in zona-resultados
-            
-            df_result_aop_fcst = self.processFusionAOPFCST(df_cases, df_gs_usd)
-            
-            df_csv = df_result_aop_fcst.to_csv(index=False)
-            
-            blob_client = blob_service_client.get_blob_client(container=self.result_container, blob=(self.path + 'aop_fcst/' + str(date.today().year) + "/8/10/" + 'AOP_FCST_GS_USD' + '.csv'))
-            blob_client.upload_blob(df_csv, overwrite=True)
+            self.processFusionAOPFCST(df_cases, df_gs_usd)
         except Exception as e:
             self.globallog.error(f'Error al procesar la tabla AOPFCSTCases', optExcInfo = sys.exc_info())
     
     def processFusionAOPFCST(self, df_cases_, df_gs_usd):
         df_cases = df_cases_
         df_cases = df_cases.drop(['total', 'ingest_date'], axis=1)
+        df_cases.drop(df_cases.tail(1).index,inplace=True)
         df_cases = df_cases.melt(id_vars=['pack_group'], var_name = 'date', value_name = 'cases')
         df_cases['date'] = pd.to_datetime(df_cases['date'] + '/' + str(date.today().year), format='%B/%Y')
 
@@ -192,25 +177,26 @@ class CleanProcess():
 
         df_fusion = pd.merge(df_cases, df_usd, how='outer', on=['pack_group', 'date'])
         df_fusion['ingest_date'] = pd.to_datetime(self.actual_date)
-        return df_fusion
+        
+        df_parquet = df_fusion.to_parquet(index=False)
+        
+        blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
+        
+        blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'aop_fcst/' + str(date.today().year) + "/" + 'AOP_FCST' + '.parquet'))
+        blob_client.upload_blob(df_parquet, overwrite=True)
                 
 def transformData():
-        # validation = self.valuesValidation()
-        # if not validation:
-        #     return
-        
         path = os.environ.get('BLOB_BASE_DAILY_SALES_USA')
         dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
         in_container = os.environ.get('IN_CONTAINER')
         out_container = os.environ.get('OUT_CONTAINER')
-        result_container = os.environ.get('RESULT_CONTAINER')
         log_container = os.environ.get('LOG_CONTAINER')
         log_file = os.environ.get('LOG_FILE')
         actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-        path_file =   in_container + '/' + path + + str(date.today().year) + '/' + str(date.today().month) + '/Product_attributes.xlsm'
+        path_file =   in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Product_attributes.xlsm'
         log = GlobalLog(path_file, actual_date, 'Daily Sales', dl_connection, log_container, log_file)
         
-        process_data = CleanProcess(path, dl_connection, in_container, out_container, result_container, actual_date, log)
+        process_data = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
         process_data.extractFileSharepoint(path_file)
         process_data.processDailySales()
         process_data.processProductAttributes()
