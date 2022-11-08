@@ -49,7 +49,7 @@ class GlobalLog:
         self.df = pd.concat([self.df, pd.DataFrame({
                 "timestamp":[str(int(time.time()))],
                 "zona": ["zona-procesados"],
-                "origen": ["Sharepoint"],
+                "origen": ["Correo"],
                 "fuente":[self.fuente],
                 "tipo":[tipo],
                 "archivo":[self.filename if self.filename else "N/A"],
@@ -168,7 +168,7 @@ class CleanProcess():
         
     def processDictionary(self):
         try:
-            df_dictionary = pd.read_excel(self.data_dictionary, sheet_name=1, usecols="A:F")
+            df_dictionary = pd.read_excel(self.data_dictionary, sheet_name=1, usecols="A:J")
             
             return df_dictionary
         except Exception as e:
@@ -191,7 +191,7 @@ class CleanProcess():
             
     def processAOP(self):
         try:
-            df_aop = pd.read_excel(self.data_aop_fcst_hist, sheet_name=0, names=['sku_description', 'january_aop','february_aop','march_aop','april_aop','may_aop','june_aop','july_aop','august_aop','september_aop','october_aop','november_aop','december_aop'])
+            df_aop = pd.read_excel(self.data_aop_fcst_hist, sheet_name=0, names=['sku_description', 'january','february','march','april','may','june','july','august','september','october','november','december'])
             df_aop['year'] = date.today().year
             return df_aop
         except Exception as e:
@@ -199,7 +199,7 @@ class CleanProcess():
         
     def processFCST1(self):
         try:
-            df_fcst = pd.read_excel(self.data_aop_fcst_hist, sheet_name=1, names=['sku_description', 'january_fcst1','february_fcst1','march_fcst1','april_fcst1','may_fcst1','june_fcst1','july_fcst1','august_fcst1','september_fcst1','october_fcst1','november_fcst1','december_fcst1'])
+            df_fcst = pd.read_excel(self.data_aop_fcst_hist, sheet_name=1, names=['sku_description', 'january','february','march','april','may','june','july','august','september','october','november','december'])
             df_fcst['year'] = date.today().year
             
             return df_fcst
@@ -208,31 +208,69 @@ class CleanProcess():
             
     def processFCST2(self):
         try:
-            df_fcst = pd.read_excel(self.data_aop_fcst_hist, sheet_name=2, names=['sku_description', 'january_fcst2','february_fcst2','march_fcst2','april_fcst2','may_fcst2','june_fcst2','july_fcst2','august_fcst2','september_fcst2','october_fcst2','november_fcst2','december_fcst2'])
+            df_fcst = pd.read_excel(self.data_aop_fcst_hist, sheet_name=2, names=['sku_description', 'january','february','march','april','may','june','july','august','september','october','november','december'])
             df_fcst['year'] = date.today().year
             
             return df_fcst
         except Exception as e:
             self.globallog.error(f'Error al procesar la tabla FCST', optExcInfo = sys.exc_info())
     
+    def divisionNumber(self, x, y):
+        if y == 0:
+            return 0
+        return x/y
+    
+    def convesionStandardFormat(self, df_kasim):
+        df_kasim['year2'] = [str(x).split('.')[0] for x in list(df_kasim['year'])]
+        df_kasim = df_kasim.melt(id_vars=['external_sku', 'external_sku_description', 'internal_sku_description', 'internal_sku', 'size', 'flavor', 'package', 'brand', 'ml_per_unit', 'units_per_box', 'year', 'year2','month','days_elapsed','business_days'], var_name = 'sales_date', value_name = 'sales_units')
+        df_kasim['sales_date'] = pd.to_datetime('01/' + df_kasim['sales_date'] + '/' + df_kasim['year2'], format='%d/%B/%Y')
+        df_kasim['sales_cases'] = df_kasim.apply(lambda x: self.divisionNumber(x['sales_units'], x['units_per_box']), axis = 1) 
+        df_kasim['distributor'] = "Kasim"
+        df_kasim['client_code'] = ""
+        df_kasim['client_name'] = ""
+        df_kasim['channel'] = ""
+        df_kasim['category'] = ""
+        df_kasim['sales_cases_c'] = ""
+        df_kasim['relation'] = ""
+        df_kasim['sales'] = np.nan
+        df_kasim['sales_cases_c'] = np.nan
+        df_kasim['location'] = "USA"
+        
+        # Date of data processing
+        df_kasim['report_date'] = pd.to_datetime(self.actual_date)
+        # Reordering the dataframe columns
+        df_kasim = df_kasim[['report_date','distributor','client_code','client_name','channel','category', 'external_sku', 'external_sku_description', 'internal_sku', 'internal_sku_description','location','brand', 'ml_per_unit', 'package', 'flavor', 'units_per_box', 'relation', 'sales', 'sales_units', 'sales_cases', 'sales_cases_c', 'sales_date', 'year']]
+        df_kasim.to_excel('TestNoCBC.xlsx', index=False)
+        return df_kasim
+    
     def finalTable(self, data_kasim, dictionary, aop, fcst1, fcst2, historical):
         try:
-            # Fusion between Kasim actual year with AOP
-            df_fusion = data_kasim.merge(aop, how='right', on=['sku_description', 'year'])
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
+            # Save the data of AOP Kasim
+            df_parquet = aop.to_parquet(index=False)
             
-            # Fusion between Kasim actual year with FCST
-            df_fusion = df_fusion.merge(fcst1, how='right', on=['sku_description', 'year'])
-            df_fusion = df_fusion.merge(fcst2, how='right', on=['sku_description', 'year'])
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'aop_kasim/' + str(date.today().year) + "/" + 'aop_kasim' + '.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
+            
+            # Save the data of FCST1 Kasim
+            df_parquet = fcst1.to_parquet(index=False)
+            
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'fcst1_kasim/' + str(date.today().year) + "/" + 'fcst1_kasim' + '.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
+            
+            # Save the data of FCST2 Kasim
+            df_parquet = fcst2.to_parquet(index=False)
+            
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'fcst2_kasim/' + str(date.today().year) + "/" + 'fcst1_kasim' + '.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
+            
             
             # Fusion between Kasim actual year with dictionary about Beliv structure
-            df_fusion = df_fusion.merge(dictionary, how='left', left_on=['sku_description'], right_on=['SKU'])
+            df_fusion = data_kasim.merge(dictionary, how='left', left_on=['sku_description'], right_on=['SKU'])
             df_fusion = df_fusion.drop(['Codigo', 'SKU'], axis=1)
             
             # Processing the historical information
             historical[['month','days_elapsed','business_days']] = np.nan 
-            historical[['january_aop','february_aop','march_aop','april_aop','may_aop','june_aop','july_aop','august_aop','september_aop','october_aop','november_aop','december_aop']] = np.nan
-            historical[['january_fcst1','february_fcst1','march_fcst1','april_fcst1','may_fcst1','june_fcst1','july_fcst1','august_fcst1','september_fcst1','october_fcst1','november_fcst1','december_fcst1']] = np.nan
-            historical[['january_fcst2','february_fcst2','march_fcst2','april_fcst2','may_fcst2','june_fcst2','july_fcst2','august_fcst2','september_fcst2','october_fcst2','november_fcst2','december_fcst2']] = np.nan
             
             historical = historical.merge(dictionary, how='left', left_on=['sku_description'], right_on=['SKU'])
             historical = historical.drop(['SKU'], axis=1)
@@ -241,22 +279,24 @@ class CleanProcess():
             # Fusion between the previous fusion with historical data Kasim
             df_fusion = pd.concat([df_fusion, historical], ignore_index=True)
             
-            df_fusion.rename(columns={'sku_description':'sku_description_kasim', 'sku':'sku_kasim', 'Trade Investment Tool':'sku_description_beliv', 'SKU_Beliv':'sku_beliv'}, inplace=True)
+            df_fusion.rename(columns={'sku_description':'external_sku_description', 'sku':'external_sku', 'Trade Investment Tool':'internal_sku_description', 'SKU_Beliv':'internal_sku', 'Empaque':'package', 'Sabor':'flavor', 'Tamaño':'size'}, inplace=True)
             
             # Reordering the dataframe columns
-            df_fusion = df_fusion[['sku_kasim','sku_description_kasim','sku_description_beliv','sku_beliv','Tamaño','Sabor','january','february','march','april','may','june','july','august','september','october','november','december','year','january_aop','february_aop','march_aop','april_aop','may_aop','june_aop','july_aop','august_aop','september_aop','october_aop','november_aop','december_aop','january_fcst1','february_fcst1','march_fcst1','april_fcst1','may_fcst1','june_fcst1','july_fcst1','august_fcst1','september_fcst1','october_fcst1','november_fcst1','december_fcst1','january_fcst2','february_fcst2','march_fcst2','april_fcst2','may_fcst2','june_fcst2','july_fcst2','august_fcst2','september_fcst2','october_fcst2','november_fcst2','december_fcst2','month','days_elapsed','business_days']]
-            
-            # Date of data processing
-            df_fusion['ingest_date'] = pd.to_datetime(self.actual_date)
-            
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
+            df_fusion = df_fusion[['external_sku','external_sku_description','internal_sku','internal_sku_description','size','flavor', 'package', 'brand','ml_per_unit','units_per_box','january','february','march','april','may','june','july','august','september','october','november','december','year','month','days_elapsed','business_days']]
             
             # Process to save data in zona-procesados
             
-            df_parquet = df_fusion.to_parquet(index=False)
+            df_nocbc_sales = self.convesionStandardFormat(df_fusion)
             
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + str(date.today().year) + "/" + 'kasim' + '.parquet'))
+            df_parquet = df_fusion.to_parquet(index=False)
+            df_nocbc_sales = df_nocbc_sales.to_parquet(index=False)
+            
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'kasim_view/' + str(date.today().year) + "/" + 'kasim' + '.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
+            
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'kasim_table/' + str(date.today().year) + "/" + 'kasim' + '.parquet'))
+            blob_client.upload_blob(df_nocbc_sales, overwrite=True)
+            
         except Exception as e:
             self.globallog.error(f'Error al procesar la tabla final', optExcInfo = sys.exc_info())
 
@@ -276,14 +316,14 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file =  in_container + '/' + path + str(date.today().year) + '/' + date.today().strftime("%m") + '/' +  date.today().strftime("%d") + '/dlk-reporte_de_ventas_kasim.xlsx'
+    path_file =  in_container + '/' + path + str(date.today().year) + '/' + date.today().strftime("%m") + '/' + '27' + '/dlk-reporte_de_ventas_kasim.xlsx'
     log = GlobalLog(path_file, actual_date, 'Kasim', dl_connection, log_container, log_file)
-    
+    print(path_file)
     data_dictionary = get_file_sharepoint(url, client_id, client_secret, file_dictionary_url, 'Diccionario.xlsx', log)
     data_aop_fcst_hist = get_file_sharepoint(url, client_id, client_secret, file_aop_fcst_url, 'AOP_FCST_HIST.xlsx', log)
     
     # Process to save data in zona-procesados
-    
+    log.info('Inicio del procesamiento en zona procesados de Kasim', ignore=False)
     process_data = CleanProcess(path, dl_connection, in_container, out_container, actual_date, data_dictionary, data_aop_fcst_hist, log)
     process_data.extractFileSharepoint(path_file)
     data_kasim = process_data.processDataKasim()
@@ -293,7 +333,7 @@ def transformData():
     fcst2 = process_data.processFCST2()
     historical = process_data.processHistorical()
     process_data.finalTable(data_kasim, dictionary, aop, fcst1, fcst2, historical)
-    
+    log.info('Fin del procesamiento en zona procesados de Kasim', ignore=False)
     # Process to save data in zona-resultados
     print("ResultProcess")
 

@@ -81,6 +81,7 @@ class CleanProcess():
         
     def extractFileSharepoint(self, path_file):
         try:
+            print(path_file)
             path_file = path_file.replace((self.in_container + '/'),'')
             blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name = self.in_container,  blob_name=path_file)
             blob_data = blob_client.download_blob()
@@ -96,16 +97,17 @@ class CleanProcess():
             df.sort_values(by=['dates'])
             df = df[(df['dates'].dt.year == date.today().year) & (df['dates'].dt.month==date.today().month)]
             df = df.astype({'business_segment': 'string'})
+            df = df.astype({'product_family': 'string'})
             df = df.astype({'product_brand': 'string'})
             df = df.astype({'shipped_order': 'string'})
             df = df.astype({'upc': 'string'})
             df = df.astype({'gtin': 'string'})
             df = df.reset_index(drop=True)
             
+            df['year'] = [pd.to_datetime(x).year for x in list(df['dates'])]
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-            
             # Process to save data in zona-procesados
             
             df_parquet = df.to_parquet(index=False)
