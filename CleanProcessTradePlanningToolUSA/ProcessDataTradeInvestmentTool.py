@@ -91,8 +91,9 @@ class CleanProcess():
     
     def processDayVolume(self):
         try:
-            df = pd.read_excel(self.file, sheet_name=8, names=['planning_customer','sku','product_group','month','product_cases','day','days_in_month','daily_volume_cases','units_cases','daily_volume_units','refresh_time_stamp'])
-            
+            df = pd.read_excel(self.file, sheet_name=9, names=['planning_customer','sku','product_group','month','product_cases','day','days_in_month','daily_volume_cases','units_cases','daily_volume_units','refresh_time_stamp'])
+            df = df.astype({'daily_volume_units': 'string'})
+            df = df.astype({'refresh_time_stamp': 'string'})
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
