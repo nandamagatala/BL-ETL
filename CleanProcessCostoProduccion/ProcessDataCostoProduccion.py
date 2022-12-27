@@ -1,4 +1,12 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pyarrow
+# MAGIC %pip install fastparquet
+
+# COMMAND ----------
+
 import pandas as pd
 from pandas.tseries.offsets import DateOffset
 import io
