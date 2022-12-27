@@ -1,4 +1,12 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pyarrow
+# MAGIC %pip install fastparquet
+
+# COMMAND ----------
+
 import pandas as pd
 from pandas.tseries.offsets import DateOffset
 import io
@@ -133,7 +141,7 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    actual_date = "2022/10/11"
+#     actual_date = "2022/10/11"
     path_file = in_container + '/' + path + actual_date + '/YMPPLACON.xlsx'
     log = GlobalLog('YMPPLACON.xlsx', actual_date, 'YMPPLACON Finanzas', dl_connection_prod, log_container, log_file)
 
