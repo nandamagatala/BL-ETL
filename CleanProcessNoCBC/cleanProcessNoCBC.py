@@ -1,5 +1,11 @@
 # Databricks notebook source
-from azure.storage.filedatalake import DataLakeServiceClient
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pandas
+# MAGIC %pip install xlrd
+
+# COMMAND ----------
+
 from azure.storage.blob import BlobServiceClient
 from datetime import datetime,timedelta
 from datetime import time as dtime
@@ -13,13 +19,12 @@ import os
 # Variables
 from generales import AzureConnection
 from generales import GlobalLog
-import configparser
-
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
 
-# MAGIC %md #Configuraciones
+# MAGIC %md
+# MAGIC #Configuraciones
 
 # COMMAND ----------
 
@@ -28,14 +33,14 @@ class Settings():
     DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
     DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
     DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
-    # CONTENEDORES
-    STORAGE_CRUDOS_CONTAINER_NAME     =os.environ.get('STORAGE_CRUDOS_CONTAINER_NAME')
-    STORAGE_PROCESADOS_CONTAINER_NAME =os.environ.get('STORAGE_PROCESADOS_CONTAINER_NAME')
+    # CONTAINER
+    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
-    DIRECCION_ALMACENAMIENTO= os.environ.get('DIRECCION_ALMACENAMIENTO')
+    DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     diccionario =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
     transmundi  =f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
     refresco    =f"{DIRECCION_ALMACENAMIENTO}/refresco/"
@@ -56,35 +61,26 @@ GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=False,zonaDestino='zo
 
 # COMMAND ----------
 
-# MAGIC %md ## Conexiones
+# MAGIC %md
+# MAGIC ## Conexiones
 
 # COMMAND ----------
 
-# MAGIC %md #### Conexión para carga
+# MAGIC %md
+# MAGIC #### Conexión para carga
 
 # COMMAND ----------
 
 try:
-    azureConnection=AzureConnection(settings.DLBELIVDATA_NAME,settings.DLBELIVDATA_KEY_CONNECTION,settings.DLBELIVDATA_CONNECTION)
+    azureConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
     azureConnection.connect()
 except Exception as e:
     GLOBALLOG.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
-# MAGIC %md #### Conexión para descarga
-
-# COMMAND ----------
-
-try:
-	blob_service_client=BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
-	container_client = blob_service_client.get_container_client(settings.STORAGE_CRUDOS_CONTAINER_NAME)
-except Exception as e:
-    GLOBALLOG.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True,zonaDestino='zona-procesados',origen='zona-crudos')
-
-# COMMAND ----------
-
-# MAGIC %md # Definiciones de nombres y tipos
+# MAGIC %md
+# MAGIC # Definiciones de nombres y tipos
 
 # COMMAND ----------
 
@@ -265,11 +261,13 @@ diccionario_diccionario={
 
 # COMMAND ----------
 
-# MAGIC %md #Funciones
+# MAGIC %md
+# MAGIC # Funciones
 
 # COMMAND ----------
 
-# MAGIC %md ### Funciones para limpieza
+# MAGIC %md
+# MAGIC ### Funciones para limpieza
 
 # COMMAND ----------
 
@@ -307,13 +305,12 @@ def convertirATabla(df,encabezados,ListaAgregar,dfTabla):
 
 # COMMAND ----------
 
-# MAGIC %md ### Clase de Limpieza
+# MAGIC %md
+# MAGIC ### Clase de Limpieza
 
 # COMMAND ----------
 
 class No_CBC:
-    def __init__(self):
-        print('inicio de Clase No CBC')
     def limpieza_personalizada(self,columna,nombre_columna):
         try:
             columna=columna.astype(str).str.strip()
@@ -471,7 +468,8 @@ class No_CBC:
 
 # COMMAND ----------
 
-# MAGIC %md ### Funciones para automatización
+# MAGIC %md
+# MAGIC ### Funciones para automatización
 
 # COMMAND ----------
 
@@ -479,22 +477,12 @@ def metadata_path(str_path):
 	splitInput=str_path.split('/')
 	file_name=splitInput[-1]
 	inputPath=str_path.replace(file_name,'')
-	outputPath=inputPath.replace('zona-crudos','')
-	sourceOrigin=splitInput[3]
-	ftype=str(file_name.split('.')[-1]).lower()
-	return inputPath,outputPath,sourceOrigin,file_name,ftype
+	sourceOrigin=splitInput[2]
+	return inputPath,sourceOrigin,file_name
 
-def fecha_loader(dias):
-	days_before = datetime.today() - timedelta(days=dias)
-	date_list = [days_before + timedelta(days=x+1) for x in range(0, (datetime.today() - days_before).days)]
-	date_str = [x.strftime("%Y/%m/%d/") for x in date_list]
-	#date_str.append('historico/')
-	return date_str
 
-def main(myblobName):
-    inputPath,outputPath,sourceOrigin,file_name,ftype=metadata_path(myblobName)
-    print('inputPath:  '+str(inputPath)+str(file_name))
-    df_entrada=azureConnection.download_file_to_dataframe(inputPath,file_name,ftype)
+def main(filename,df_entrada):
+    outputPath,sourceOrigin,file_name=metadata_path(filename)
     try:
         print('Entrada shape: '+ str(df_entrada.shape))
     except:
@@ -523,179 +511,164 @@ def main(myblobName):
     if flagDiccionary:
         limpieza=No_CBC()
         df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name)
-        file_name_output=file_name.split('.')[0].replace(' ','_')
         print('salida shape : '+ str(df_nocbc.shape))
-        print('outputPath: '+'zona-procesados'+ str(outputPath)+str(file_name_output))
-        return file_name_output,df_nocbc,outputPath
+        print('outputPath: '+'zona-procesados/'+ str(filename))
+
+        if 'sales_date' in df_nocbc.columns:
+            df_nocbc['year']=df_nocbc['sales_date'].dt.year
+            df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
+
+        return df_nocbc
     else:
         print("Posiblemente la inserción de una carpeta")
 
 # COMMAND ----------
 
-# MAGIC %md # Lecturas
+# MAGIC %md
+# MAGIC # Lecturas
 
 # COMMAND ----------
 
-# MAGIC %md ## Automatizados
+# MAGIC %md
+# MAGIC ## Automatizados
 
 # COMMAND ----------
 
-# Definicion de cuantos dias de lectura se procesaran
-Dias=30
+# Definición de cuantos días de lectura se procesaran
+Dias=29
 
 # COMMAND ----------
 
-# MAGIC %md ### Corripio
+# MAGIC %md
+# MAGIC ### Corripio
 
 # COMMAND ----------
 
-for i in fecha_loader(Dias):
-    url=settings.corripio+str(i)
-    source_blob_list = container_client.list_blobs(name_starts_with=url)
-    for blob in source_blob_list:
-        if "xlsx" in blob.name:
-            print('_'*100)
-            file_name_output,df_nocbc,outputPath= main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-            if 'sales_date' in df_nocbc.columns:
-                df_nocbc['year']=df_nocbc['sales_date'].dt.year
-                df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-                azureConnection.upload_dataframe(file_name_output,df_nocbc,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.corripio,extension='xlsx')
+for file in lista:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-# MAGIC %md ### Refresco
+# MAGIC %md
+# MAGIC ### Refresco
 
 # COMMAND ----------
 
-for i in fecha_loader(Dias):
-    url=settings.refresco+str(i)
-    source_blob_list = container_client.list_blobs(name_starts_with=url)
-    for blob in source_blob_list:
-        if "xlsx" in blob.name:
-            print('.'*100)
-            file_name_output,df_nocbc,outputPath= main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-            df_nocbc['year']=df_nocbc['sales_date'].dt.year
-            df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-            azureConnection.upload_dataframe(file_name_output,df_nocbc,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.refresco,extension='xlsx')
+for file in lista:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-# MAGIC %md ### Impadoel
+# MAGIC %md
+# MAGIC ### Impadoel
 
 # COMMAND ----------
 
-for i in fecha_loader(Dias):
-    url=settings.impadoel+str(i)
-    source_blob_list = container_client.list_blobs(name_starts_with=url)
-    for blob in source_blob_list:
-        if ('csv' in str(blob.name).lower()):
-            if ('VTACLIENTE' in blob.name): #or ('reporte_de_ventas_impadoel' in blob.name):
-                file_name_output,df_nocbc,outputPath= main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-                df_nocbc['year']=df_nocbc['sales_date'].dt.year
-                df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-                azureConnection.upload_dataframe(file_name_output,df_nocbc,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='CSV')
+for file in lista:
+    if ('VTACLIENTE' in file): #or ('reporte_de_ventas_impadoel' in blob.name):
+        print('________   ' + file+ '   ________')
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        df_nocbc = main(file,lecture)
+        azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-# MAGIC %md ### Transmundi
+# MAGIC %md
+# MAGIC ### Transmundi
 
 # COMMAND ----------
 
-Dias=250
-for i in fecha_loader(Dias):
-    url=settings.transmundi+str(i)
-    source_blob_list = container_client.list_blobs(name_starts_with=url)
-    for blob in source_blob_list:
-        if "xlsx" in blob.name:
-            print('_'*100)
-            file_name_output,df_nocbc,outputPath= main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-            df_nocbc['year']=df_nocbc['sales_date'].dt.year
-            df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-            azureConnection.upload_dataframe(file_name_output,df_nocbc,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
-Dias=30
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.transmundi,extension='xlsx')
+for file in lista:
+    print('________   ' + file+'   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-# MAGIC %md ### Volio
+# MAGIC %md
+# MAGIC ### Volio
 
 # COMMAND ----------
 
-for i in fecha_loader(Dias):
-    url=settings.volio+str(i)
-    source_blob_list = container_client.list_blobs(name_starts_with=url)
-    for blob in source_blob_list:
-        if "xlsx" in blob.name:
-            print('_'*100)
-            file_name_output,df_nocbc,outputPath= main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-            df_nocbc['year']=df_nocbc['sales_date'].dt.year
-            df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-            azureConnection.upload_dataframe(file_name_output,df_nocbc,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.volio,extension='xlsx')
+for file in lista:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-# MAGIC %md ## Historicos
+# MAGIC %md
+# MAGIC ## Historicos
 
 # COMMAND ----------
 
-# MAGIC %md ### Corripio
+# MAGIC %md
+# MAGIC ### Corripio
 
 # COMMAND ----------
 
-source_blob_list = container_client.list_blobs(name_starts_with=settings.corripio+'historico/')
-for blob in source_blob_list:
-    if "xlsx" in str(blob.name).lower() and 'historico' in str(blob.name).lower():
-        blob_name= settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name
-        #print('_'*100)
-        #file_name_output,df_nocbc,outputPath= main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-        #df_nocbc['year']=df_nocbc['sales_date'].dt.year
-        #df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-        #azureConnection.upload_dataframe(file_name_output,df_nocbc,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.corripio,extension='xlsx',historical=True)
+for file in lista:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-# MAGIC %md ### Impadoel
+# MAGIC %md
+# MAGIC ### Impadoel
 
 # COMMAND ----------
 
-source_blob_list = container_client.list_blobs(name_starts_with=settings.impadoel+'historico/')
-for blob in source_blob_list:
-    if "xlsx" in str(blob.name).lower() and 'historico' in str(blob.name).lower():
-        blob_name= settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name
-        #print('_'*100)
-        #file_name_output,df_nocbc,outputPath= main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-        #df_nocbc['year']=df_nocbc['sales_date'].dt.year
-        #df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-        #azureConnection.upload_dataframe(file_name_output,df_nocbc,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='xlsx',historical=True)
+for file in lista:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-# MAGIC %md ### Transmundi
+# MAGIC %md
+# MAGIC ### Transmundi
 
 # COMMAND ----------
 
-source_blob_list = container_client.list_blobs(name_starts_with=settings.transmundi+'historico/')
-for blob in source_blob_list:
-    if "xlsx" in str(blob.name).lower() and 'historico' in str(blob.name).lower():
-        blob_name= settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name
-        #print('_'*100)
-        #file_name_output,df_nocbc,outputPath= main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-        #df_nocbc['year']=df_nocbc['sales_date'].dt.year
-        #df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-        #azureConnection.upload_dataframe(file_name_output,df_nocbc,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.transmundi,extension='xlsx',historical=True)
+for file in lista:
+    if 'historico' in str(lista).lower():
+        print('________   ' + file+ '   ________')
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        df_nocbc = main(file,lecture)
+        azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-# MAGIC %md ## Diccionario
+# MAGIC %md
+# MAGIC ## Diccionario
 
 # COMMAND ----------
 
-source_blob_list = container_client.list_blobs(name_starts_with=settings.diccionario)
-for blob in source_blob_list:
-    if "xlsx" in blob.name:
-        print('_'*100)
-        blob_name= settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name
-        file_name_output,df_diccionario,outputPath= main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-        azureConnection.upload_dataframe(file_name_output,df_diccionario,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
+for file in lista:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

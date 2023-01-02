@@ -1,75 +1,74 @@
->from azure.storage.filedatalake import DataLakeServiceClient
 from azure.storage.blob import BlobServiceClient
 import time
 import pandas as pd
 import logging
 import sys
 import io
-
-def nombresDeHojas(tabs):
-    if 'diccionario' in str(tabs[0]).lower():
-        indice_diccionario = tabs[0]
-        if 'base' in str(tabs[1]).lower():
-            indice_base = tabs[1]
-            indice_definition=tabs[2]
-        else:
-            indice_definition=tabs[1]
-            indice_base = tabs[2]
-    elif ('base' in str(tabs[0]).lower()) or ('nabs' in str(tabs[0]).lower()):
-        indice_base = tabs[0]
-        if 'diccionario' in str(tabs[1]).lower():
-            indice_diccionario = tabs[1]
-            indice_definition=tabs[2]
-        else:
-            indice_diccionario = tabs[2]
-            indice_definition=tabs[1]
-    elif 'variable' in str(tabs[0]).lower():
-        indice_definition=tabs[0]
-        if 'diccionario' in str(tabs[1]).lower():
-            indice_diccionario = tabs[1]
-            indice_base=tabs[2]
-        else:
-            indice_diccionario = tabs[2]
-            indice_base=tabs[1]
-    return indice_definition,indice_diccionario,indice_base
+from datetime import datetime, timedelta
 
 class AzureConnection:
-    def __init__(self, STORAGE_DLBELIVDATA_NAME, STORAGE_DLBELIVDATA_KEY_CONNECTION,STORAGE_DLBELIVDATA_CONNECTION):
-        self.STORAGE_DLBELIVDATA_NAME = STORAGE_DLBELIVDATA_NAME
-        self.STORAGE_DLBELIVDATA_KEY_CONNECTION = STORAGE_DLBELIVDATA_KEY_CONNECTION
+    def __init__(self, STORAGE_DLBELIVDATA_CONNECTION):
         self.STORAGE_DLBELIVDATA_CONNECTION = STORAGE_DLBELIVDATA_CONNECTION
 
     def connect(self):
-        service_client = DataLakeServiceClient(account_url=f"https://{self.STORAGE_DLBELIVDATA_NAME}.dfs.core.windows.net", credential=self.STORAGE_DLBELIVDATA_KEY_CONNECTION)
-        self.service_client=service_client
         self.blob_service_client=BlobServiceClient.from_connection_string(self.STORAGE_DLBELIVDATA_CONNECTION)
 
-    def upload_dataframe(self,file_name,dataframe,basePath,container_zone):
-        pathInsert=f"{basePath}{file_name}.parquet"
+    def upload_dataframe(self,dataframe,filePath,container_zone):
+        pathInsert=f"{filePath}.parquet"
         output = dataframe.to_parquet(index=False)
         blob_client = self.blob_service_client.get_blob_client(container=container_zone, blob=pathInsert)
         blob_client.upload_blob(output, overwrite=True, connection_timeout=18000)
 
-    def download_file_to_dataframe(self,path,file_name,tipo='csv'):
+    def days_loader(self,days,historical):
+        if days == -1:
+            return ['']
+        days_before = datetime.today() - timedelta(days=days)
+        date_list = [days_before + timedelta(days=x+1) for x in range(0, (datetime.today() - days_before).days)]
+        date_str = [x.strftime("%Y/%m/%d/") for x in date_list]
+        if historical:
+            date_str.append('historico/')
+        return date_str
+
+    def lista_blobs(self,container,basePath,extension):
+        container_client=self.blob_service_client.get_container_client(container)
+        blob_list = container_client.list_blobs(name_starts_with=basePath)
+        files = [blob.name for blob in blob_list if blob.name.endswith(extension)]
+        return files
+
+    def blobs_from(self,dias=30,container=None,basePath=None,extension='csv',historical=False):
+        list_days=self.days_loader(dias,historical)
+        list_path=[basePath+day for day in list_days]
+        files=[]
+        for path in list_path:
+            files.extend(self.lista_blobs(container,path,extension))
+        return files
+
+    def download_file_to_dataframe(self,container,path,spark=None):
         try:
-            file_system_client = self.service_client.get_file_system_client(file_system=path)
-            file_client = file_system_client.get_file_client(file_name)
-            with io.BytesIO() as f:
-                downloader =file_client.download_file()
-                b=downloader.readinto(f)
-                if tipo == 'excel' or tipo == 'xlsx':
-                    xl = pd.ExcelFile(f).sheet_names
-                    dataF=pd.read_excel(f)
-                if tipo == 'csv':
-                    csv=f.getvalue().decode('utf-8')
-                    dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding='utf-8')
-                if tipo == 'parquet':
-                    dataF=pd.read_parquet(f)
-                    #dataF=spark.read.parquet(f)
+            tipo=str(path.split('.')[-1]).lower()
+            if tipo == 'parquet' and spark is not None:
+                dataF = spark.read.format('parquet').option("inferSchema","false").load(container+'/'+path)
+                return dataF
+            else:
+                file_client = self.blob_service_client.get_blob_client(container=container, blob=path)
+                with io.BytesIO() as f:
+                    downloader =file_client.download_blob()
+                    b=downloader.readinto(f)
+                    if tipo == 'excel' or tipo == 'xlsx' or tipo == 'xls':
+                        dataF=pd.read_excel(f)
+                    if tipo == 'csv':
+                        try:
+                            csv=f.getvalue().decode('utf-8')
+                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding='utf-8')
+                        except:
+                            csv=f.getvalue().decode('utf-16')
+                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding='utf-8',sep='\t')
+                    if tipo == 'parquet':
+                        dataF=pd.read_parquet(f)
             return dataF
         except Exception as e:
             print('Error de Exception: '+str(e))
-        return None
+            return None
 
 
 class GlobalLog:

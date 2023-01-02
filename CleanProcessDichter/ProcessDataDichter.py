@@ -1,5 +1,11 @@
 # Databricks notebook source
-from azure.storage.filedatalake import DataLakeServiceClient
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pandas
+# MAGIC %pip install xlrd
+
+# COMMAND ----------
+
 from azure.storage.blob import BlobServiceClient
 from datetime import datetime,timedelta
 import pandas as pd
@@ -12,8 +18,6 @@ import os
 # Variables
 from generales import AzureConnection
 from generales import GlobalLog
-import configparser
-
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
@@ -23,12 +27,14 @@ class Settings():
     DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
     DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
     DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
-    # CONTENEDORES
-    CRUDOS_CONTAINER_NAME     =os.environ.get('STORAGE_CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME =os.environ.get('STORAGE_PROCESADOS_CONTAINER_NAME')
+    # CONTAINER
+    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
+    # RUTAS LECTURA
+    dichter="dichter/"
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
@@ -45,17 +51,10 @@ GLOBALLOG.info(msg='Inicio de procesamiento Dichter',ignore=False,zonaDestino='z
 
 # Conexión a procesados para cargar a procesados
 try:
-	azureConnection=AzureConnection(settings.DLBELIVDATA_NAME,settings.DLBELIVDATA_KEY_CONNECTION,settings.DLBELIVDATA_CONNECTION)
+	azureConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
 	azureConnection.connect()
 except Exception as e:
-	GLOBALLOG.error(msg=f'Error trying to connect to azure:  ' + str(e),optExcInfo=True)
-
-# Conexión a crudos para listar csv para descarga
-try:
-	blob_service_client=BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
-	container_client = blob_service_client.get_container_client(settings.CRUDOS_CONTAINER_NAME)
-except Exception as e:
-	GLOBALLOG.error(msg=f"Error trying to connect to azure in {settings.CRUDOS_CONTAINER_NAME}: " + str(e),optExcInfo=True)
+	GLOBALLOG.error(msg=f'Error trying to connect to azure: ' + str(e),optExcInfo=True)
 
 # COMMAND ----------
 
@@ -100,20 +99,7 @@ diccionario_dichter={
 
 # COMMAND ----------
 
-def fecha_loader(dias):
-    days_before = datetime.today() - timedelta(days=dias)
-    date_list = [days_before + timedelta(days=x+1) for x in range(0, (datetime.today() - days_before).days)]
-    date_str = [x.strftime("%Y/%m/%d/") for x in date_list]
-    #date_str = ['2020/01/01/']
-    return date_str
-
-# COMMAND ----------
-
-def main(blob_name,diccionario_dichter):
-    file_name=blob_name.split('/')[-1]
-    inputPath=blob_name.replace(file_name,'')
-    ftype=file_name.split('.')[-1]
-    df_iteractive=azureConnection.download_file_to_dataframe(inputPath,file_name,ftype)
+def main(df_iteractive):
     df_iteractive.columns=df_iteractive.columns.str.lower().str.strip().str.replace('\xa0',' ')
     # convertir a str para poder reemplazar
     df_iteractive['conversión']=df_iteractive['conversión'].astype(str)
@@ -137,7 +123,7 @@ def main(blob_name,diccionario_dichter):
         except Exception as e:
             print(f"Error en limpieza de columna {j} descripción de error: {e}")
     df_iteractive['month']=df_iteractive['month'].replace('.','',regex=True)
-    return file_name,df_iteractive,inputPath.replace(settings.CRUDOS_CONTAINER_NAME+'/','')
+    return df_iteractive
 
 # COMMAND ----------
 
@@ -176,12 +162,11 @@ def CalculosDichter(df_iterative):
     df_iterative['lts'] = df_iterative.loc[(df_iterative['unit_measure'] == 'Ml') | (df_iterative['unit_measure'] == 'Gr')].content_value / 1000
     df_iterative['lts'] = df_iterative['lts'] * df_iterative['original_units']
     na_values=df_iterative[df_iterative.lts.isnull()]
-    #print(na_values.shape)
 
     # valor ml
     df_iterative['ml']=(df_iterative['lts']/df_iterative['original_units']/df_iterative['factor'])*1000
 
-    # Calculo de iva
+    # Calculo de fechas
     df_iterative['date']=df_iterative['date'].astype(int)*100
     df_iterative['date']=df_iterative['date']+1
     df_iterative['date']=pd.to_datetime(df_iterative['date'], format='%Y%m%d')
@@ -194,17 +179,13 @@ def CalculosDichter(df_iterative):
 
 # COMMAND ----------
 
-Dias=150
-for i in fecha_loader(Dias):
-    url='dichter/'+str(i)
-    source_blob_list = container_client.list_blobs(name_starts_with=url)
-    for blob in source_blob_list:
-        if "csv" in blob.name:
-            print('_'*100)
-            print(blob.name)
-            file_name,df_dichter,outputPath= main(settings.CRUDOS_CONTAINER_NAME+'/'+blob.name,diccionario_dichter)
-            df_process=CalculosDichter(df_dichter)
-            azureConnection.upload_dataframe(file_name.split('.')[0],df_process,outputPath,settings.PROCESADOS_CONTAINER_NAME)
+Dias=60
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dichter,extension='csv')
+for file in lista:
+    print('_________   ' + file+ '   __________')
+    lecture = main(azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file))
+    df_process=CalculosDichter(lecture)
+    azureConnection.upload_dataframe(df_process,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

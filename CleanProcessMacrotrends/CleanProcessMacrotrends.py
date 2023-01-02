@@ -1,5 +1,11 @@
 # Databricks notebook source
-from azure.storage.filedatalake import DataLakeServiceClient
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pandas
+# MAGIC %pip install xlrd
+
+# COMMAND ----------
+
 from azure.storage.blob import BlobServiceClient
 from datetime import datetime,timedelta
 import pandas as pd
@@ -12,68 +18,46 @@ import os
 # Variables
 from generales import AzureConnection
 from generales import GlobalLog
-import configparser
 
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
 
 class Settings():
-    config = configparser.ConfigParser()
-    config.read('config.ini')
     # STORAGE CLOUD
-    STORAGE_DLBELIVDATA_NAME            =os.environ.get('STORAGE_DLBELIVDATA_NAME')
-    STORAGE_DLBELIVDATA_KEY_CONNECTION  =os.environ.get('STORAGE_DLBELIVDATA_KEY_CONNECTION')
-    STORAGE_DLBELIVDATA_CONNECTION      =os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-
-    DLBELIVDATA_NAME            ="dlbelivdataprod"
-    DLBELIVDATA_KEY_CONNECTION  ="RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg=="
-    DLBELIVDATA_CONNECTION      =f"DefaultEndpointsProtocol=https;AccountName={DLBELIVDATA_NAME};AccountKey={DLBELIVDATA_KEY_CONNECTION};EndpointSuffix=core.windows.net"
-
-    CRUDOS_CONTAINER_NAME      	= "zona-crudos" #os.environ.get('STORAGE_CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME   = "zona-procesados" #os.environ.get('STORAGE_PROCESADOS_CONTAINER_NAME')
-    
+    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    # CONTAINER
+    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
-    LOG_CONTAINER=  "logs" #os.environ.get('LOG_CONTAINER')
-    LOG_FILE     =  "log_" #os.environ.get('LOG_FILE')
-    macrotrends_route="macroeconomics/macrotrends/"
+    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
+    LOG_FILE     =  os.environ.get('LOG_FILE')
+    # RUTAS LECTURA
+    # CONSUMO
+    macrotrends_consumer="macroeconomics/macrotrends/world_consumer/"
+    # POBLACIÓN
+    macrotrends_population="macroeconomics/macrotrends/world_population/"
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,LOG_CONTAINER=settings.LOG_CONTAINER,LOG_FILE=settings.LOG_FILE,filename='__init__', actual_date=actual_date, fuente='Lectura de zona-crudos CCI para zona-procesados')
-GLOBALLOG.info(msg='Inicio de procesamiento Macrotrends',ignore=False,zonaDestino='Zona-Procesados',origen='API-CCI')
+GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,
+                    LOG_CONTAINER=settings.LOG_CONTAINER,
+                    LOG_FILE=settings.LOG_FILE,
+                    actual_date=actual_date,
+                    fuente='Macrotrends')
+
+GLOBALLOG.info(msg='Inicio de procesamiento Macrotrends',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
 try:
-    azureConnection=AzureConnection(settings.DLBELIVDATA_NAME,settings.DLBELIVDATA_KEY_CONNECTION,settings.DLBELIVDATA_CONNECTION)
+    azureConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
     azureConnection.connect()
 except Exception as e:
     GLOBALLOG.error(msg=f'Error trying to connect to azure:  ' + str(e),optExcInfo=True)
-
-try:
-    blob_service_client=BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
-    container_client = blob_service_client.get_container_client(settings.CRUDOS_CONTAINER_NAME)
-except Exception as e:
-    print(e)
-    GLOBALLOG.error(msg=f"Error trying to connect to azure in {settings.STORAGE_CRUDOS_CONTAINER_NAME}: " + str(e),optExcInfo=True)
-
-# COMMAND ----------
-
-def metadata_path(str_path):
-	splitInput=str_path.split('/')
-	file_name=splitInput[-1]
-	inputPath=str_path.replace(file_name,'')
-	outputPath=inputPath.replace('zona-crudos','')
-	sourceOrigin=splitInput[3]
-	ftype=str(file_name.split('.')[-1]).lower()
-	return inputPath,outputPath,sourceOrigin,file_name,ftype
-
-def main(myblobName):
-	inputPath,outputPath,sourceOrigin,file_name,ftype=metadata_path(myblobName)
-	df_entrada=azureConnection.download_file_to_dataframe(inputPath,file_name,ftype)
-	return file_name,df_entrada,outputPath
 
 # COMMAND ----------
 
@@ -102,6 +86,8 @@ def cleaner(source,df_input):
         df_input['spending']=df_input['spending'].astype('float')
         df_input['perCapita']=df_input['perCapita'].astype('float')
         df_input['growthRate']=df_input['growthRate'].astype('float')
+        df_input.dropna(subset=['year'],inplace=True)
+        df_input['date']=pd.to_datetime(df_input['year'],format='%Y')
         return df_input
     if source=='world_population':
         df_input['growthRate'].replace("[$&+:;=?@#|'<>^*()%!]","",regex=True,inplace=True)
@@ -109,30 +95,32 @@ def cleaner(source,df_input):
         df_input['growthRate'].fillna(0,inplace=True)
         df_input['growthRate'].replace('',0,inplace=True)
         df_input['growthRate']=df_input['growthRate'].astype('float')
+        df_input.dropna(subset=['year'],inplace=True)
+        df_input['date']=pd.to_datetime(df_input['year'],format='%Y')
         return df_input
 
 # COMMAND ----------
 
-source_blob_list = container_client.list_blobs(name_starts_with=settings.macrotrends_route+'world_consumer/')
-for blob in source_blob_list:
-    if "parquet" in blob.name:
-        blob_name= settings.CRUDOS_CONTAINER_NAME+'/'+blob.name
-        file_name_output,df_input,outputPath= main(settings.CRUDOS_CONTAINER_NAME+'/'+blob.name)
-        df_output_consumer=cleaner('world_consumer',df_input)
-        # year to fist day of the year
-        df_output_consumer.dropna(subset=['year'],inplace=True)
-        df_output_consumer['date']=pd.to_datetime(df_output_consumer['year'],format='%Y')
-        azureConnection.upload_dataframe(file_name_output,df_output_consumer,outputPath,settings.PROCESADOS_CONTAINER_NAME)
-
-source_blob_list = container_client.list_blobs(name_starts_with=settings.macrotrends_route+'world_population/')
-for blob in source_blob_list:
-    if "parquet" in blob.name:
-        blob_name= settings.CRUDOS_CONTAINER_NAME+'/'+blob.name
-        file_name_output,df_input,outputPath= main(settings.CRUDOS_CONTAINER_NAME+'/'+blob.name)
-        df_output_population=cleaner('world_population',df_input)
-        df_output_population['date']=pd.to_datetime(df_output_population['year'],format='%Y')
-        azureConnection.upload_dataframe(file_name_output,df_output_population,outputPath,settings.PROCESADOS_CONTAINER_NAME)
+Dias=30
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin del procesamiento Macrotrends',ignore=False,zonaDestino='Zona-Procesados',origen='API-CCI')
+lista_consumer = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.macrotrends_consumer,extension='parquet')
+for file in lista_consumer:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_output_consumer=cleaner('world_consumer',lecture)
+    azureConnection.upload_dataframe(df_output_consumer,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+lista_population = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.macrotrends_population,extension='parquet')
+for file in lista_population:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_output_population=cleaner('world_population',lecture)
+    azureConnection.upload_dataframe(df_output_population,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info(msg='Fin de procesamiento Macrotrends',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')

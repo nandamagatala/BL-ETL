@@ -1,5 +1,11 @@
 # Databricks notebook source
-from azure.storage.filedatalake import DataLakeServiceClient
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pandas
+# MAGIC %pip install xlrd
+
+# COMMAND ----------
+
 from azure.storage.blob import BlobServiceClient
 from datetime import datetime,timedelta
 from datetime import time as dtime
@@ -13,13 +19,12 @@ import os
 # Variables
 from generales import AzureConnection
 from generales import GlobalLog
-import configparser
-
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
 
-# MAGIC %md #Configuraciones
+# MAGIC %md
+# MAGIC #Configuraciones
 
 # COMMAND ----------
 
@@ -29,11 +34,13 @@ class Settings():
     DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
     DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
     # CONTENEDORES
-    STORAGE_CRUDOS_CONTAINER_NAME     =os.environ.get('STORAGE_CRUDOS_CONTAINER_NAME')
-    STORAGE_PROCESADOS_CONTAINER_NAME =os.environ.get('STORAGE_PROCESADOS_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
+    # RUTA CRUDOS
+    kantar='kantar/'
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
@@ -48,35 +55,26 @@ GLOBALLOG.info(msg='Inicio de procesamiento Kantar',ignore=False,zonaDestino='zo
 
 # COMMAND ----------
 
-# MAGIC %md ## Conexiones
+# MAGIC %md
+# MAGIC ## Conexiones
 
 # COMMAND ----------
 
-# MAGIC %md #### Conexión para carga
+# MAGIC %md
+# MAGIC #### Conexión para carga
 
 # COMMAND ----------
 
 try:
-    azureConnection=AzureConnection(settings.DLBELIVDATA_NAME,settings.DLBELIVDATA_KEY_CONNECTION,settings.DLBELIVDATA_CONNECTION)
+    azureConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
     azureConnection.connect()
 except Exception as e:
     GLOBALLOG.error(msg=f'Error trying to connect to azure:  ' + str(e),optExcInfo=True)
 
 # COMMAND ----------
 
-# MAGIC %md #### Conexión para descarga
-
-# COMMAND ----------
-
-try:
-	blob_service_client=BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
-	container_client = blob_service_client.get_container_client(settings.STORAGE_CRUDOS_CONTAINER_NAME)
-except Exception as e:
-	GLOBALLOG.error(msg=f"Error trying to connect to azure in {settings.STORAGE_CRUDOS_CONTAINER_NAME}: " + str(e),optExcInfo=True)
-
-# COMMAND ----------
-
-# MAGIC %md #Funciones
+# MAGIC %md
+# MAGIC # Funciones
 
 # COMMAND ----------
 
@@ -300,7 +298,8 @@ def estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition):
 
 # COMMAND ----------
 
-# MAGIC %md # Función de Limpieza
+# MAGIC %md
+# MAGIC # Función de Limpieza
 
 # COMMAND ----------
 
@@ -367,41 +366,36 @@ def metadata_path(str_path):
 		fecha='2022/01/01'
 	return inputPath,outputPath,sourceOrigin,file_name,ftype,fecha
 
-def fecha_loader(dias):
-    days_before = datetime.today() - timedelta(days=dias)
-    date_list = [days_before + timedelta(days=x+1) for x in range(0, (datetime.today() - days_before).days)]
-    date_str = [x.strftime("%Y/%m/%d/") for x in date_list]
-    #date_str.append('historico/')
-    return date_str
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC # Lectura
 
 # COMMAND ----------
 
-# MAGIC %md #Lectura
+Dias = 60
+lista= azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kantar,extension='xlsx')
 
 # COMMAND ----------
 
-Dias=30
-for i in fecha_loader(Dias):
-    url='kantar/'+str(i)
-    source_blob_list = container_client.list_blobs(name_starts_with=url)
-    for blob in source_blob_list:
-        if "xlsx" in blob.name:
-            print('_______________   ' + blob.name+'    _______________')
-            inputPath,outputPath,sourceOrigin,file_name,ftype,fecha=metadata_path(blob.name)
-            sheet_definition,sheet_dictionary,sheet_base_o=azureConnection.download_file_to_dataframe('zona-crudos/'+inputPath,file_name,ftype)
-            df_ola=limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,blob.name)
-            df_ola['report_date']=fecha
-            df_ola['report_date']=pd.to_datetime(df_ola['report_date'], format='%Y/%m/%d')
-            df_ola['year']=df_ola['report_date'].dt.year
-            df_ola['month']=df_ola['report_date'].dt.month
-            # Si la columna Pais es EUA o USA, cambiar a Estados Unidos
-            df_ola['country']=df_ola['country'].apply(lambda t: 'Argentina' if t in ['argentina'] else t)
-            df_ola['country']=df_ola['country'].apply(lambda t: 'Estados Unidos' if t in ['eua','usa'] else t)
-            df_ola['country']=df_ola['country'].apply(lambda t: 'Ecuador' if t in ['ecuador'] else t)
-            df_ola['country']=df_ola['country'].apply(lambda t: 'El Salvador' if t in ['elsalvador'] else t)
-            df_ola['country']=df_ola['country'].apply(lambda t: 'Guatemala' if t in ['guatemala'] else t)
-            df_ola['country']=df_ola['country'].apply(lambda t: 'República Dominicana' if t in ['repúblicadominicana'] else t)
-            azureConnection.upload_dataframe(file_name.replace('.'+ftype,''),df_ola,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+for file in lista:
+    print('___________   ' + file+'    ___________')
+    inputPath,outputPath,sourceOrigin,file_name,ftype,fecha=metadata_path(file)
+    sheet_definition,sheet_dictionary,sheet_base_o=azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+
+    df_ola=limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,file)
+    df_ola['report_date']=fecha
+    df_ola['report_date']=pd.to_datetime(df_ola['report_date'], format='%Y/%m/%d')
+    df_ola['year']=df_ola['report_date'].dt.year
+    df_ola['month']=df_ola['report_date'].dt.month
+    # Si la columna Pais es EUA o USA, cambiar a Estados Unidos
+    df_ola['country']=df_ola['country'].apply(lambda t: 'Argentina' if t in ['argentina'] else t)
+    df_ola['country']=df_ola['country'].apply(lambda t: 'Estados Unidos' if t in ['eua','usa'] else t)
+    df_ola['country']=df_ola['country'].apply(lambda t: 'Ecuador' if t in ['ecuador'] else t)
+    df_ola['country']=df_ola['country'].apply(lambda t: 'El Salvador' if t in ['elsalvador'] else t)
+    df_ola['country']=df_ola['country'].apply(lambda t: 'Guatemala' if t in ['guatemala'] else t)
+    df_ola['country']=df_ola['country'].apply(lambda t: 'República Dominicana' if t in ['repúblicadominicana'] else t)
+    azureConnection.upload_dataframe(file_name.replace('.'+ftype,''),df_ola,outputPath,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

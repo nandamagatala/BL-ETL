@@ -1,5 +1,11 @@
 # Databricks notebook source
-from azure.storage.filedatalake import DataLakeServiceClient
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pandas
+# MAGIC %pip install xlrd
+
+# COMMAND ----------
+
 from azure.storage.blob import BlobServiceClient
 from datetime import datetime,timedelta
 from datetime import time as dtime
@@ -13,32 +19,27 @@ import os
 # Variables
 from generales import AzureConnection
 from generales import GlobalLog
-import configparser
-
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
 
-# MAGIC %md #Configuraciones
+# MAGIC %md
+# MAGIC # Configuraciones
 
 # COMMAND ----------
 
 class Settings():
-    config = configparser.ConfigParser()
-    config.read('config.ini')
-
-    DLBELIVDATA_NAME            ="dlbelivdataprod"
-    DLBELIVDATA_KEY_CONNECTION  ="RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg=="
-    DLBELIVDATA_CONNECTION      =f"DefaultEndpointsProtocol=https;AccountName={DLBELIVDATA_NAME};AccountKey={DLBELIVDATA_KEY_CONNECTION};EndpointSuffix=core.windows.net"
-
+    # STORAGE CLOUD
+    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    # CONTAINER
+    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
-    LOG_CONTAINER=  "logs"#os.environ.get('LOG_CONTAINER')
-    LOG_FILE     =  "log_"#os.environ.get('LOG_FILE')
-    #
-    STORAGE_CRUDOS_CONTAINER_NAME = 'zona-crudos'
-    STORAGE_PROCESADOS_CONTAINER_NAME='zona-procesados'
+    # EUROMONITOR KEYS
     euromonitor="euromonitor/rpa/"
     euromonitor_output="macroeconomics/euromonitor/rpa/"
 
@@ -51,43 +52,35 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     actual_date=actual_date,
                     fuente='RPA Euromonitor')
 
-GLOBALLOG.info(msg='Inicio de procesamiento Euromonitor',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de procesamiento Euromonitor',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
-# MAGIC %md ## Conexiones
+# MAGIC %md
+# MAGIC ## Conexiones
 
 # COMMAND ----------
 
-# MAGIC %md #### Conexión para carga
+# MAGIC %md
+# MAGIC #### Conexión para carga
 
 # COMMAND ----------
 
 try:
-    azureConnection=AzureConnection(settings.DLBELIVDATA_NAME,settings.DLBELIVDATA_KEY_CONNECTION,settings.DLBELIVDATA_CONNECTION)
+    azureConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
     azureConnection.connect()
 except Exception as e:
     GLOBALLOG.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
-# MAGIC %md #### Conexión para descarga
+# MAGIC %md
+# MAGIC # Funciones
 
 # COMMAND ----------
 
-try:
-	blob_service_client=BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
-	container_client = blob_service_client.get_container_client(settings.STORAGE_CRUDOS_CONTAINER_NAME)
-except Exception as e:
-    GLOBALLOG.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True,zonaDestino='zona-procesados',origen='zona-crudos')
-
-# COMMAND ----------
-
-# MAGIC %md #Funciones
-
-# COMMAND ----------
-
-# MAGIC %md ### Funciones para limpieza
+# MAGIC %md
+# MAGIC ### Funciones para limpieza
 
 # COMMAND ----------
 
@@ -162,38 +155,12 @@ diccionarioEuromoitor = {"CategoryData": str,
 
 # COMMAND ----------
 
-# MAGIC %md ### Funciones para automatización
+# MAGIC %md
+# MAGIC ### Función principal
 
 # COMMAND ----------
 
-def metadata_path(str_path):
-	splitInput=str_path.split('/')
-	file_name=splitInput[-1]
-	inputPath=str_path.replace(file_name,'')
-	outputPath=inputPath.replace('zona-crudos','')
-	sourceOrigin=splitInput[3]
-	ftype=str(file_name.split('.')[-1]).lower()
-	return inputPath,outputPath,sourceOrigin,file_name,ftype
-
-def fecha_loader(dias):
-	days_before = datetime.today() - timedelta(days=dias)
-	date_list = [days_before + timedelta(days=x+1) for x in range(0, (datetime.today() - days_before).days)]
-	date_str = [x.strftime("%Y/%m/%d/") for x in date_list]
-	#date_str.append('historico/')
-	return date_str
-
-# COMMAND ----------
-
-# MAGIC %md ### Función principal
-
-# COMMAND ----------
-
-def main(myblobName):
-    inputPath,outputPath,sourceOrigin,file_name,ftype=metadata_path(myblobName)
-    print('inputPath:  '+str(inputPath)+str(file_name))
-    # ternario para convertir xls a xlsx
-    ftype= 'xlsx' if ftype=='xls' else ftype
-    df_entrada=azureConnection.download_file_to_dataframe(inputPath,file_name,ftype)
+def main(df_entrada):
     df_entrada=resetNameIndex(df_entrada)
     ################################################################################################################
     IY=buscarFila('Geography',df_entrada,0)
@@ -221,6 +188,7 @@ def main(myblobName):
     if "CurrencyConversion" not in tabla_pivote.columns:
         tabla_pivote.insert(currentConstantColumn,'CurrencyConversion',pd.NA)
     for i in tabla_pivote.columns:
+        tabla_pivote[i]=tabla_pivote[i].astype(str)
         tabla_pivote[i].replace('-',pd.NA,inplace=True)
         tabla_pivote[i].fillna(pd.NA,inplace=True)
     tabla_pivote['Value'].fillna(0,inplace=True)
@@ -228,29 +196,30 @@ def main(myblobName):
     for column in tabla_pivote.columns:
         if column in diccionarioEuromoitor:
             if column != 'Date':
+                if diccionarioEuromoitor[column]== int:
+                    tabla_pivote[column]=tabla_pivote[column].astype(float)
                 tabla_pivote[column]=tabla_pivote[column].astype(diccionarioEuromoitor[column])
     tabla_pivote["Date"]=pd.to_datetime(tabla_pivote["year"], format='%Y')
-    file_name=file_name.split('.')[0]
-    outputPath=outputPath.replace(settings.euromonitor,settings.euromonitor_output)
-    print('outputPath:  '+str(outputPath)+str(file_name)+'parquet')
-    return file_name,tabla_pivote,outputPath
+    return tabla_pivote
 
 # COMMAND ----------
 
-# MAGIC %md # Automatización
+# MAGIC %md
+# MAGIC # Automatización
 
 # COMMAND ----------
 
-Dias=31
-for i in fecha_loader(Dias):
-    url=settings.euromonitor+i
-    source_blob_list = container_client.list_blobs(name_starts_with=url)
-    for blob in source_blob_list:
-        if "xls" in blob.name:
-            print('_'*100)
-            file_name,df_euromonitor,outputPath=main(settings.STORAGE_CRUDOS_CONTAINER_NAME+'/'+blob.name)
-            azureConnection.upload_dataframe(file_name,df_euromonitor,outputPath,settings.STORAGE_PROCESADOS_CONTAINER_NAME)
+Dias=60
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.euromonitor,extension='xls')
 
 # COMMAND ----------
 
-df_euromonitor
+for file in lista:
+    print('_________   ' + file+ '   __________')
+    lecture = main(azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file))
+    change_name = str(file.split('.')[0]).replace(settings.euromonitor,settings.euromonitor_output)
+    azureConnection.upload_dataframe(lecture,change_name,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info(msg='Fin de procesamiento Euromonitor',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
