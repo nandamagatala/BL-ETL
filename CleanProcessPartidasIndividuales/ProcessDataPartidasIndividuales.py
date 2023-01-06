@@ -233,10 +233,15 @@ def transformData():
 #     actual_date = "2022/10/31"
     blob_service_client=BlobServiceClient.from_connection_string(dl_connection_apex)
     container_client = blob_service_client.get_container_client(in_container)
-    source_blob_list = container_client.list_blobs(name_starts_with=path_apex + str(date.today().year) + "/" + str(date.today().month))
+    source_blob_list = container_client.list_blobs(name_starts_with=f"{path_apex}{date.today().year}/{date.today().month:0>2}")
+    print('path', f"{path_apex}{date.today().year}/{date.today().month:0>2}")
+    print('actual_date', actual_date)
+    print('dl_connection_apex', dl_connection_apex)
+    print('in_container', in_container)
     for blob in source_blob_list:
         fecha_max = 0
         hora_max = 0
+        print(blob.name)
         if 'Partidas_Individuales' in blob.name:
             fecha = int(blob.name.split("_")[2])
             hora = int(blob.name.split("_")[3])
@@ -246,7 +251,7 @@ def transformData():
             if fecha == fecha_max and hora > hora_max:
                 hora_max = hora
             
-    path_file_apex = in_container + '/' + path_apex + str(date.today().year) + "/" + str(date.today().month) + f'/Partidas_Individuales_{fecha_max}_{hora_max}'
+    path_file_apex = f"{in_container}/{path_apex}{date.today().year}/{date.today().month:0>2}/Partidas_Individuales_{fecha_max}_{hora_max}"
 #     path_file_apex = in_container + '/' + path_apex + f'2021/01/Partidas_Individuales_20221010_214201'
 #     path_file_apex = in_container + '/' + path_apex + f'2022/10/Partidas_Individuales_20221031_173014'
     print(path_file_apex)
