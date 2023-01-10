@@ -212,8 +212,8 @@ spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net", key_
 
 # COMMAND ----------
 
-MAKTTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MAKT_Descripcion_Materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/01/"
-MBEWTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MBEW_Valoracion_Materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day) + "/"
+MAKTTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MAKT_Descripcion_Materiales/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
+MBEWTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MBEW_Valoracion_Materiales/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + str(date.today().day) + "/"
 MARATableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MARA_Datos_generales_materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day) + "/"
 T001WTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001W/" + str(date.today().year) + "/" + str(date.today().month) + '/' + str(date.today().day) + "/"
 T001TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001_Codigos_Empresa/" + str(date.today().year) + "/" + str(date.today().month) + "/01/"
