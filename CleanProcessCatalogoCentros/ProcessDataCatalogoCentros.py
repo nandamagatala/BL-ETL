@@ -114,7 +114,7 @@ class CleanProcess():
     def processData(self):
         try:
             df_raw = pd.read_parquet(self.file)
-            df_all = df_raw[["WERKS", "NAME1", "NAME2", "BWKEY", "ORT01", "LAND1", "REGIO", "COUNC", "CITYC", "ADRNR", "SPRAS", "KUNNR", "LIFNR", "STRAS", "PSTLZ", "EKORG", "VKORG", "VTWEG", "SPART", "BETOL", "VSTEL"]]
+            df_all = df_raw[["WERKS", "NAME1", "NAME2", "BWKEY", "ORT01", "LAND1", "REGIO", "COUNC", "CITYC", "ADRNR", "SPRAS", "KUNNR", "LIFNR", "FABKL", "STRAS", "PSTLZ", "EKORG", "VKORG", "VTWEG", "SPART", "LET01", "LET02", "LET03", "TXNAM_MA1", "TXNAM_MA2", "TXNAM_MA3", "BETOL", "VSTEL"]]
             df = df_all[df_all['SPRAS'] == 'S']
             
             
@@ -132,12 +132,19 @@ class CleanProcess():
                 "SPRAS":"language_code",
                 "KUNNR":"location_customer_code",
                 "LIFNR":"location_vendor_code",
+                "FABKL":"factory_calendar_code",
                 "STRAS":"number_street",
                 "PSTLZ":"postal_code",
                 "EKORG":"purchasing_organization",
                 "VKORG":"sales_organization_intercompany",
                 "VTWEG":"distribution_channel_intercompany",
                 "SPART":"sector_intercompany",
+                "LET01":"days_first_reminder",
+                "LET02":"days_second_reminder",
+                "LET03":"days_third_reminder",
+                "TXNAM_MA1":"name_first_vendor_declaration",
+                "TXNAM_MA2":"name_second_vendor_declaration",
+                "TXNAM_MA3":"name_third_vendor_declaration",
                 "BETOL":"days_po_tolerance",
                 "VSTEL":"shipping_point_receiving_point",
             }
