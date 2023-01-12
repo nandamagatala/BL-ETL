@@ -119,8 +119,8 @@ class CleanProcess():
             
             
             columns = {
-                "BUKRS":"society_code",
-                "BUTXT":"society_description",
+                "BUKRS":"organization_code",
+                "BUTXT":"organization_name",
                 "ORT01":"city",
                 "LAND1":"country_code",
                 "WAERS":"currency_code",
