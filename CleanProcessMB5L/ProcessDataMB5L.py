@@ -1,4 +1,9 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+
+# COMMAND ----------
+
 from datetime import date
 from pyspark.sql.functions import col, lit, when
 
@@ -152,7 +157,7 @@ class CleanProcess():
 
 # COMMAND ----------
 
-key_connection_datalake = os.environ.get('STORAGE_DLBELIVDATA_KEY')
+key_connection_datalake = os.environ.get('AZURE_KEY')
 actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
 mara_path_beliv = "SAP/SAP_ECC/MARA_Datos_generales_materiales/" + actual_date + "/"
 mbew_path_beliv = "SAP/SAP_ECC/MBEW_Valoracion_Materiales/" + actual_date + "/"
@@ -172,12 +177,12 @@ spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net", key_
 
 # COMMAND ----------
 
-MAKTTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MAKT_Descripcion_Materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/01/"
+MAKTTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MAKT_Descripcion_Materiales/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
 MBEWTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MBEW_Valoracion_Materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day) + "/"
 MARATableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MARA_Datos_generales_materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day) + "/"
-T030TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T030_Tabla_de_cuentas_estandar_agrupadas/" + str(date.today().year) + "/" + str(date.today().month) + "/01/"
-T001TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001_Codigos_Empresa/" + str(date.today().year) + "/" + str(date.today().month) + "/01/"
-T001KTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001K_Area_Valoracion/" + str(date.today().year) + "/" + str(date.today().month) + "/01/"
+T030TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T030_Tabla_de_cuentas_estandar_agrupadas/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
+T001TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001_Codigos_Empresa/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
+T001KTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001K_Area_Valoracion/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
 
 
 MB5LTable = "abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/sap/sap_ecc/MB5L/" + str(date.today().year) + "/"

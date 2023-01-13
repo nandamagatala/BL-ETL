@@ -13,6 +13,7 @@ import pandas as pd
 import numpy as np
 import warnings
 import logging
+import calendar
 import time
 import io
 import os
@@ -46,6 +47,7 @@ class Settings():
     refresco    =f"{DIRECCION_ALMACENAMIENTO}/refresco/"
     impadoel    =f"{DIRECCION_ALMACENAMIENTO}/impadoel/"
     corripio    =f"{DIRECCION_ALMACENAMIENTO}/corripio/"
+    feduro      =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
     volio       =f"{DIRECCION_ALMACENAMIENTO}/volio/"
 
 settings = Settings()
@@ -221,10 +223,10 @@ diccionario_impadoel={
 	# Empaque											# ml_per_unit		# NotExist
 	# Sabor												# package			# NotExist
 	# Flavor											# flavor			# NotExist
-	'VENTA BRUTA(U)':['sales_units',float],				# sales_units		# Exist
+	'VENTA REAL(U)':['sales_units',float],				# sales_units		# Exist
 	# Unidades por caja									# units_per_box		# NotExist
 	# Sales Cases										# sales_cases		# NotExist
-	'VENTA BRUTA($)':['sales',float],					# sales				# Exist
+	'VENTA REAL($)':['sales',float],					# sales				# Exist
 	'sales_date':['sales_date','date'],					# sales_date		# Exist
 	# Dias hábiles										# days_available	# NotExist
 	# Dias transcurridos								# days_passed		# NotExist
@@ -235,13 +237,38 @@ diccionario_impadoel={
 	"NBR. VENDEDOR"		:['nbr_vendedor',str],			# New
 	"VENTA NETA(U)"		:['venta_neta_u',str],			# New
 	"VENTA NETA($)"		:['venta_neta_d',str],			# New
-	"VENTA REAL(U)"		:['venta_real_u',str],			# New
-	"VENTA REAL($)"		:['venta_real_d',str],			# New
+	"VENTA BRUTA(U)"    :['venta_bruta_u',str],			# New
+	"VENTA BRUTA($)"	:['venta_bruta_d',str],			# New
 	"IMPA OFERTA(U)"	:['impa_oferta_u',str],			# New
 	"PROVE OFERTA(U)"	:['prove_oferta_u',str],		# New
 	"DESCTO PROVE(U)"	:['descto_prove_u',str],		# New
 	"DESCTO PROVE(%)"	:['descto_prove_p',str],		# New
     "NOMBRE_CIA"        :["cia_name",str]		        # New
+}
+
+diccionario_feduro={
+	'Report Date':['report_date','date'],						# report_date			# Exist
+	'distributor':['distributor',str],							# distributor			# Exist
+ 	# Código cliente											# client_code			# NotExist
+	#'Customer number':['client_name',str],						# client_name			# Exist
+	#'Customer number - Location (Key)':['location',str],		# location				# Exist
+	#'Tier 2':['channel',str],									# channel				# Exist
+	'Codigo Producto':['external_sku',str],						# sku					# Exist
+	'Sku Nombre':['external_sku_description',str],				# sku_description		# Exist
+	#'PH2 - Category':['category',str],							# category				# Exist
+	'Marcas Productos':['brand',str],							# brand					# Exist
+	# Extension de marca										# brand_extension		# NotExist
+ 	#'Material - Unit Volume in ML (Key)':['ml_per_unit',float],# ml_per_unit			# Exist
+	#'PH5 - Package Cont.':['package',str],						# package				# Exist
+	# Sabor														# flavor				# NotExist
+ 	'U_Fact':['sales_units',float],								# sales_units			# Exist
+	#'Units per case':['units_per_box',float],					# units_per_box			# Exist
+	#'Sales in Cases':['sales_cases',float],					# sales_cases			# Exist
+	#'Sales Local Currency':['currency',str],					# sales					# Exist
+	'MontoVentas':['sales',float],								# sales					# Exist
+	'Fecha':['sales_date','date'],								# sales_date			# Exist
+	'Casa Contable':['casa_contable',str],						# sales_date			# Exist
+	'Categoria Producto':['categoria_producto',str],			# sales_date			# Exist
 }
 
 diccionario_diccionario={
@@ -280,14 +307,51 @@ def resetNameIndex(df):
 	dfc2.fillna(pd.NaT,inplace=True)
 	return dfc2
 
+
 def buscarFila(busca,df,columna):
-	for i in range(df.shape[0]):
-		if (str(df[columna][i]).strip()==busca):
-			IY=i
-			break
-		else:
-			IY=-1
-	return IY
+    for i in range(df.shape[0]):
+        if (str(df[columna][i]).strip()==busca):
+            IY=i
+            break
+        else:
+            IY=-1
+    return IY
+
+
+def find_value(df, value):
+    for i in range(df.shape[0]):
+        for j in range(df.shape[1]):
+            if str(df.iloc[i,j]) == value:
+                return i,j
+    return None,None
+
+
+def buscarTablaNormal(iX,iY,df):
+    dfc=df.copy(deep=True)
+    for i in range(iY,dfc.shape[0]):
+        if(not pd.isnull(dfc[iX][i])):
+            indiceIY=i
+            break
+    for i in range(indiceIY,dfc.shape[0]):
+        if(pd.isnull(dfc[iX][i])):
+            indiceFY=i-1
+            break
+        else:
+            indiceFY=i
+    for i in range(iX,dfc.shape[1]):
+        if(pd.isnull(dfc[i][indiceIY])):
+            indiceFX=i-1
+            break
+        else:
+            indiceFX=i
+    dfTerminado=dfc.loc[indiceIY:indiceFY,iX:indiceFX]
+    dfTerminado.rename(columns=dfTerminado.iloc[0],inplace=True)
+    dfTerminado=dfTerminado[1:]
+    if (0 in dfTerminado.columns):
+        dfTerminado.drop(0,inplace=True,axis=1)
+    dfTerminado.reset_index(drop=True,inplace=True)
+    return dfTerminado
+
 
 def convertirATabla(df,encabezados,ListaAgregar,dfTabla):
 	dfTerminado = pd.DataFrame()
@@ -355,6 +419,7 @@ class No_CBC:
             df_general = pd.concat([df_general.columns.to_frame().T, df_general], ignore_index=True)
             df_general.columns = range(len(df_general.columns))
 
+
         df_general=resetNameIndex(df_general)
         IY=buscarFila('Facturado Día Físico',df_general,0)
         if IY==-1:
@@ -376,6 +441,7 @@ class No_CBC:
                 df_general.iloc[i,1] = canal
             else:
                 canal=df_general.iloc[i,1]
+
 
         if str(df_general.iloc[IY,-1]).strip().lower() == 'total':
             df_tabla=resetNameIndex(df_general.iloc[IY:-2,:-1])
@@ -400,6 +466,36 @@ class No_CBC:
         df_general=convertirATabla(valores,columnas,pd.DataFrame([]),resetNameIndex(nombres))
         df_general.rename(columns={'C0':'canal','C1':'sku','nombre':'fecha'},inplace=True)
         return df_general
+
+    def limpieza_feduro(self,df_feduro,filename):
+        ############################################################################################################################################
+        filename=str(filename).lower()
+        filename_t=str(filename.replace(filename.split(' ')[0],'')).strip()
+        filename_t=filename_t.replace('.xlsx','')
+        meses={'enero':'january','febrero':'february','marzo':'march','abril':'april','mayo':'may','junio':'june','julio':'july','agosto':'august','septiembre':'september','octubre':'october','noviembre':'november','diciembre':'december'}
+        for i in meses.keys():
+            if i in filename_t:
+                filename_t=filename_t.replace(i,meses[i])
+        filename_t=datetime.strptime(filename_t,'%d %B %Y').strftime('%Y-%m-%d')
+        ############################################################################################################################################
+        df_feduro = resetNameIndex(df_feduro)
+        YPeriodo, XPeriodo = find_value(df_feduro, 'Periodo')
+        periodo = df_feduro.iloc[YPeriodo, XPeriodo+1]
+        inicioX, inicioY = find_value(df_feduro, 'Casa Contable')
+        ############################################################################################################################################
+        tablaNormal=buscarTablaNormal(inicioY,inicioX,df_feduro)
+        if ('total' in str(tablaNormal.iloc[-1,0]).lower()):
+            tablaNormal=tablaNormal.iloc[:-1,:]
+        tablaNormal['Sku Nombre']=tablaNormal['Producto Codigo y Nombre'].str.split('-',expand=True)[2]
+        tablaNormal['Sku Nombre']=tablaNormal['Sku Nombre'].str.strip()
+        tablaNormal.drop('Producto Codigo y Nombre',axis=1,inplace=True)
+        año_venta = periodo.split(' ')[0]
+        mes_venta = str(periodo.split(' ')[1]).lower()
+        mes_venta = list(map(lambda x: x.lower(), calendar.month_name)).index(mes_venta)
+        tablaNormal['Fecha']=pd.to_datetime(f'{año_venta}-{mes_venta}-01')
+        tablaNormal['Report Date']=filename_t
+        ############################################################################################################################################
+        return tablaNormal
 
     def funcion_limpieza(self,dataframeO,diccionario_columnas,nombre_fuente,filename):
         df_general = pd.DataFrame([])
@@ -426,6 +522,12 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'distributor','CORRIPIO')
                 if nombre_fuente=='volio':
                     file=self.agregar_columnas_especifico(file,'distributor','VOLIO')
+                if nombre_fuente=='feduro':
+                    filename=str(filename).lower().replace('cierre','01')
+                    print('-'*25)
+                    print(filename)
+                    file=self.limpieza_feduro(file,filename)
+                    file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
                 if nombre_fuente=='impadoel' and 'historico' not in filename:
                     fecha=filename.split('_')[-1].split('.')[0].replace('-','/')
                     fecha=fecha.replace('impadoel','')
@@ -453,7 +555,7 @@ class No_CBC:
                         else:
                             file[new_name]=file[new_name].astype(diccionario_columnas[j][1])
                     except Exception as e:
-                        print(file)
+                        #print(file)
                         print(f"Error en limpieza de columna {j}")
                         print(f"Error {e}")
                 df_general = pd.concat([file,df_general],axis=0)
@@ -495,6 +597,8 @@ def main(filename,df_entrada):
         diccionario=diccionario_refresco
     elif sourceOrigin == 'volio':
         diccionario=diccionario_volio
+    elif sourceOrigin == 'feduro':
+        diccionario=diccionario_feduro
     elif sourceOrigin == 'impadoel':
         if 'historico' in file_name:
             diccionario=diccionario_impadoel_historico
@@ -535,7 +639,7 @@ def main(filename,df_entrada):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=29
+Dias=25
 
 # COMMAND ----------
 
@@ -611,6 +715,21 @@ for file in lista:
 # COMMAND ----------
 
 # MAGIC %md
+# MAGIC ### Feduro
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.feduro,extension='xlsx')
+for file in lista:
+    if "reporte_de_ventas_feduro_" in file:
+        print('________   ' + file+ '   ________')
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        df_nocbc = main(file,lecture)
+        azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
 # MAGIC ## Historicos
 
 # COMMAND ----------
@@ -623,9 +742,9 @@ for file in lista:
 lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.corripio,extension='xlsx',historical=True)
 for file in lista:
     print('________   ' + file+ '   ________')
-    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    df_nocbc = main(file,lecture)
-    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    #df_nocbc = main(file,lecture)
+    #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -637,9 +756,9 @@ for file in lista:
 lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='xlsx',historical=True)
 for file in lista:
     print('________   ' + file+ '   ________')
-    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    df_nocbc = main(file,lecture)
-    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    #df_nocbc = main(file,lecture)
+    #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -652,9 +771,9 @@ lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NA
 for file in lista:
     if 'historico' in str(lista).lower():
         print('________   ' + file+ '   ________')
-        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-        df_nocbc = main(file,lecture)
-        azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+        #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        #df_nocbc = main(file,lecture)
+        #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
