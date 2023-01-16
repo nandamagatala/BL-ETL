@@ -1,3 +1,12 @@
+# Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pyarrow
+# MAGIC %pip install fastparquet
+
+# COMMAND ----------
+
 import pandas as pd
 import io
 import os
@@ -8,6 +17,24 @@ import logging
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
 
+# COMMAND ----------
+
+MESES = {
+    "enero": "1",
+    "febrero": "2",
+    "marzo": "3",
+    "abril": "4",
+    "mayo": "5",
+    "junio": "6",
+    "julio": "7",
+    "agosto": "8",
+    "septiembre": "9",
+    "octubre": "10",
+    "noviembre": "11",
+    "diciembre": "12"
+}
+
+# COMMAND ----------
 
 class GlobalLog:
 
@@ -74,6 +101,7 @@ class GlobalLog:
             return
         self.add_log(msg, False, "info", optExcInfo)
 
+# COMMAND ----------
 
 class CleanProcess():
     def __init__(self, path, connection_string, in_container, out_container, actual_date, globallog):
@@ -102,8 +130,6 @@ class CleanProcess():
         try:
             df = pd.read_excel(self.file)
 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-
             columns = {
                 "Categoría":"category",
                 "País":"country",
@@ -112,9 +138,10 @@ class CleanProcess():
                 "Inversión":"investment",
                 "Tipo de Media":"media_type",
                 "Impresiones":"impressions",
-                "Audiencia":"audience",
                 "Reach":"reach",
+                "Frecuencia":"frequency",
                 "Periodicidad":"periodicity",
+#                 "Audiencia":"audience",                
                 "Free press":"free_press",
                 "Sampling contacts":"sampling_contacts",
                 "Fecha":"date",
@@ -122,6 +149,13 @@ class CleanProcess():
             }
 
             df = df.rename(columns=columns)
+            
+            df['date'] = [pd.to_datetime(x.split(" ")[1] + "/" + MESES[x.split(" ")[0].lower()] + "/1") if not pd.isnull(x) else "" for x in list(df['date'])]
+            df['media_type'] = df['media_type'].astype(str)
+            df['real_proyection'] = df['real_proyection'].astype(str)
+            
+            df['ingest_date'] = pd.to_datetime(self.actual_date)
+            df['year'] = [pd.to_datetime(x if not pd.isnull(x) else self.actual_date).year for x in list(df['date'])]
 
             blob_service_client = BlobServiceClient.from_connection_string(
                 self.dl_connection)
@@ -136,6 +170,7 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al procesar Agencias', optExcInfo=sys.exc_info())
 
+# COMMAND ----------
 
 def transformData():
     path = os.environ.get('BLOB_BASE_AGENCIES_BELIV')
@@ -144,8 +179,7 @@ def transformData():
     out_container = os.environ.get('OUT_CONTAINER')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = str(date.today().year) + "/" + \
-        str(date.today().month) + "/" + str(date.today().day)
+    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file = in_container + '/' + path + actual_date + '/AGENCIES.xlsx'
     log = GlobalLog('AGENCIES.xlsx', actual_date, 'Agencias',
                     dl_connection, log_container, log_file)
@@ -158,5 +192,6 @@ def transformData():
     clean_process.processData()
     log.info('Fin de Procesamiento Sharepoint', ignore=False)
 
+# COMMAND ----------
 
 transformData()
