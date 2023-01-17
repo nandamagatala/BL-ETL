@@ -93,7 +93,7 @@ class CleanProcess():
     
     def processDailySales(self):
         try:
-            df = pd.read_excel(self.file, sheet_name=4, usecols='A:Q', names=['dates','customer','business_unit','business_segment','brand','product_brand','product_family','pack_group','division','channel','national_group','group_to','cases','draft_posted','shipped_order','upc','gtin'])
+            df = pd.read_excel(self.file, sheet_name=5, usecols='A:Q', names=['dates','customer','business_unit','business_segment','brand','product_brand','product_family','pack_group','division','channel','national_group','group_to','cases','draft_posted','shipped_order','upc','gtin'])
             df.sort_values(by=['dates'])
             df = df[(df['dates'].dt.year == date.today().year) & (df['dates'].dt.month==date.today().month)]
             df = df.astype({'business_segment': 'string'})
@@ -103,6 +103,8 @@ class CleanProcess():
             df = df.astype({'upc': 'string'})
             df = df.astype({'gtin': 'string'})
             df = df.reset_index(drop=True)
+            
+            
             
             df['year'] = [pd.to_datetime(x).year for x in list(df['dates'])]
             df['ingest_date'] = pd.to_datetime(self.actual_date)
@@ -120,7 +122,7 @@ class CleanProcess():
         
     def processProductAttributes(self):
         try:
-            df = pd.read_excel(self.file, sheet_name=6, names=['product','sku_description','brand','vendor','category','product_segment_group','format','product_group','unit','packaging','individual_selling_unit_size','unit_of_measure','no_of_selling_units_per_case','gallons_per_case','description','item_flavor','upc_12','gtin','case_price_effective','unit_price_effective','cogs'])
+            df = pd.read_excel(self.file, sheet_name=8, names=['product','sku_description','brand','vendor','category','product_segment_group','format','product_group','unit','packaging','individual_selling_unit_size','unit_of_measure','no_of_selling_units_per_case','gallons_per_case','description','item_flavor','upc_12','gtin','case_price_effective','unit_price_effective','cogs'])
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             df = df.drop(labels=0, axis=0)
@@ -144,7 +146,7 @@ class CleanProcess():
             
             # Process to save data from AOP - FCST Cases (zona-procesados)
             
-            df_cases = pd.read_excel(self.file, sheet_name=3, header=20, usecols='Q:AD', skipfooter=27, names=['pack_group','january','february','march','april','may','june','july','august','september','october','november','december','total'])
+            df_cases = pd.read_excel(self.file, sheet_name=4, header=20, usecols='Q:AD', skipfooter=27, names=['pack_group','january','february','march','april','may','june','july','august','september','october','november','december','total'])
             df_cases['ingest_date'] = pd.to_datetime(self.actual_date)
             df_parquet = df_cases.to_parquet(index=False)
             
@@ -153,7 +155,7 @@ class CleanProcess():
             
             # Process to save data from AOP - FCST GS USD (zona-procesados)
             
-            df_gs_usd = pd.read_excel(self.file, sheet_name=5, header=19, usecols='Q:AE', skipfooter=12, names=['pack_group','gs_usd_per_case','january','february','march','april','may','june','july','august','september','october','november','december','total'])
+            df_gs_usd = pd.read_excel(self.file, sheet_name=6, header=19, usecols='Q:AE', skipfooter=12, names=['pack_group','gs_usd_per_case','january','february','march','april','may','june','july','august','september','october','november','december','total'])
             df_gs_usd['ingest_date'] = pd.to_datetime(self.actual_date)
             #print(df_gs_usd)
             df_parquet = df_gs_usd.to_parquet(index=False)
