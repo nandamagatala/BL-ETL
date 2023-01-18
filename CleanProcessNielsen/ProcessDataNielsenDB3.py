@@ -164,7 +164,7 @@ class CleanProcess():
         self.file_per = ""
         self.file_prod = ""
         self.globallog = globallog
-        self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'country','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
+        self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
 
     def extractFile(self, base):
         try:
@@ -298,7 +298,7 @@ class CleanProcess():
                     df = pd.melt(df_temporal, id_vars=columns[0:3],value_vars=columns[3:],var_name='kpi',value_name='value')
                     end = time.time()
                     print("melt :", (end-start), "s")
-                    df['country'] = base.split("/")[0]
+                    df['geographical_base'] = base.split("/")[0]
                     df['base'] = base.split("/")[1]
                     df['period'] = pd.to_datetime(self.getDate(per_tag))
                     df['ingest_date'] = pd.to_datetime(self.actual_date)
@@ -382,7 +382,7 @@ class CleanProcess():
                     blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
                     blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + base + '/' + self.getDate(per_tag) + '/NIELSEN.parquet'))
                     blob_client.upload_blob(df_parquet, overwrite=True)
-                    self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'country','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
+                    self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
                     end = time.time()
                     print(per_tag, 'no existía', 'cargó:', (end-start), "s")
                 
