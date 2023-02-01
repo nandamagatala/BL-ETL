@@ -120,8 +120,8 @@ class CleanProcess():
             
             columns = {
                 "SPRAS":"language_code",
-                "MTART":"material_type_code",
-                "MTBEZ":"material_type_description",
+                "MTART":"sku_type_code",
+                "MTBEZ":"sku_type_description",
             }
             
             df = df.rename(columns=columns)
