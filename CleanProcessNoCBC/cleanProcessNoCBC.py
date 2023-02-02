@@ -40,6 +40,19 @@ class Settings():
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
+
+    # CONTENEDORES
+    RESULTADOS_CONTAINER_NAME="zona-resultados"
+    PROCESADOS_CONTAINER_NAME="zona-procesados"
+    CRUDOS_CONTAINER_NAME="zona-crudos"
+    # STORAGE CLOUD
+    DLBELIVDATA_NAME="dlbelivdataprod"
+    DLBELIVDATA_KEY_CONNECTION="RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg=="
+    DLBELIVDATA_CONNECTION="DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
+    # LOG
+    LOG_CONTAINER="logs"
+    LOG_FILE="log_"
+
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     diccionario =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
@@ -59,7 +72,7 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     actual_date=actual_date,
                     fuente='Ventas No CBC')
 
-GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
@@ -261,7 +274,7 @@ diccionario_feduro={
  	#'Material - Unit Volume in ML (Key)':['ml_per_unit',float],# ml_per_unit			# Exist
 	#'PH5 - Package Cont.':['package',str],						# package				# Exist
 	# Sabor														# flavor				# NotExist
- 	'U_Fact':['sales_units',float],								# sales_units			# Exist
+ 	'U_Fact':['sales_cases',float],								# sales_units			# Exist
 	#'Units per case':['units_per_box',float],					# units_per_box			# Exist
 	#'Sales in Cases':['sales_cases',float],					# sales_cases			# Exist
 	#'Sales Local Currency':['currency',str],					# sales					# Exist
@@ -617,11 +630,9 @@ def main(filename,df_entrada):
         df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name)
         print('salida shape : '+ str(df_nocbc.shape))
         print('outputPath: '+'zona-procesados/'+ str(filename))
-
         if 'sales_date' in df_nocbc.columns:
             df_nocbc['year']=df_nocbc['sales_date'].dt.year
             df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-
         return df_nocbc
     else:
         print("Posiblemente la inserción de una carpeta")
@@ -639,7 +650,7 @@ def main(filename,df_entrada):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=25
+Dias=20
 
 # COMMAND ----------
 
@@ -791,4 +802,4 @@ for file in lista:
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin de procesamiento No CBC',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Fin de procesamiento No CBC',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')

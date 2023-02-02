@@ -373,7 +373,7 @@ def metadata_path(str_path):
 
 # COMMAND ----------
 
-Dias = 60
+Dias = 15
 lista= azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kantar,extension='xlsx')
 
 # COMMAND ----------
