@@ -43,7 +43,7 @@ class AzureConnection:
             files.extend(self.lista_blobs(container,path,extension))
         return files
 
-    def download_file_to_dataframe(self,container,path,spark=None):
+    def download_file_to_dataframe(self,container,path,spark=None,sheet_name=None):
         try:
             tipo=str(path.split('.')[-1]).lower()
             if tipo == 'parquet' and spark is not None:
@@ -55,7 +55,10 @@ class AzureConnection:
                     downloader =file_client.download_blob()
                     b=downloader.readinto(f)
                     if tipo == 'excel' or tipo == 'xlsx' or tipo == 'xls':
-                        dataF=pd.read_excel(f)
+                        if sheet_name is None:
+                            dataF=pd.read_excel(f)
+                        else:
+                            dataF=pd.read_excel(f,sheet_name=sheet_name,engine='openpyxl')
                     if tipo == 'csv':
                         try:
                             csv=f.getvalue().decode('utf-8')
