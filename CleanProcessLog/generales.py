@@ -30,9 +30,6 @@ class AzureConnection:
         return date_str
 
     def lista_blobs(self,container,basePath,extension):
-        print('.'*25)
-        print(container,basePath,extension)
-        print('.'*25)
         container_client=self.blob_service_client.get_container_client(container)
         blob_list = container_client.list_blobs(name_starts_with=basePath)
         files = [blob.name for blob in blob_list if blob.name.endswith(extension)]
@@ -67,7 +64,13 @@ class AzureConnection:
                             csv=f.getvalue().decode('utf-16')
                             dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding='utf-8',sep='\t')
                     if tipo == 'parquet':
-                        dataF=pd.read_parquet(f)
+                        csv=f.getvalue().decode('utf-16')
+                        dataF=pd.read_csv(io.StringIO(csv),sep="\n",header=None,encoding="utf-8")
+                    if tipo == 'json':
+                        csv=f.getvalue().decode('utf-8')
+                        dataF=pd.read_csv(io.StringIO(csv),sep="\n",header=None,encoding="utf-8")
+                        dataF=dataF.reset_index(drop=True)
+                        dataF=dataF.replace('\"','"',regex=True)
             return dataF
         except Exception as e:
             print('Error de Exception: '+str(e))

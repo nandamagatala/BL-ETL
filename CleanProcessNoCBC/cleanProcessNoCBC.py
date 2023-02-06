@@ -52,9 +52,7 @@ class Settings():
     corripio    =f"{DIRECCION_ALMACENAMIENTO}/corripio/"
     feduro      =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
     iberia      =f"{DIRECCION_ALMACENAMIENTO}/iberia/"
-    iberia      =f"{DIRECCION_ALMACENAMIENTO}/iberia/"
     volio       =f"{DIRECCION_ALMACENAMIENTO}/volio/"
-    kasim       =f"{DIRECCION_ALMACENAMIENTO}/kasim/"
     kasim       =f"{DIRECCION_ALMACENAMIENTO}/kasim/"
 
 settings = Settings()
@@ -326,9 +324,7 @@ diccionario_iberia={
 diccionario_diccionario={
 	"sku"						:["internal_sku",str],
 	"codigo_sku_externo"		:["external_sku",str], #sku
-	"codigo_sku_externo"		:["external_sku",str], #sku
 	"distribuidor"				:["external_distributor",str],
-	"descripcion_sku_externo"	:["external_sku_description",str], #sku_description
 	"descripcion_sku_externo"	:["external_sku_description",str], #sku_description
 	"descripcion_sku"			:["internal_sku_description",str],
 	"categoria"					:["internal_category",str],
@@ -425,7 +421,6 @@ def convertirATabla(df,encabezados,ListaAgregar,dfTabla):
 
 # MAGIC %md
 # MAGIC ### Limpieza por fuente
-# MAGIC ### Limpieza por fuente
 
 # COMMAND ----------
 
@@ -435,22 +430,8 @@ def limpieza_corripio(df_general):
     if ('facturado día físico' in column_names) or ('facturado físico' in column_names):
         df_general = pd.concat([df_general.columns.to_frame().T, df_general], ignore_index=True)
         df_general.columns = range(len(df_general.columns))
-def limpieza_corripio(df_general):
-    column_names=df_general.columns.tolist()
-    column_names=[x.lower() for x in column_names]
-    if ('facturado día físico' in column_names) or ('facturado físico' in column_names):
-        df_general = pd.concat([df_general.columns.to_frame().T, df_general], ignore_index=True)
-        df_general.columns = range(len(df_general.columns))
 
 
-    df_general=resetNameIndex(df_general)
-    IY=buscarFila('Facturado Día Físico',df_general,0)
-    if IY==-1:
-        IY=buscarFila('Facturado Físico',df_general,0)
-    if IY==-1:
-        IY=buscarFila('Facturado Día Físico',df_general,1)
-    if IY==-1:
-        IY=buscarFila('Facturado Físico',df_general,1)
     df_general=resetNameIndex(df_general)
     IY=buscarFila('Facturado Día Físico',df_general,0)
     if IY==-1:
@@ -472,27 +453,8 @@ def limpieza_corripio(df_general):
             df_general.iloc[i,1] = canal
         else:
             canal=df_general.iloc[i,1]
-    df_general.iloc[IY,0]='canal'
-    df_general.iloc[IY,1]='sku'
-    for i in range(IY+1,df_general.shape[0]):
-        if pd.isna(df_general.iloc[i,0]):
-            df_general.iloc[i,0] = canal
-        else:
-            canal=df_general.iloc[i,0]
-    for i in range(IY+1,df_general.shape[0]):
-        if pd.isna(df_general.iloc[i,1]):
-            df_general.iloc[i,1] = canal
-        else:
-            canal=df_general.iloc[i,1]
 
 
-    if str(df_general.iloc[IY,-1]).strip().lower() == 'total':
-        df_tabla=resetNameIndex(df_general.iloc[IY:-2,:-1])
-    else:
-        df_tabla=resetNameIndex(df_general.iloc[IY:-2,:])
-    for i in reversed(range(df_tabla.shape[0])):
-        if 'total' in df_tabla.iloc[i,1].strip().lower():
-            df_tabla.drop([i], axis=0, inplace=True)
     if str(df_general.iloc[IY,-1]).strip().lower() == 'total':
         df_tabla=resetNameIndex(df_general.iloc[IY:-2,:-1])
     else:
@@ -505,10 +467,6 @@ def limpieza_corripio(df_general):
     for i in reversed(range(df_tabla.shape[0])):
         if 'total' in df_tabla.iloc[i,0].strip().lower():
             df_tabla.drop([i], axis=0, inplace=True)
-    df_tabla.reset_index(drop=True,inplace=True)
-    for i in reversed(range(df_tabla.shape[0])):
-        if 'total' in df_tabla.iloc[i,0].strip().lower():
-            df_tabla.drop([i], axis=0, inplace=True)
 
     df_tabla.columns = df_tabla.iloc[0]
     df_tabla.drop([0], axis=0, inplace=True)
@@ -516,19 +474,7 @@ def limpieza_corripio(df_general):
     nombres=df_tabla.iloc[:,:2]
     valores=df_tabla.iloc[:,2:]
     columnas=list(df_tabla.iloc[:,2:])
-    df_tabla.columns = df_tabla.iloc[0]
-    df_tabla.drop([0], axis=0, inplace=True)
-    df_tabla.reset_index(inplace=True,drop=True)
-    nombres=df_tabla.iloc[:,:2]
-    valores=df_tabla.iloc[:,2:]
-    columnas=list(df_tabla.iloc[:,2:])
 
-    df_general=convertirATabla(valores,columnas,pd.DataFrame([]),resetNameIndex(nombres))
-    df_general.rename(columns={'C0':'canal','C1':'sku','nombre':'fecha'},inplace=True)
-    df_general['external_sku'] = df_general['sku'].str.split('-').str[0]
-    df_general['external_sku_description'] = df_general['sku'].str.split('-').str[1]
-    df_general.drop(['sku'], axis=1, inplace=True)
-    return df_general
     df_general=convertirATabla(valores,columnas,pd.DataFrame([]),resetNameIndex(nombres))
     df_general.rename(columns={'C0':'canal','C1':'sku','nombre':'fecha'},inplace=True)
     df_general['external_sku'] = df_general['sku'].str.split('-').str[0]
@@ -565,147 +511,7 @@ def limpieza_feduro(df_feduro,filename):
     tablaNormal['Report Date']=filename_t
     ###############################################################################
     return tablaNormal
-def limpieza_feduro(df_feduro,filename):
-    ###############################################################################
-    filename=str(filename).lower()
-    filename_t=str(filename.replace(filename.split(' ')[0],'')).strip()
-    filename_t=filename_t.replace('.xlsx','')
-    meses={'enero':'january','febrero':'february','marzo':'march','abril':'april','mayo':'may','junio':'june','julio':'july','agosto':'august','septiembre':'september','octubre':'october','noviembre':'november','diciembre':'december'}
-    for i in meses.keys():
-        if i in filename_t:
-            filename_t=filename_t.replace(i,meses[i])
-    filename_t=datetime.strptime(filename_t,'%d %B %Y').strftime('%Y-%m-%d')
-    ###############################################################################
-    df_feduro = resetNameIndex(df_feduro)
-    YPeriodo, XPeriodo = find_value(df_feduro, 'Periodo')
-    periodo = df_feduro.iloc[YPeriodo, XPeriodo+1]
-    inicioX, inicioY = find_value(df_feduro, 'Casa Contable')
-    ###############################################################################
-    tablaNormal=buscarTablaNormal(inicioY,inicioX,df_feduro)
-    if ('total' in str(tablaNormal.iloc[-1,0]).lower()):
-        tablaNormal=tablaNormal.iloc[:-1,:]
-    tablaNormal['Sku Nombre']=tablaNormal['Producto Codigo y Nombre'].str.split('-',expand=True)[2]
-    tablaNormal['Sku Nombre']=tablaNormal['Sku Nombre'].str.strip()
-    tablaNormal.drop('Producto Codigo y Nombre',axis=1,inplace=True)
-    año_venta = periodo.split(' ')[0]
-    mes_venta = str(periodo.split(' ')[1]).lower()
-    mes_venta = list(map(lambda x: x.lower(), calendar.month_name)).index(mes_venta)
-    tablaNormal['Fecha']=pd.to_datetime(f'{año_venta}-{mes_venta}-01')
-    tablaNormal['Report Date']=filename_t
-    ###############################################################################
-    return tablaNormal
 
-def limpieza_kasim(df_kasim):
-    names=['size','flavor','category','sku','sku_description']
-    df_kasim.rename(columns=dict(zip(df_kasim.columns[:5], names)), inplace=True)
-    df_kasim = df_kasim.iloc[:,:17]
-    df_kasim = df_kasim.melt(id_vars=names, var_name = 'sales_date', value_name = 'sales_cases')
-    df_kasim = df_kasim.dropna(subset=["sku"])
-    df_kasim['sku'] = df_kasim['sku'].astype('Int64')
-    return df_kasim
-
-def limpieza_iberia(df_iberia):
-    # DATE
-    SalesDate=df_iberia.columns.tolist()[0]
-    SalesDate=SalesDate.split("Days")[1].strip()[:10]
-    SalesDate=SalesDate.split("/")[1]+"/"+SalesDate.split("/")[0]+"/"+SalesDate.split("/")[2]
-    salesDate=pd.to_datetime(SalesDate)
-    df_iberia=resetNameIndex(df_iberia)
-    #####################
-    IY=8
-    for i in range(df_iberia.shape[1]):
-        if (not pd.isnull(df_iberia[i][IY])):
-            if (not pd.isnull(df_iberia[i][IY+1])):
-                df_iberia[i][IY]=df_iberia[i][IY]+" "+df_iberia[i][IY+1]
-                df_iberia[i][IY+1]=pd.NaT
-            if (not pd.isnull(df_iberia[i][IY+2])):
-                df_iberia[i][IY]=df_iberia[i][IY]+" "+df_iberia[i][IY+2]
-                df_iberia[i][IY+2]=pd.NaT
-    df_iberia.drop([IY+1,IY+2],inplace=True,axis=0)
-    df_iberia=resetNameIndex(df_iberia)
-    #####################
-    dfTerminado=buscarTablaNormal(0,8, df_iberia)
-    if ("total" in dfTerminado.iloc[-1,0].lower()):
-        dfTerminado.drop(dfTerminado.shape[0]-1,inplace=True)
-    if (dfTerminado.columns[0]==dfTerminado.columns[1]):
-        lista=dfTerminado.columns.tolist()
-        lista[0]='Region'
-        dfTerminado.columns=lista
-    if "Product Description[COProduct]" not in dfTerminado.columns:
-        dfTerminado['Product Description[COProduct]']=':'+dfTerminado['Size[COProduct]']
-    for i in range(dfTerminado.shape[0]):
-        if (pd.isnull(dfTerminado['Product Description[COProduct]'][i])):
-            if (pd.isnull(dfTerminado['Size[COProduct]'][i])):
-                dfTerminado.drop(i,inplace=True)
-            else:
-                dfTerminado['Product Description[COProduct]'][i]=':'+dfTerminado['Size[COProduct]'][i]
-    dfTerminado['SalesDate']=salesDate
-    ################
-    dfTerminado['Code']=dfTerminado['Product Description[COProduct]'].str.split(':').str[0]
-    dfTerminado['Description']=dfTerminado['Product Description[COProduct]'].str.split(':').str[1]
-    dfTerminado['Product Description[COProduct]']=dfTerminado['Product Description[COProduct]'].str.strip()
-    dfTerminado['Code']=dfTerminado['Code'].str.strip()
-    dfTerminado['Description']=dfTerminado['Description'].str.strip()
-    columns=["Company","1 Month Qty Shipped This","SalesDate","1 Month Inv Qty (On Hand) This","Month to Date Inv Qty (On Hand) This","Code","Description"]
-    for i in columns:
-        if i not in dfTerminado.columns:
-            dfTerminado[i]=pd.NA
-    dfTerminado=dfTerminado[columns]
-    dfTerminado.reset_index(drop=True,inplace=True)
-    for i in range(dfTerminado.shape[0]):
-        if (pd.isnull(dfTerminado['1 Month Inv Qty (On Hand) This'][i])):
-            dfTerminado['1 Month Inv Qty (On Hand) This'][i]=dfTerminado['Month to Date Inv Qty (On Hand) This'][i]
-    dfTerminado.drop('Month to Date Inv Qty (On Hand) This',axis=1,inplace=True)
-    dfTerminado['Company']=dfTerminado['Company'].str.split(':').str[1]
-    dfTerminado['Company']=dfTerminado['Company'].str.strip()
-    return dfTerminado
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ### Clase de Limpieza
-
-# COMMAND ----------
-
-class No_CBC:
-    def limpieza_personalizada(self,columna,nombre_columna):
-        try:
-            columna=columna.astype(str).str.strip()
-            if nombre_columna=='ml_per_unit':
-                columna=columna.astype(str).str.strip()
-                columna=columna.replace('ml','',regex=True)
-                columna=columna.replace('Ml','',regex=True)
-                columna=columna.replace('ML','',regex=True)
-                columna=columna.replace('ML','',regex=True)
-                columna=columna.replace('LT','',regex=True)
-                columna=columna.astype(str).str.strip()
-                columna=columna.astype(int)
-            if nombre_columna=="client_name":
-                columna=columna.str.replace('"','')
-            if nombre_columna=="sku_description":
-                columna=columna.str.replace('"','')
-            if nombre_columna=="sales":
-                columna=columna.str.replace(",",".")
-            if nombre_columna=="venta_real_d":
-                columna=columna.str.replace(",",".")
-            if nombre_columna=="venta_neta_d":
-                columna=columna.str.replace(",",".")
-            if nombre_columna=="descto_prove_u":
-                columna=columna.str.replace(",",".")
-            if nombre_columna=="descto_prove_p":
-                columna=columna.str.replace(",",".")
-            if nombre_columna=="internal_units_per_box":
-                columna=columna.replace('', np.nan)
-                columna=columna.fillna(0)
-            return columna
-        except Exception as e:
-            print('error',e)
-
-    def agregar_columnas_especifico(self,archivo,columna,dato):
-        archivo[columna]=dato
-        return archivo
-
-    def funcion_limpieza(self,dataframeO,diccionario_columnas,nombre_fuente,filename,pathDate=None):
 def limpieza_kasim(df_kasim):
     names=['size','flavor','category','sku','sku_description']
     df_kasim.rename(columns=dict(zip(df_kasim.columns[:5], names)), inplace=True)
@@ -830,14 +636,6 @@ class No_CBC:
                     file=limpieza_iberia(file)
                     file=self.agregar_columnas_especifico(file,'distributor','IBERIA')
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
-                    file=limpieza_corripio(file)
-                if nombre_fuente=='kasim':
-                    file=limpieza_kasim(file)
-                    file=self.agregar_columnas_especifico(file,'report_date',pathDate)
-                if nombre_fuente=='iberia':
-                    file=limpieza_iberia(file)
-                    file=self.agregar_columnas_especifico(file,'distributor','IBERIA')
-                    file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                 file.columns = file.columns.str.strip()
                 if nombre_fuente=='transmundi' and 'historico' not in filename:
                     file.iloc[:,0]=file.iloc[:,0].astype(str)
@@ -866,7 +664,6 @@ class No_CBC:
                 if nombre_fuente=='feduro':
                     filename=str(filename).lower().replace('cierre','01')
                     file=limpieza_feduro(file,filename)
-                    file=limpieza_feduro(file,filename)
                     file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
                     file=self.agregar_columnas_especifico(file,'company','FEDURO')
                 if nombre_fuente=='impadoel' and 'historico' not in filename:
@@ -878,6 +675,7 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'company','IMPA DOEL')
                 if nombre_fuente =='refresco':
                     file=file.dropna(subset=['Billing doc. date'])
+                    file=self.agregar_columnas_especifico(file,'company','REFRESCO')
                 for j in file.columns.to_list():
                     try:
                         new_name=diccionario_columnas[j][0]
@@ -934,7 +732,6 @@ def metadata_path(str_path):
 
 
 def main(filename,df_entrada,fechaPath=None):
-def main(filename,df_entrada,fechaPath=None):
     outputPath,sourceOrigin,file_name=metadata_path(filename)
     try:
         print('Entrada shape: '+ str(df_entrada.shape))
@@ -954,10 +751,6 @@ def main(filename,df_entrada,fechaPath=None):
         diccionario=diccionario_kasim
     elif sourceOrigin == 'iberia':
         diccionario=diccionario_iberia
-    elif sourceOrigin == 'kasim':
-        diccionario=diccionario_kasim
-    elif sourceOrigin == 'iberia':
-        diccionario=diccionario_iberia
     elif sourceOrigin == 'impadoel':
         if 'historico' in file_name:
             diccionario=diccionario_impadoel_historico
@@ -973,7 +766,6 @@ def main(filename,df_entrada,fechaPath=None):
 
     if flagDiccionary:
         limpieza=No_CBC()
-        df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name,fechaPath)
         df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name,fechaPath)
         print('salida shape : '+ str(df_nocbc.shape))
         print('outputPath: '+'zona-procesados/'+ str(filename))
@@ -997,7 +789,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=20
+Dias=15
 
 # COMMAND ----------
 
@@ -1194,18 +986,6 @@ for file in lista:
 # COMMAND ----------
 
 lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
-file = lista[0]
-print('________   ' + file+ '   ________')
-lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-diccionario = main(file,lecture)
-diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
-diccionario['sku'] = diccionario['sku'].str.upper()
-diccionario['sku_description'] = diccionario['sku_description'].str.upper()
-diccionario['external_distributor'] = diccionario['external_distributor'].str.upper()
-for col in diccionario.columns:
-    if diccionario[col].dtype == 'object':
-        diccionario[col] = diccionario[col].str.strip()
-azureConnection.upload_dataframe(diccionario,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 file = lista[0]
 print('________   ' + file+ '   ________')
 lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
