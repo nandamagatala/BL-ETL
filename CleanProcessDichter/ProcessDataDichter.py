@@ -179,7 +179,7 @@ def CalculosDichter(df_iterative):
 
 # COMMAND ----------
 
-Dias=60
+Dias=15
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dichter,extension='csv')
 for file in lista:
     print('_________   ' + file+ '   __________')
