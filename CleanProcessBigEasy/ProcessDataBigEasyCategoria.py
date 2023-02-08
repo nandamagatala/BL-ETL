@@ -92,7 +92,7 @@ class CleanProcess():
             blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
             self.globallog.error(
-                f'Error al procesar Agencias', optExcInfo=sys.exc_info())
+                f'Error al procesar Big Easy', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
