@@ -1,4 +1,12 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pyarrow
+# MAGIC %pip install fastparquet
+
+# COMMAND ----------
+
 import pandas as pd
 import io
 import os
@@ -110,10 +118,10 @@ class CleanProcess():
             
             columns = {
                 "MANDT":"mandante",
-                "KUNNR":"client_sap_code_original",
+                "KUNNR":"client_code",
                 "LAND1":"country_key",
-                "NAME1":"client_sap_name_1",
-                "NAME2":"client_sap_name_2",
+                "NAME1":"client_name_1",
+                "NAME2":"client_name_2",
                 "ORT01":"population",
                 "PSTLZ":"postal_code",
                 "REGIO":"region",
@@ -150,8 +158,8 @@ class CleanProcess():
                 "LIFSD":"central_delivery_lock_for_customer",
                 "LOCCO":"place_coordinates",
                 "LOEVM":"master_record_central_deletion_request",
-                "NAME3":"client_sap_name_3",
-                "NAME4":"client_sap_name_4",
+                "NAME3":"client_name_3",
+                "NAME4":"client_name_4",
                 "NIELS":"nielsen_district",
                 "ORT02":"district",
                 "PFACH":"pulled_apart",
@@ -305,11 +313,11 @@ class CleanProcess():
             df = df.rename(columns=columns)
             
             df["mandante"]=df["mandante"].astype(str)
-            df["client_sap_code_original"]=df["client_sap_code_original"].astype(str)
-            df["client_sap_code_custom"]=[x[re.search("[^0]", x).start():] for x in df["client_sap_code_original"]]
+            df["client_code"]=df["client_code"].astype(str)
+            df["client_code_custom"]=[x[re.search("[^0]", x).start():] for x in df["client_code"]]
             df["country_key"]=df["country_key"].astype(str)
-            df["client_sap_name_1"]=df["client_sap_name_1"].astype(str)
-            df["client_sap_name_2"]=df["client_sap_name_2"].astype(str)
+            df["client_name_1"]=df["client_name_1"].astype(str)
+            df["client_name_2"]=df["client_name_2"].astype(str)
             df["population"]=df["population"].astype(str)
             df["postal_code"]=df["postal_code"].astype(str)
             df["region"]=df["region"].astype(str)
@@ -346,8 +354,8 @@ class CleanProcess():
             df["central_delivery_lock_for_customer"]=df["central_delivery_lock_for_customer"].astype(str)
             df["place_coordinates"]=df["place_coordinates"].astype(str)
             df["master_record_central_deletion_request"]=df["master_record_central_deletion_request"].astype(str)
-            df["client_sap_name_3"]=df["client_sap_name_3"].astype(str)
-            df["client_sap_name_4"]=df["client_sap_name_4"].astype(str)
+            df["client_name_3"]=df["client_name_3"].astype(str)
+            df["client_name_4"]=df["client_name_4"].astype(str)
             df["nielsen_district"]=df["nielsen_district"].astype(str)
             df["district"]=df["district"].astype(str)
             df["pulled_apart"]=df["pulled_apart"].astype(str)
@@ -517,10 +525,10 @@ class CleanProcess():
 def transformData():
     path_apex = os.environ.get('BLOB_BASE_DIM_CLIENTES_APEX')
     path_data = os.environ.get('BLOB_BASE_DIM_CLIENTES_BELIV')
-    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
-    dl_connection_data = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    dl_connection_apex = os.environ.get('DLBELIVAPEX_CONNECTION')
+    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
