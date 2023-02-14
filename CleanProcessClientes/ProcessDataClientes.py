@@ -1,4 +1,12 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pyarrow
+# MAGIC %pip install fastparquet
+
+# COMMAND ----------
+
 import pandas as pd
 import io
 import os
@@ -104,8 +112,8 @@ class CleanProcess():
             df['year'] = pd.to_datetime(self.actual_date).year
 
             columns = {
-                "Código_SAP":"client_sap_code",
-                "Nombre SAP":"client_sap_name",
+                "Código_SAP":"client_code",
+                "Nombre SAP":"client_name",
                 "Cliente":"client",
                 "Ab.Cliente":"abr_client",
                 "Código":"code",
@@ -143,9 +151,9 @@ class CleanProcess():
 
 def transformData():
     path = os.environ.get('BLOB_BASE_CLIENTES_BELIV')
-    dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
