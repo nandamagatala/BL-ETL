@@ -45,10 +45,8 @@ class Settings():
     LOG_CONTAINER    = os.environ.get('LOG_CONTAINER')
     LOG_FILE	     = os.environ.get('LOG_FILE')
     LOG_TABLE        = "beliv_dev.utilities.execution_logs"
-    LOG_TABLE_RESUME = "beliv_dev.utilities.execution_logs_resume"
     LOG_TABLE_STATUS = "beliv_dev.utilities.execution_logs_status"
     LOG_TABLE_PROD        = "beliv_prd.utilities.execution_logs"
-    LOG_TABLE_RESUME_PROD = "beliv_prd.utilities.execution_logs_resume"
     LOG_TABLE_STATUS_PROD = "beliv_prd.utilities.execution_logs_status"
 
     
@@ -99,23 +97,6 @@ schema = StructType([StructField('log_timestamp', StringType(), True),
 					 StructField('state_txt',     StringType(), True),
                      StructField('date',          TimestampType(), True),
 					 StructField('date_complete', StringType(), True),
-                     StructField('year',          IntegerType(), True),
-                     StructField('percentage',    FloatType(), True)
-                    ])
-
-schema_resume = StructType([StructField('log_timestamp', StringType(), True),
-					 StructField('zone',          StringType(), True),
-					 StructField('origin',        StringType(), True),
-					 StructField('source',        StringType(), True),
-					 StructField('type',          StringType(), True),
-					 StructField('file',          StringType(), True),
-					 StructField('content',       StringType(), True),
-					 StructField('is_started',    BooleanType(), True),
-					 StructField('is_ended',      BooleanType(), True),
-					 StructField('is_completed',  BooleanType(), True),
-					 StructField('duration',      FloatType(), True),
-					 StructField('date',          TimestampType(), True),
-                     StructField('date_complete', StringType(), True),
                      StructField('year',          IntegerType(), True),
                      StructField('percentage',    FloatType(), True)
                     ])
@@ -196,7 +177,12 @@ for file in lista:
                               'excepcion':'exception',
                               'mensaje':'message',
                               'contenido':'content'},inplace=True)
-    is_started = 'Inicio' in ''.join(iteracion['message'])
+    try:
+        is_started = 'Inicio' in ''.join(iteracion['message'])
+    except Exception as e:
+        print("Log omitido:",file)
+        print("Error:",e)
+        continue
     is_ended = 'Fin' in ''.join(iteracion['message'])
     is_completed = is_started and is_ended
 
@@ -237,39 +223,7 @@ funcion_incremental_spark(df_logs,columnas_incrementales,settings.LOG_TABLE)
 funcion_incremental_spark(df_logs,columnas_incrementales,settings.LOG_TABLE_PROD)
 df_logs.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE)
 df_logs.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_PROD)
-display(df_logs)
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC # Execution Logs Resume
-
-# COMMAND ----------
-
-df_logs=df_logs.drop('date_complete','state_txt')
-# Renombrar columnas date with complete date
-df_logs_resume=df_logs.withColumnRenamed('date','date_complete')
-df_logs_resume=df_logs_resume.withColumn('date', df_logs_resume['date_complete'].cast('date'))
-
-df_logs_resume_flow=df_logs_resume.withColumn('row_number', F.row_number().over(Window.partitionBy('source','zone').orderBy(F.desc('date_complete'))))
-df_logs_resume_flow=df_logs_resume_flow.filter(df_logs_resume_flow['row_number']==1)
-df_logs_resume_flow=df_logs_resume_flow.drop('row_number')
-df_logs_resume_flow=df_logs_resume_flow.orderBy(F.desc('date'))
-
-df_logs_resume=df_logs_resume.withColumn('row_number', F.row_number().over(Window.partitionBy('source','zone','date').orderBy(F.desc('date_complete'))))
-df_logs_resume=df_logs_resume.filter(df_logs_resume['row_number']==1)
-df_logs_resume=df_logs_resume.drop('row_number')
-df_logs_resume=df_logs_resume.orderBy(F.desc('date_complete'))
-
-# COMMAND ----------
-
-columnas_incrementales_status=['source','date','zone']
-df_logs_resume = uniformidad_tipos(df_logs_resume,schema_resume)
-funcion_incremental_spark(df_logs_resume,columnas_incrementales,settings.LOG_TABLE_RESUME)
-funcion_incremental_spark(df_logs_resume,columnas_incrementales,settings.LOG_TABLE_RESUME_PROD)
-df_logs_resume.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_RESUME)
-df_logs_resume.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_RESUME_PROD)
-df_logs_resume.display()
+#display(df_logs)
 
 # COMMAND ----------
 
@@ -278,6 +232,11 @@ df_logs_resume.display()
 
 # COMMAND ----------
 
+df_logs=df_logs.drop('date_complete','state_txt')
+# Renombrar columnas date with complete date
+df_logs_resume=df_logs.withColumnRenamed('date','date_complete')
+df_logs_resume=df_logs_resume.withColumn('date', df_logs_resume['date_complete'].cast('date'))
+df_logs_resume_flow=df_logs_resume.withColumn('row_number', F.row_number().over(Window.partitionBy('source','zone').orderBy(F.desc('date_complete'))))
 df_sourceFlow=df_logs_resume_flow.groupBy('source').pivot('zone').agg(F.first('log_timestamp'),F.first('date_complete'),F.first('percentage'))
 
 df_sourceFlow=df_sourceFlow.withColumnRenamed('zona-crudos_first(log_timestamp)'     ,'zona-crudos_log_timestamp') \
@@ -294,6 +253,7 @@ df_sourceFlow=df_sourceFlow.withColumn('ingest_date',F.current_date())
 
 # COMMAND ----------
 
+
 columnas_incrementales_status=['source']
 df_sourceFlow = df_sourceFlow.drop("null_first(log_timestamp)","null_first(date_complete)","null_first(percentage)")
 df_sourceFlow = uniformidad_tipos(df_sourceFlow,schema_status)
@@ -301,4 +261,4 @@ funcion_incremental_spark(df_sourceFlow,columnas_incrementales_status,settings.L
 funcion_incremental_spark(df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS_PROD)
 df_sourceFlow.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_STATUS)
 df_sourceFlow.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_STATUS_PROD)
-display(df_sourceFlow)
+#display(df_sourceFlow)
