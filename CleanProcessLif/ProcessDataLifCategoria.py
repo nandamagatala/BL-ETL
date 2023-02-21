@@ -56,49 +56,49 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df_raw = pd.read_excel(self.file, sheet_name="Consolidado")
+            df = pd.read_excel(self.file, sheet_name="Hoja1")
 
-            columns = {
-                "Sociedad":"society",
-                "OC":"oc",
-                "Cancelado":"cancelled",
-                "Status OC":"status_oc",
-                "Fecha de contabilización":"posting_date",
-                "Año":"year",
-                "Mes":"month",
-                "Fecha de vencimiento":"due_date",
-                "Código Proveedor":"vendor_code",
-                "Nombre Proveedor":"vendor_name",
-                "Letra":"letter",
-                "Moneda":"currency",
-                "Local corp":"local_copr",
-                "Categoría":"category_1",
-                "SKU":"sku",
-                "Categoría SKU":"sku_category",
-                "Descripción artículo/serv.":"item_service_description",
-                "Categorización proveedor":"vendor_categorization",
-                "Categoría.1":"category",
-                "Subcategoría":"sub_category",
-                "Familia":"family",
-                "COMENTARIO":"comment",
-                "Subfamilia":"sub_family",
-                "Cantidad Solicitada":"requested_amount",
-                "Cantidad Entregada":"delivered_quantity",
-                "Unidad de medida de inventario":"inventory_unit_of_measure",
-                "Precio BT":"bt_price",
-                "Precio AT":"at_price",
-                "Precio USD":"usd_price",
-                "Cantidad abierta restante":"remaining open quantity",
-                "Comentarios":"comments",
-                "Concat":"concat",
-                "Cat inicial":"initial_cat",
-                "Subcat inicial":"inital_sub_cat",
-                "Fam inicial":"initial_fam",
-                "Subfam inicial":"initial_sub_fam",
-            }
+#             columns = {
+#                 "Sociedad":"society",
+#                 "OC":"oc",
+#                 "Cancelado":"cancelled",
+#                 "Status OC":"status_oc",
+#                 "Fecha de contabilización":"posting_date",
+#                 "Año":"year",
+#                 "Mes":"month",
+#                 "Fecha de vencimiento":"due_date",
+#                 "Código Proveedor":"vendor_code",
+#                 "Nombre Proveedor":"vendor_name",
+#                 "Letra":"letter",
+#                 "Moneda":"currency",
+#                 "Local corp":"local_copr",
+#                 "Categoría":"category_1",
+#                 "SKU":"sku",
+#                 "Categoría SKU":"sku_category",
+#                 "Descripción artículo/serv.":"item_service_description",
+#                 "Categorización proveedor":"vendor_categorization",
+#                 "Categoría":"category",
+#                 "Subcategoría":"sub_category",
+#                 "Familia":"family",
+#                 "COMENTARIO":"comment",
+#                 "Subfamilia":"sub_family",
+#                 "Cantidad Solicitada":"requested_amount",
+#                 "Cantidad Entregada":"delivered_quantity",
+#                 "Unidad de medida de inventario":"inventory_unit_of_measure",
+#                 "Precio BT":"bt_price",
+#                 "Precio AT":"at_price",
+#                 "Precio USD":"usd_price",
+#                 "Cantidad abierta restante":"remaining open quantity",
+#                 "Comentarios":"comments",
+#                 "Concat":"concat",
+#                 "Cat inicial":"initial_cat",
+#                 "Subcat inicial":"inital_sub_cat",
+#                 "Fam inicial":"initial_fam",
+#                 "Subfam inicial":"initial_sub_fam",
+#             }
 
-            df_raw = df_raw.rename(columns=columns)
-            df = df_raw[["sku","society","item_service_description","category","sub_category","family"]]
+#             df_raw = df_raw.rename(columns=columns)
+#             df = df_raw[["sku","society","item_service_description","category","sub_category","family"]]
             
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
