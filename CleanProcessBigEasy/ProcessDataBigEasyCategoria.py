@@ -56,7 +56,7 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df = pd.read_excel(self.file, sheet_name="Hoja1")
+            df = pd.read_excel(self.file, sheet_name="sku")
 
 #             columns = {
 #                 "Vendor":"vendor_description",
@@ -76,7 +76,8 @@ class CleanProcess():
             df.dropna(subset=['sku_description'],inplace=True)
 #             df.dropna(subset=['vendor_description'],inplace=True)
             
-            df = df.drop_duplicates(subset=['vendor_description', 'sku_description'])
+#             df = df.drop_duplicates(subset=['vendor_description', 'sku_description'])
+            df = df.drop_duplicates(subset=['sku_description'])
             
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
