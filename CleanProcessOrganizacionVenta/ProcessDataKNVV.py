@@ -113,6 +113,14 @@ class CleanProcess():
             }
             
             df = df.rename(columns=columns)
+            
+            # realizar actualización de códigos para oficinas de ventas
+            df.loc[df["client_code"] == '0007000296', "sales_office"] = "PS17"
+            df.loc[df["client_code"] == '0007000874', "sales_office"] = "PS17"
+            df.loc[df["client_code"] == '0007001920', "sales_office"] = "PS17"
+            df.loc[df["client_code"] == '0007002358', "sales_office"] = "PS17"
+            df.loc[df["client_code"] == '0007008313', "sales_office"] = "PS17"
+            df.loc[df["client_code"] == '0007004634', "sales_office"] = "PS17"
 
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year

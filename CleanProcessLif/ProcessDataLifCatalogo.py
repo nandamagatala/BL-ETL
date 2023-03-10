@@ -29,10 +29,6 @@ from librarytools import GlobalLog
 
 # COMMAND ----------
 
-
-
-# COMMAND ----------
-
 class CleanProcess():
     def __init__(self, path, connection_string, in_container, out_container, actual_date, globallog):
         self.path = path

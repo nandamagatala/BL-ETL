@@ -111,6 +111,28 @@ class CleanProcess():
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
 
+#             columns = {
+#                 "Código_SAP":"client_code",
+#                 "Nombre SAP":"client_name",
+#                 "Cliente":"client",
+#                 "Ab.Cliente":"abr_client",
+#                 "Código":"code",
+#                 "Company":"company",
+#                 "FM":"fm",
+#                 "Field":"field",
+#                 "Región":"region",
+#                 "Continente":"continent",
+#                 "Cluster":"cluster",
+#                 "Tipo":"type",
+#                 "CEBE":"cebe",
+#                 "País":"country",
+#                 "Abr. País":"abr_country",
+#                 "País WEB":"web_country",
+#                 "Condición de pago":"payment_condition",
+#                 "dias de venta hábiles promedio":"avg_business_day",
+#                 "Modelo de pronóstico":"forecast_model"
+#             }
+
             columns = {
                 "Código_SAP":"client_code",
                 "Nombre SAP":"client_name",
@@ -119,7 +141,6 @@ class CleanProcess():
                 "Código":"code",
                 "Company":"company",
                 "FM":"fm",
-                "Field":"field",
                 "Región":"region",
                 "Continente":"continent",
                 "Cluster":"cluster",
@@ -128,13 +149,10 @@ class CleanProcess():
                 "País":"country",
                 "Abr. País":"abr_country",
                 "País WEB":"web_country",
-                "Condición de pago":"payment_condition",
-                "dias de venta hábiles promedio":"avg_business_day",
-                "Modelo de pronóstico":"forecast_model"
             }
             df = df.rename(columns=columns)
             
-            df['payment_condition'] = df['payment_condition'].astype(str)
+#             df['payment_condition'] = df['payment_condition'].astype(str)
             
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
 
