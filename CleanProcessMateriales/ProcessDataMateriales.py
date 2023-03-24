@@ -107,7 +107,7 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df = pd.read_excel(self.file, sheet_name="DATA")
+            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False)
 
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
@@ -217,8 +217,8 @@ class CleanProcess():
             df["packaging"] = df["packaging"].astype(str)
             df["composition"] = df["composition"].astype(str)
             df["pot_model"] = df["pot_model"].astype(str)
-#             df["factor"] = df["factor"].astype(str)
-#             df["units_per_case"] = df["units_per_case"].astype(str)
+            df["factor"] = df["factor"].astype(str)
+            df["units_per_case"] = df["units_per_case"].astype(str)
             df["franchisor"] = df["franchisor"].astype(str)
             df["owner"] = df["owner"].astype(str)
             df["manufactures"] = df["manufactures"].astype(str)
