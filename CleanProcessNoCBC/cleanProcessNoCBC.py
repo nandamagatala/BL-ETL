@@ -64,7 +64,7 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     actual_date=actual_date,
                     fuente='Ventas No CBC')
 
-GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
@@ -526,6 +526,7 @@ def limpieza_iberia(df_iberia):
     SalesDate=df_iberia.columns.tolist()[0]
     SalesDate=SalesDate.split("Days")[1].strip()[:10]
     SalesDate=SalesDate.split("/")[1]+"/"+SalesDate.split("/")[0]+"/"+SalesDate.split("/")[2]
+    fileProduct=df_iberia.iloc[4,0].split(":")[2].split("\\")[0]
     salesDate=pd.to_datetime(SalesDate)
     df_iberia=resetNameIndex(df_iberia)
     #####################
@@ -573,8 +574,25 @@ def limpieza_iberia(df_iberia):
         if (pd.isnull(dfTerminado['1 Month Inv Qty (On Hand) This'][i])):
             dfTerminado['1 Month Inv Qty (On Hand) This'][i]=dfTerminado['Month to Date Inv Qty (On Hand) This'][i]
     dfTerminado.drop('Month to Date Inv Qty (On Hand) This',axis=1,inplace=True)
-    dfTerminado['Company']=dfTerminado['Company'].str.split(':').str[1]
+    dfTerminado["1 Month Inv Qty (On Hand) This"]=dfTerminado["1 Month Inv Qty (On Hand) This"].astype(str)
+    dfTerminado["1 Month Inv Qty (On Hand) This"]=dfTerminado["1 Month Inv Qty (On Hand) This"].replace('<NA>','0')
+    dfTerminado['Company']=dfTerminado['Company'].str.split(':').str[0]
     dfTerminado['Company']=dfTerminado['Company'].str.strip()
+    ############################################################################
+    dfCode=dfTerminado[dfTerminado['Company']=='01']
+    dfCode=dfCode[dfCode['Code']!='']
+    dfTerminado=dfTerminado[dfTerminado['Company']!='01']
+    dfTerminado=pd.concat([dfTerminado,dfCode])
+    ############################################################################
+    # if company == "01" or company == "03" or company == "06"
+    dfTerminado['Company']=dfTerminado['Company'].replace('01','New York')
+    dfTerminado['Company']=dfTerminado['Company'].replace('03','New York')
+    dfTerminado['Company']=dfTerminado['Company'].replace('06','New York')
+    dfTerminado['Company']=dfTerminado['Company'].replace('02','New England')
+    dfTerminado['Company']=dfTerminado['Company'].replace('07','New England')
+    dfTerminado['Company']=dfTerminado['Company'].replace('04','NORTH SHORE')
+    dfTerminado['Company']=dfTerminado['Company'].replace('09','CHICAGO')
+    dfTerminado['Company']=dfTerminado['Company'].replace(np.nan,fileProduct)
     return dfTerminado
 
 # COMMAND ----------
@@ -649,6 +667,8 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'categoria','NÉCTARES')
                     file=self.agregar_columnas_especifico(file,'distributor','TRANSMUNDI')
                     file=self.agregar_columnas_especifico(file,'company','TRANSMUNDI')
+                    file['REFERENCIA'] = file['REFERENCIA'].astype(str)
+                    file['REFERENCIA'] = file['REFERENCIA'].str.replace('.0', '')
                 if nombre_fuente=='corripio':
                     current_date = datetime.now().strftime('%Y%m%d')
                     file=self.agregar_columnas_especifico(file,'report_date',current_date)
@@ -661,7 +681,7 @@ class No_CBC:
                 if nombre_fuente=='volio':
                     file=self.agregar_columnas_especifico(file,'distributor','VOLIO')
                     file=self.agregar_columnas_especifico(file,'company','VOLIO')
-                if nombre_fuente=='feduro':
+                if nombre_fuente=='feduro' and 'historico' not in filename:
                     filename=str(filename).lower().replace('cierre','01')
                     file=limpieza_feduro(file,filename)
                     file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
@@ -746,7 +766,10 @@ def main(filename,df_entrada,fechaPath=None):
     elif sourceOrigin == 'volio':
         diccionario=diccionario_volio
     elif sourceOrigin == 'feduro':
-        diccionario=diccionario_feduro
+        if 'historico' in file_name:
+            diccionario=diccionario_impadoel_historico
+        elif 'historico' not in file_name:
+            diccionario=diccionario_feduro
     elif sourceOrigin == 'kasim':
         diccionario=diccionario_kasim
     elif sourceOrigin == 'iberia':
@@ -918,7 +941,7 @@ fechaA=None
 allCompanies=pd.DataFrame([])
 for file in lista:
     fechaPath=pd.to_datetime(file.replace(settings.iberia,'')[:10])
-    listaIgnored=['conversion report','pa conversion','n0 ting','ting only','no ting','pa report']
+    listaIgnored=['conversion report','pa conversion','n0 ting','ting only','no ting','pa report','dg new england',"nengland all","new england all"]
     if any(x in file.lower() for x in listaIgnored):
         continue
     if fechaA!=fechaPath:
@@ -960,6 +983,7 @@ lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NA
 for file in lista:
     print('________   ' + file+ '   ________')
     #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    #lecture["company"]=lecture["distribuidor"]
     #df_nocbc = main(file,lecture)
     #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
@@ -977,6 +1001,21 @@ for file in lista:
         #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
         #df_nocbc = main(file,lecture)
         #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Feduro
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.feduro,extension='xlsx',historical=True)
+for file in lista:
+    print('________   ' + file+ '   ________')
+    #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    #lecture["company"]=lecture["distribuidor"]
+    #df_nocbc = main(file,lecture)
+    #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -1001,4 +1040,4 @@ azureConnection.upload_dataframe(diccionario,str(file.split('.')[0]).replace(' '
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin de procesamiento No CBC',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Fin de procesamiento No CBC',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
