@@ -105,7 +105,8 @@ COLUMNAS = {
         "SEGMENTO-4":"segment",
         "FABRICANTE":"producer",
         "MARCA":"brand",
-        "TAMANOS-1":"size",
+#         "TAMANOS-1":"size",
+        "TAMANOS":"size",
         "ENVASE":"container"
     },
     "beliv_centro_america/jugos_nectares": {
@@ -165,7 +166,7 @@ class CleanProcess():
         self.file_per = ""
         self.file_prod = ""
         self.globallog = globallog
-#         self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
+        self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
 
     def extractFile(self, base):
         try:
@@ -409,21 +410,21 @@ class CleanProcess():
                     df["PROD_TAG"] = df["PROD_TAG"].map(prod.set_index("TAG")["SHORT"])
                     df.rename(columns={'MKT_TAG':'mkt_tag','PROD_TAG':'prod_tag','PER_TAG':'per_tag'}, inplace=True)
 
-#                     self.df = pd.concat([
-#                         self.df,
-#                         df,
-#                     ], ignore_index=True)
+                    self.df = pd.concat([
+                        self.df,
+                        df,
+                    ], ignore_index=True)
 
                     # Process to save data in zona-procesados
-#                     df_parquet = self.df.to_parquet(index=False)
-                    df_parquet = df.to_parquet(index=False)
+                    df_parquet = self.df.to_parquet(index=False)
+#                     df_parquet = df.to_parquet(index=False)
                       
                     print('cargar...')
                     start = time.time()
-#                     blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-#                     blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + base + '/' + self.getDate(per_tag) + '/NIELSEN.parquet'))
-#                     blob_client.upload_blob(df_parquet, overwrite=True)
-#                     self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
+                    blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
+                    blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + base + '/' + self.getDate(per_tag) + '/NIELSEN.parquet'))
+                    blob_client.upload_blob(df_parquet, overwrite=True)
+                    self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
                     end = time.time()
                     print(per_tag, 'no existía', 'cargó:', (end-start), "s")
                 
@@ -445,7 +446,7 @@ def transformData():
 #     actual_date = "2022/10/12"
 #     actual_date = "2022/11/7"
 #     actual_date = "2022/11/21"
-    actual_date = "2023/2/21"
+    actual_date = "2023/3/23"
     
     log = GlobalLog('Nielsen', actual_date, 'Nielsen', dl_connection, log_container, log_file)
     

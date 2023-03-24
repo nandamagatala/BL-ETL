@@ -9,9 +9,11 @@ branch = os.environ.get('BRANCH')
 %pip install openpyxl
 %pip install pyarrow
 %pip install fastparquet
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
+from pyspark.sql.functions import lit
 from datetime import date
 import pandas as pd
 import io
@@ -191,28 +193,34 @@ class CleanProcess():
 
             print(f'size after none of dim {getsizeof(dim)} fact_data {getsizeof(fact_data)} fct {getsizeof(fct)} mkt {getsizeof(mkt)} per {getsizeof(per)} prod {getsizeof(prod)}')
             
-#             dim = pd.read_csv(self.file_dim, encoding='ISO-8859-3', sep='|', dtype=str)
-            dim = spark.read.options.(Map("inferSchema"->"true","delimiter"->"|","header"->"true","encoding"->"ISO-8859–3")).csv(self.file_dim)
+            dim = pd.read_csv(self.file_dim, encoding='ISO-8859-3', sep='|', dtype=str)
+            dim = spark.createDataFrame(dim)
+#             dim = spark.read.options(inferSchema="True",delimiter="|",header="True").option("encoding","ISO-8859-3").csv(self.file_dim)
             print('dim done')
 
-#             fact_data = pd.read_csv(self.file_fact_data, encoding='ISO-8859-3', sep='|', dtype=str)
-            fact_data = spark.read.options.(Map("inferSchema"->"true","delimiter"->"|","header"->"true","encoding"->"ISO-8859–3")).csv(self.file_fact_data)
+            fact_data = pd.read_csv(self.file_fact_data, encoding='ISO-8859-3', sep='|', dtype=str)
+            fact_data = spark.createDataFrame(fact_data)
+#             fact_data = spark.read.options(inferSchema="True",delimiter="|",header="True").option("encoding","ISO-8859-3").csv(self.file_fact_data)
             print('fact_data done')
         
-#             fct = pd.read_csv(self.file_fct, encoding='ISO-8859-3', sep='|', dtype=str)
-            fct = spark.read.options.(Map("inferSchema"->"true","delimiter"->"|","header"->"true","encoding"->"ISO-8859–3")).csv(self.file_fct)
+            fct = pd.read_csv(self.file_fct, encoding='ISO-8859-3', sep='|', dtype=str)
+            fct = spark.createDataFrame(fct)
+#             fct = spark.read.options(inferSchema="True",delimiter="|",header="True").option("encoding","ISO-8859-3").csv(self.file_fct)
             print('fct done')
         
-#             mkt = pd.read_csv(self.file_mkt, encoding='ISO-8859-3', sep='|', dtype=str)
-            mkt = spark.read.options.(Map("inferSchema"->"true","delimiter"->"|","header"->"true","encoding"->"ISO-8859–3")).csv(self.file_mkt)
+            mkt = pd.read_csv(self.file_mkt, encoding='ISO-8859-3', sep='|', dtype=str)
+            mkt = spark.createDataFrame(mkt)
+#             mkt = spark.read.options(inferSchema="True",delimiter="|",header="True").option("encoding","ISO-8859-3").csv(self.file_mkt)
             print('mkt done')
         
-#             per = pd.read_csv(self.file_per, encoding='ISO-8859-3', sep='|', dtype=str)
-            per = spark.read.options.(Map("inferSchema"->"true","delimiter"->"|","header"->"true","encoding"->"ISO-8859–3")).csv(self.file_per)
+            per = pd.read_csv(self.file_per, encoding='ISO-8859-3', sep='|', dtype=str)
+            per = spark.createDataFrame(per)
+#             per = spark.read.options(inferSchema="True",delimiter="|",header="True").option("encoding","ISO-8859-3").csv(self.file_per)
             print('per done')
             
-#             prod = pd.read_csv(self.file_prod, encoding='ISO-8859-3', sep='|', dtype=str)
-            prod = spark.read.options.(Map("inferSchema"->"true","delimiter"->"|","header"->"true","encoding"->"ISO-8859–3")).csv(self.file_prod)
+            prod = pd.read_csv(self.file_prod, encoding='ISO-8859-3', sep='|', dtype=str)
+            prod = spark.createDataFrame(prod)
+#             prod = spark.read.options(inferSchema="True",delimiter="|",header="True").option("encoding","ISO-8859-3").csv(self.file_prod)
             print('prod done')
             print('carga completa de df')
             
@@ -228,36 +236,42 @@ class CleanProcess():
             self.file_prod = None
             print(f'size after none of file_dim {getsizeof(self.file_dim)} file_fact_data {getsizeof(self.file_fact_data)} file_fct {getsizeof(self.file_fct)} file_mkt {getsizeof(self.file_mkt)} file_per {getsizeof(self.file_per)} file_prod {getsizeof(self.file_prod)}')
 
-            columns = fct[['TAG', 'SHORT']].copy().set_index('TAG').to_dict()
+            rows = [list(row) for row in fct.select('TAG','SHORT').collect()]
+            columns = { row[0]:row[1]for row in rows}
+            columns = {**{'MKT_TAG':'mkt_code_tag','PROD_TAG':'prod_code_tag','PER_TAG':'per_code_tag'}, **columns}
             print('obtener columnas por tag y short')
             
-            fact_data.columns = fact_data.columns.to_series().map(lambda key: columns.get("SHORT").get(key) if key in columns.get("SHORT") else key)
+            for c in fact_data.columns:
+                fact_data = fact_data.withColumnRenamed(c,columns[c])
             print('aplicar actualización de nombre de columnas')
             
-            fact_data["MKT_TAG"] = fact_data["MKT_TAG"].map(mkt.set_index("TAG")["SHORT"])
+            per = per.withColumnRenamed('SHORT','per_tag')
+            mkt = mkt.withColumnRenamed('SHORT','mkt_tag')
+            
+            per = per.select('TAG','per_tag')
+            fact_data = per.join(fact_data, per.TAG == fact_data.per_code_tag, 'right')
+            print('per_tag actualizar los valores de tag a short')
+            
+            mkt = mkt.select('TAG','mkt_tag')
+            fact_data = mkt.join(fact_data, mkt.TAG == fact_data.mkt_code_tag, 'right')
             print('mkt_tag actualizar los valores de tag a short')
             
-#             fact_data["PROD_TAG"] = fact_data["PROD_TAG"].map(prod.set_index("TAG")["SHORT"])
-            fact_data["PER_TAG"] = fact_data["PER_TAG"].map(per.set_index("TAG")["SHORT"])
-            print('per_tag actualizar los valores de tag a short')
+#             fact_data = fact_data.drop('per_code_tag','prod_code_tag','mkt_code_tag','TAG')
+            fact_data = fact_data.drop('per_code_tag','mkt_code_tag','TAG')
             
 #                     obtener columnas de dataframe prod según país y base
             columnas_prod = COLUMNAS[base]
-#                     cambiar el nombre de las columnas a los nombres homologados
-#             print('columns prod')
-#             for x in prod.columns:
-#                 print(x)
-#             print('values prod')
-#             for x in prod['SHORT']:
-#                 print(x)
+    
             print("prod columns name1:",prod.columns)
-            prod.rename(columns=columnas_prod, inplace=True)
+            for d in columnas_prod:
+                prod = prod.withColumnRenamed(d,columnas_prod[d])
             print("prod columns name2:",prod.columns)
 #             prod.set_index(keys='SHORT', inplace=True)
             
-            print(base.split("/")[1], fact_data['PER_TAG'].unique())
+            print(base.split("/")[1], fact_data.select('per_tag').distinct().collect())
             spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net",os.environ.get('DLBELIVDATA_KEY_CONNECTION'))
-            for per_tag in fact_data['PER_TAG'].unique():
+            for period in fact_data.select('per_tag').distinct().collect():
+                per_tag = period.per_tag
 #                 spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net",os.environ.get('DLBELIVDATA_KEY_CONNECTION'))
                 existe = f"abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/" + self.path + base + '/' + self.getDate(per_tag) + '/'
                 try:
@@ -265,45 +279,58 @@ class CleanProcess():
                     df_existe = spark.read.load(existe, format='parquet', header=True)
                     print(per_tag, 'ya existe')
 #                     MEJORA: REMOVER LO QUE YA EXISTE DEL DF fact_data
-                    print('count fact_data before delete', len(fact_data))
-                    fact_data = fact_data[fact_data['PER_TAG'] != per_tag].copy()
-                    print('count fact_data after delete', len(fact_data))
+                    print('count fact_data before delete', fact_data.count())
+                    fact_data = fact_data.where(f'per_tag != "{per_tag}"')
+                    print('count fact_data after delete', fact_data.count())
                     continue
                 except Exception as e:
                     print(per_tag, 'no existe', 'error', e)
-                    df_temporal = fact_data[fact_data['PER_TAG'] == per_tag].copy()
-                    fact_data = fact_data[fact_data['PER_TAG'] != per_tag].copy()
+                    df_temporal = fact_data.where(f'per_tag == "{per_tag}"')
+                    fact_data = fact_data.where(f'per_tag != "{per_tag}"')
 
-                    columns = list(df_temporal.columns)
+                    columns = df_temporal.columns
                     
                     start = time.time()
 #                     modificar el rango de conversión de columnas
 #                     este rango varía según país y base
-                    df = pd.melt(df_temporal, id_vars=columns[0:3],value_vars=columns[3:],var_name='kpi',value_name='value')
+                    t = ''
+                    coma = ''
+                    for c in columns[3:]:
+                        t += f"{coma}'{c}',`{c}`"
+                        coma = ','
+                    df = df_temporal.selectExpr('mkt_tag','per_tag','prod_code_tag', f"stack({len(columns)-3},{t}) as (kpi, value)")
                     end = time.time()
                     print("melt :", (end-start), "s")
-                    df['geographical_base'] = base.split("/")[0]
-                    df['base'] = base.split("/")[1]
-                    df['period'] = pd.to_datetime(self.getDate(per_tag))
-                    df['ingest_date'] = pd.to_datetime(self.actual_date)
-                    df['year'] = pd.to_datetime(self.getDate(per_tag)).year
                     
+                    df = df.withColumn('geographical_base',lit(base.split("/")[0]))
+                    df = df.withColumn('base',lit(base.split("/")[1]))
+                    df = df.withColumn('period',lit(pd.to_datetime(self.getDate(per_tag))))
+                    df = df.withColumn('ingest_date',lit(pd.to_datetime(self.actual_date)))
+                    df = df.withColumn('year',lit(pd.to_datetime(self.getDate(per_tag)).year))
+
                     for v in columnas_prod.values():
-                        df[v] = df['PROD_TAG'].map(prod.set_index('TAG')[v])
-                        print(df[df[v].notnull()][['PROD_TAG',v]].head())
+                        df_temp = prod.select('TAG',v)
+                        df = df_temp.join(df, df_temp.TAG == df.prod_code_tag,'right')
+                        df = df.drop('TAG')
 
                     if base == "beliv_centro_america/aguas":
-                        df['sub_brand'] = "MARCA"
+                        df = df.withColumn('sub_brand',lit("MARCA"))
                     if base == "beliv_ecuador/aguas":
-                        df["segment"] = "GAS"
+                        df = df.withColumn('segment',lit("GAS"))
                     if base == "beliv_ecuador/energizantes":
-                        df["segment"] = "ENERGÍA"
+                        df = df.withColumn('segment',lit("ENERGÍA"))
                     
-                    df["PROD_TAG"] = df["PROD_TAG"].map(prod.set_index("TAG")["SHORT"])
-                    df.rename(columns={'MKT_TAG':'mkt_tag','PROD_TAG':'prod_tag','PER_TAG':'per_tag'}, inplace=True)
+#                     df["PROD_TAG"] = df["PROD_TAG"].map(prod.set_index("TAG")["SHORT"])
+#                     df.rename(columns={'MKT_TAG':'mkt_tag','PROD_TAG':'prod_tag','PER_TAG':'per_tag'}, inplace=True)
+
+                    prod = prod.withColumnRenamed('SHORT','prod_tag')
+                    prod_temp = prod.select('TAG', 'prod_tag')
+                    df = prod_temp.join(df, prod_temp.TAG == df.prod_code_tag, 'right')
+                    df = df.drop('TAG', 'prod_code_tag')
 
                     # Process to save data in zona-procesados
-                    df_parquet = df.to_parquet(index=False)
+                    df_pandas = df.toPandas()
+                    df_parquet = df_pandas.to_parquet(index=False)
                       
                     print('cargar...')
                     start = time.time()
@@ -334,7 +361,7 @@ def transformData():
 #     actual_date = "2022/11/21"
     actual_date = "2023/2/21"
     
-    log = GlobalLog('Nielsen', actual_date, 'Nielsen', dl_connection, log_container, log_file)
+    log = GlobalLog('Nielsen', 'Nielsen', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen')
     
     log.info('Inicio de Procesamiento', ignore=False)
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
