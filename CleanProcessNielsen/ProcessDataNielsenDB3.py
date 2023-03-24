@@ -446,7 +446,7 @@ def transformData():
 #     actual_date = "2022/10/12"
 #     actual_date = "2022/11/7"
 #     actual_date = "2022/11/21"
-    actual_date = "2023/3/23"
+#     actual_date = "2023/3/23"
     
     log = GlobalLog('Nielsen', actual_date, 'Nielsen', dl_connection, log_container, log_file)
     
