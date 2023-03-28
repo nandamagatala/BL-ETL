@@ -85,7 +85,13 @@ for id, row in horarios_df.iterrows():
     schedule = cron_instance.schedule(reference_now)
     date = pd.to_datetime(schedule.next().isoformat())
     while date < reference_next_month:
-        horarios_new_df = horarios_new_df.append({'pmo': row['PMO'], 'project': row['PROYECTO'], 'source': row['FUENTE'], 'zone': row['ZONA'], 'periodicity': row['Periodicidad'], 'execution_date': date}, ignore_index=True)
+        horarios_new_df = horarios_new_df.append({'pmo': row['PMO'],
+                                                  'project': row['PROYECTO'],
+                                                  'source': row['FUENTE'],
+                                                  'zone': row['ZONA'],
+                                                  'periodicity': row['Periodicidad'],
+                                                  'execution_date': date},
+                                                 ignore_index=True)
         #print(row['PMO'] + '-' + row['PROYECTO'] + '-' + row['FUENTE'] + '-' + row['ZONA'] + '-' + row['Periodicidad'] + '-' + str(date))
         date = pd.to_datetime(schedule.next().isoformat())
 horarios_new_df.head()

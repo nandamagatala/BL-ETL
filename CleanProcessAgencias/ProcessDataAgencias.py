@@ -1,9 +1,15 @@
 # Databricks notebook source
-# MAGIC %pip install pandas
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pyarrow
-# MAGIC %pip install fastparquet
+import os
+token = os.environ.get('TOKEN')
+repo = os.environ.get('REPO')
+branch = os.environ.get('BRANCH')
+
+%pip install pandas
+%pip install azure-storage-blob
+%pip install openpyxl
+%pip install pyarrow
+%pip install fastparquet
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
@@ -13,9 +19,11 @@ import os
 import sys
 import time
 import logging
+import difflib
 
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
+from librarytools import GlobalLog
 
 # COMMAND ----------
 
@@ -33,73 +41,6 @@ MESES = {
     "noviembre": "11",
     "diciembre": "12"
 }
-
-# COMMAND ----------
-
-class GlobalLog:
-
-    def __init__(self, filename, actual_date, fuente, dl_connection, log_container, log_file):
-        self.filename = filename
-        self.log = self.get_logger_debug(
-            f'Inicio de Función CleanProcess {filename}')
-        self.dl_connection = dl_connection
-        self.log_container = log_container
-        self.log_file = log_file + str(int(time.time())) + ".csv"
-        self.path = actual_date + "/" + self.log_file
-        blob_service_client = BlobServiceClient.from_connection_string(
-            self.dl_connection)
-        self.blob_client = blob_service_client.get_blob_client(
-            container=self.log_container, blob=self.path)
-        self.df = pd.DataFrame(columns=['timestamp', 'zona', 'origen', 'fuente', 'tipo',
-                               'archivo', 'codigo_fuente', 'linea', 'excepcion', 'mensaje', 'contenido'])
-        self.fuente = fuente
-
-    def get_logger_debug(self, msg):
-        logger = logging.getLogger(msg)
-
-        logger.setLevel(logging.INFO)
-
-        return logger
-
-    def add_log(self, msg, exit, tipo, optExcInfo=None):
-        filename = None
-        line_number = None
-        exception_type = None
-        exception_object = None
-        exception_traceback = None
-        if optExcInfo:
-            exception_type, exception_object, exception_traceback = sys.exc_info()
-            filename = exception_traceback.tb_frame.f_code.co_filename
-            line_number = exception_traceback.tb_lineno
-        self.df = pd.concat([self.df, pd.DataFrame({
-            "timestamp": [str(int(time.time()))],
-            "zona": ["zona-procesados"],
-            "origen": ["Sharepoint"],
-            "fuente":[self.fuente],
-            "tipo":[tipo],
-            "archivo":[self.filename if self.filename else "N/A"],
-            "codigo_fuente": [filename if filename else "N/A"],
-            "linea":[line_number if line_number else "N/A"],
-            "excepcion": [exception_type.__name__ if exception_type else "N/A"],
-            "mensaje": [msg],
-            "contenido":[str(exception_object)[:200] if exception_object else "N/A"],
-        })], ignore_index=True)
-        self.blob_client.upload_blob(self.df.to_csv(
-            sep="|", header=True, index=False, encoding='utf-8'), overwrite=True)
-        if exit:
-            sys.exit()
-
-    def error(self, msg, ignore=False, exit=True, optExcInfo=None):
-        self.log.error(msg)
-        if ignore:
-            return
-        self.add_log(msg, exit, "error", optExcInfo)
-
-    def info(self, msg, ignore=True, optExcInfo=None):
-        self.log.info(msg)
-        if ignore:
-            return
-        self.add_log(msg, False, "info", optExcInfo)
 
 # COMMAND ----------
 
@@ -132,7 +73,7 @@ class CleanProcess():
 
             columns = {
                 "Categoría":"category",
-                "País":"country",
+                "País":"country_code",
                 "Marca":"brand",
                 "Nombre de campaña":"campaign_name",
                 "Inversión":"investment",
@@ -150,6 +91,18 @@ class CleanProcess():
 
             df = df.rename(columns=columns)
             
+            # obtener el catálogo de paises
+            df_spark = spark.sql("select country_code, country_name from beliv_prd.catalogs.vw_country_beliv_latest")
+            df_pandas = df_spark.toPandas()
+            # por cada país se debe de obtener el match de 100%
+            for country in list(pd.unique(df['country_code'])):
+                df_pandas['accuracy'] = [difflib.SequenceMatcher(None,country,country_name).ratio() for country_name in list(df_pandas['country_name'])]
+                df_result = df_pandas.sort_values(by=['accuracy'], ascending=False)
+                print(country)
+                print(df_result.head())
+                country_code = df_result['country_code'][0]
+                df.loc[df.country_code == country, 'country_code'] = country_code
+                        
             df['date'] = [pd.to_datetime(x.split(" ")[1] + "/" + MESES[x.split(" ")[0].lower()] + "/1") if not pd.isnull(x) else "" for x in list(df['date'])]
             df['media_type'] = df['media_type'].astype(str)
             df['real_proyection'] = df['real_proyection'].astype(str)
@@ -174,15 +127,14 @@ class CleanProcess():
 
 def transformData():
     path = os.environ.get('BLOB_BASE_AGENCIES_BELIV')
-    dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file = in_container + '/' + path + actual_date + '/AGENCIES.xlsx'
-    log = GlobalLog('AGENCIES.xlsx', actual_date, 'Agencias',
-                    dl_connection, log_container, log_file)
+    log = GlobalLog('AGENCIES.xlsx', 'Agencias', dl_connection, log_container, log_file, 'zona-procesados', 'Sharepoint')
 
     clean_process = CleanProcess(
         path, dl_connection, in_container, out_container, actual_date, log)

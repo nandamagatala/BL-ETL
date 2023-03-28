@@ -78,7 +78,7 @@ def main(df_entrada):
 
 # COMMAND ----------
 
-Dias=60
+Dias=15
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.oecd,extension='parquet')
 for file in lista:
     print('_________   ' + file+ '   __________')

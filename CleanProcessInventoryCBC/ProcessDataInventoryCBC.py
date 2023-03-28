@@ -87,7 +87,8 @@ class CleanProcess():
     
     def extractFile(self, path_file_in, path_file_out, filename):
         try:
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_apex, container_name='bronze',  blob_name=path_file_in)
+            print(path_file_in)
+            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_apex, container_name='zona-crudos',  blob_name=path_file_in)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
             blob_data.download_to_stream(bytes_data)
@@ -197,13 +198,13 @@ key_connection_datalake = os.environ.get('STORAGE_DLBELIVDATA_KEY')
 actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
 yesterday = date.today() - timedelta(days = 1)
 t001w_path_beliv = "SAP/SAP_ECC/T001W/" + actual_date + "/"
-t001w_path_apex = "/SAP_ECC/T001W/" + str(date.today().year) + "/" + str(date.today().month) + '/' + yesterday.strftime("%d") + "/T001W.parquet"
+t001w_path_apex = "/maestros/clientes" + "/bf_t001w.parquet"
 dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
 dl_connection_apex = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION_APEX')
 in_container = os.environ.get('IN_CONTAINER')
 log_container = os.environ.get('LOG_CONTAINER')
 log_file =  os.environ.get('LOG_FILE')
-log = GlobalLog('MB5L.parquet', actual_date, 'MB5L', dl_connection, log_container, log_file)
+log = GlobalLog('InventoryCBC.parquet', actual_date, 'InventoryCBC', dl_connection, log_container, log_file)
 
 # COMMAND ----------
 
@@ -213,11 +214,11 @@ spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net", key_
 # COMMAND ----------
 
 MAKTTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MAKT_Descripcion_Materiales/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
-MBEWTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MBEW_Valoracion_Materiales/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + str(date.today().day) + "/"
+MBEWTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MBEW_Valoracion_Materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day) + "/"
 MARATableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MARA_Datos_generales_materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day) + "/"
 T001WTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001W/" + str(date.today().year) + "/" + str(date.today().month) + '/' + str(date.today().day) + "/"
-T001TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001_Codigos_Empresa/" + str(date.today().year) + "/" + str(date.today().month) + "/01/"
-T001KTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001K_Area_Valoracion/" + str(date.today().year) + "/" + str(date.today().month) + "/01/"
+T001TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001_Codigos_Empresa/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
+T001KTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001K_Area_Valoracion/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
 
 
 InventariosCBCTable = "abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/sap/sap_ecc/inventarios_cbc/" + str(date.today().year) + "/"

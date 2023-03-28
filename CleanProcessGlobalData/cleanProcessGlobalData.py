@@ -227,7 +227,7 @@ def transformacionSoftDrinks(df,indicador,indicador_comercial):
 
 # COMMAND ----------
 
-Dias=150
+Dias=30
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.global_data,extension='csv')
 
 # COMMAND ----------
