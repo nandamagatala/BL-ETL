@@ -1,4 +1,10 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install pyarrow
+
+# COMMAND ----------
+
 from datetime import date
 from pyspark.sql.functions import col, lit, when
 
@@ -145,9 +151,9 @@ spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net", key_
 
 # COMMAND ----------
 
-EKKOTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/EKKO_Documentos_de_Compras_Header/" + str(date.today().year) + "/" + "11" + "/24/"
-EKPOTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/EKPO_Documentos_de_Compras_Item/" + str(date.today().year) + "/" + "11" + "/24/"
-LFA1TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/LFA1_Vendor_Master/" + str(date.today().year) + "/" + "11" + "/01/"
+EKKOTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/EKKO_Documentos_de_Compras_Header/" + str(2022) + "/" + "11" + "/24/"
+EKPOTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/EKPO_Documentos_de_Compras_Item/" + str(2022) + "/" + "11" + "/24/"
+LFA1TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/LFA1_Vendor_Master/" + str(2022) + "/" + "11" + "/01/"
 
 ME2LNMTable = "abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/sap/sap_ecc/ME2LNM/" + str(date.today().year) + "/"
 

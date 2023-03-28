@@ -1,4 +1,12 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pyarrow
+# MAGIC %pip install fastparquet
+
+# COMMAND ----------
+
 import pandas as pd
 import io
 import os
@@ -80,16 +88,30 @@ class GlobalLog:
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, path_apex, path_data, connection_string_apex, connection_string_data, in_container, out_container, actual_date, globallog):
+    def __init__(self, path_apex, path_data, path, connection_string_apex, connection_string_data, in_container, out_container, actual_date, globallog):
         self.path_apex = path_apex
         self.path_data = path_data
+        self.path = path
         self.dl_connection_apex = connection_string_apex
         self.dl_connection_data = connection_string_data
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
         self.file = ""
+        self.file_sharepoint = ""
         self.globallog = globallog
+        
+    def extractFileSharepoint(self, path_file):
+        try:
+            path_file = path_file.replace((self.in_container + '/'), '')
+            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_data, container_name=self.in_container,  blob_name=path_file)
+            blob_data = blob_client.download_blob()
+            bytes_data = io.BytesIO()
+            blob_data.download_to_stream(bytes_data)
+            self.file_sharepoint = bytes_data
+        except Exception as e:
+            self.globallog.error(
+                f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
 
     def extractFile(self, path_file):
         try:
@@ -107,13 +129,26 @@ class CleanProcess():
     def processData(self):
         try:
             df = pd.read_parquet(self.file)
+            df_sharepoint = pd.read_excel(self.file_sharepoint, sheet_name="Hoja1")
+            
+            df_sharepoint = df_sharepoint[['Código SAP', 'IDENTIFICADOR']]
+            
+            columns = {
+                'Código SAP':'client_code_custom',
+                'IDENTIFICADOR':'id_client_usa',
+            }
+            
+            df_sharepoint = df_sharepoint.rename(columns=columns)
+            df_sharepoint = df_sharepoint.drop_duplicates(subset=['client_code_custom'])
+            
+            df_sharepoint["client_code_custom"]=df_sharepoint["client_code_custom"].astype(str)
             
             columns = {
                 "MANDT":"mandante",
-                "KUNNR":"client_sap_code_original",
+                "KUNNR":"client_code",
                 "LAND1":"country_key",
-                "NAME1":"client_sap_name_1",
-                "NAME2":"client_sap_name_2",
+                "NAME1":"client_name_1",
+                "NAME2":"client_name_2",
                 "ORT01":"population",
                 "PSTLZ":"postal_code",
                 "REGIO":"region",
@@ -150,8 +185,8 @@ class CleanProcess():
                 "LIFSD":"central_delivery_lock_for_customer",
                 "LOCCO":"place_coordinates",
                 "LOEVM":"master_record_central_deletion_request",
-                "NAME3":"client_sap_name_3",
-                "NAME4":"client_sap_name_4",
+                "NAME3":"client_name_3",
+                "NAME4":"client_name_4",
                 "NIELS":"nielsen_district",
                 "ORT02":"district",
                 "PFACH":"pulled_apart",
@@ -305,11 +340,11 @@ class CleanProcess():
             df = df.rename(columns=columns)
             
             df["mandante"]=df["mandante"].astype(str)
-            df["client_sap_code_original"]=df["client_sap_code_original"].astype(str)
-            df["client_sap_code_custom"]=[x[re.search("[^0]", x).start():] for x in df["client_sap_code_original"]]
+            df["client_code"]=df["client_code"].astype(str)
+            df["client_code_custom"]=[x[re.search("[^0]", x).start():] for x in df["client_code"]]
             df["country_key"]=df["country_key"].astype(str)
-            df["client_sap_name_1"]=df["client_sap_name_1"].astype(str)
-            df["client_sap_name_2"]=df["client_sap_name_2"].astype(str)
+            df["client_name_1"]=df["client_name_1"].astype(str)
+            df["client_name_2"]=df["client_name_2"].astype(str)
             df["population"]=df["population"].astype(str)
             df["postal_code"]=df["postal_code"].astype(str)
             df["region"]=df["region"].astype(str)
@@ -346,8 +381,8 @@ class CleanProcess():
             df["central_delivery_lock_for_customer"]=df["central_delivery_lock_for_customer"].astype(str)
             df["place_coordinates"]=df["place_coordinates"].astype(str)
             df["master_record_central_deletion_request"]=df["master_record_central_deletion_request"].astype(str)
-            df["client_sap_name_3"]=df["client_sap_name_3"].astype(str)
-            df["client_sap_name_4"]=df["client_sap_name_4"].astype(str)
+            df["client_name_3"]=df["client_name_3"].astype(str)
+            df["client_name_4"]=df["client_name_4"].astype(str)
             df["nielsen_district"]=df["nielsen_district"].astype(str)
             df["district"]=df["district"].astype(str)
             df["pulled_apart"]=df["pulled_apart"].astype(str)
@@ -496,6 +531,8 @@ class CleanProcess():
             df["tmalimentos"]=df["tmalimentos"].astype(str)
             df["tmotros"]=df["tmotros"].astype(str)
             df["pequip"]=df["pequip"].astype(str)
+            
+            df["id_client_usa"] = df["client_code_custom"].map(df_sharepoint.set_index("client_code_custom")["id_client_usa"])
 
             
             df['ingest_date'] = pd.to_datetime(self.actual_date)
@@ -517,19 +554,22 @@ class CleanProcess():
 def transformData():
     path_apex = os.environ.get('BLOB_BASE_DIM_CLIENTES_APEX')
     path_data = os.environ.get('BLOB_BASE_DIM_CLIENTES_BELIV')
-    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
-    dl_connection_data = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    path = os.environ.get('BLOB_BASE_CLIENTES_USA_BELIV')
+    dl_connection_apex = os.environ.get('DLBELIVAPEX_CONNECTION')
+    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file_apex = in_container + '/' + path_apex + 'bf_kna1.parquet'
+    path_file = in_container + '/' + path + str(date.today().year) + "/" + str(date.today().month) + '/1/ClientesUSA.xlsx'
     log = GlobalLog('bf_kan1.parquet', actual_date, 'clientes SAP', dl_connection_data, log_container, log_file)
 
-    clean_process = CleanProcess(path_apex, path_data, dl_connection_apex, dl_connection_data, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(path_apex, path_data, path, dl_connection_apex, dl_connection_data, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento clientes sap', ignore=False)
+    clean_process.extractFileSharepoint(path_file)
     clean_process.extractFile(path_file_apex)
     clean_process.processData()
     log.info('Fin de Procesamiento clientes sap', ignore=False)

@@ -70,7 +70,6 @@ class AzureConnection:
             print('Error de Exception: '+str(e))
             return None
 
-
 class GlobalLog:
     def __init__(self,STORAGE_DLBELIVDATA_CONNECTION=None,LOG_CONTAINER=None,LOG_FILE=None, filename=None, actual_date=None, fuente=None):
         self.filename = filename

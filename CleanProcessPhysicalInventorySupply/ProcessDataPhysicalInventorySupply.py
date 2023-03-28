@@ -1,4 +1,11 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install pyarrow
+# MAGIC %pip install openpyxl
+
+# COMMAND ----------
+
 import pandas as pd
 import pyarrow as pa
 import io

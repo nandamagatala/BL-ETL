@@ -16,6 +16,7 @@ import time
 import logging
 import re
 import json
+from sys import getsizeof
 
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
@@ -104,7 +105,8 @@ COLUMNAS = {
         "SEGMENTO-4":"segment",
         "FABRICANTE":"producer",
         "MARCA":"brand",
-        "TAMANOS-1":"size",
+#         "TAMANOS-1":"size",
+        "TAMANOS":"size",
         "ENVASE":"container"
     },
     "beliv_centro_america/jugos_nectares": {
@@ -164,7 +166,7 @@ class CleanProcess():
         self.file_per = ""
         self.file_prod = ""
         self.globallog = globallog
-        self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'country','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
+        self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
 
     def extractFile(self, base):
         try:
@@ -250,18 +252,51 @@ class CleanProcess():
             self.file_mkt.seek(0)
             self.file_per.seek(0)
             self.file_prod.seek(0)
+            print('inicia carga de df')
+            dim = None
+            fact_data = None
+            fct = None
+            mkt = None
+            per = None
+            prod = None
+
+            print(f'size after none of dim {getsizeof(dim)} fact_data {getsizeof(fact_data)} fct {getsizeof(fct)} mkt {getsizeof(mkt)} per {getsizeof(per)} prod {getsizeof(prod)}')
+            
             dim = pd.read_csv(self.file_dim, encoding='ISO-8859-3', sep='|', dtype=str)
+            print('dim done')
             fact_data = pd.read_csv(self.file_fact_data, encoding='ISO-8859-3', sep='|', dtype=str)
+            print('fact_data done')
             fct = pd.read_csv(self.file_fct, encoding='ISO-8859-3', sep='|', dtype=str)
+            print('fct done')
             mkt = pd.read_csv(self.file_mkt, encoding='ISO-8859-3', sep='|', dtype=str)
+            print('mkt done')
             per = pd.read_csv(self.file_per, encoding='ISO-8859-3', sep='|', dtype=str)
+            print('per done')
             prod = pd.read_csv(self.file_prod, encoding='ISO-8859-3', sep='|', dtype=str)
+            print('prod done')
+            print('carga completa de df')
+            
+            print(f'size afte assign of dim {getsizeof(dim)} fact_data {getsizeof(fact_data)} fct {getsizeof(fct)} mkt {getsizeof(mkt)} per {getsizeof(per)} prod {getsizeof(prod)}')
+            
+            print(f'size before none of file_dim {getsizeof(self.file_dim)} file_fact_data {getsizeof(self.file_fact_data)} file_fct {getsizeof(self.file_fct)} file_mkt {getsizeof(self.file_mkt)} file_per {getsizeof(self.file_per)} file_prod {getsizeof(self.file_prod)}')
+            
+            self.file_dim = None
+            self.file_fact_data = None
+            self.file_fct = None
+            self.file_mkt = None
+            self.file_per = None
+            self.file_prod = None
+            print(f'size after none of file_dim {getsizeof(self.file_dim)} file_fact_data {getsizeof(self.file_fact_data)} file_fct {getsizeof(self.file_fct)} file_mkt {getsizeof(self.file_mkt)} file_per {getsizeof(self.file_per)} file_prod {getsizeof(self.file_prod)}')
 
             columns = fct[['TAG', 'SHORT']].copy().set_index('TAG').to_dict()
+            print('obtener columnas por tag y short')
             fact_data.columns = fact_data.columns.to_series().map(lambda key: columns.get("SHORT").get(key) if key in columns.get("SHORT") else key)
+            print('aplicar actualización de nombre de columnas')
             fact_data["MKT_TAG"] = fact_data["MKT_TAG"].map(mkt.set_index("TAG")["SHORT"])
+            print('mkt_tag actualizar los valores de tag a short')
 #             fact_data["PROD_TAG"] = fact_data["PROD_TAG"].map(prod.set_index("TAG")["SHORT"])
-            fact_data["PER_TAG"] = fact_data["PER_TAG"].map(per.set_index("TAG")["SHORT"])     
+            fact_data["PER_TAG"] = fact_data["PER_TAG"].map(per.set_index("TAG")["SHORT"])
+            print('per_tag actualizar los valores de tag a short')
             
 #                     obtener columnas de dataframe prod según país y base
             columnas_prod = COLUMNAS[base]
@@ -278,17 +313,23 @@ class CleanProcess():
 #             prod.set_index(keys='SHORT', inplace=True)
             
             print(base.split("/")[1], fact_data['PER_TAG'].unique())
+            spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net",os.environ.get('DLBELIVDATA_KEY_CONNECTION'))
             for per_tag in fact_data['PER_TAG'].unique():
-                spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net",os.environ.get('AZURE_KEY'))
+#                 spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net",os.environ.get('DLBELIVDATA_KEY_CONNECTION'))
                 existe = f"abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/" + self.path + base + '/' + self.getDate(per_tag) + '/'
                 try:
-                    print(existe)
+#                     print(existe)
                     df_existe = spark.read.load(existe, format='parquet', header=True)
                     print(per_tag, 'ya existe')
+#                     MEJORA: REMOVER LO QUE YA EXISTE DEL DF fact_data
+                    print('count fact_data before delete', len(fact_data))
+                    fact_data = fact_data[fact_data['PER_TAG'] != per_tag].copy()
+                    print('count fact_data after delete', len(fact_data))
                     continue
                 except Exception as e:
-                    print('error', e)
-                    df_temporal = fact_data[fact_data['PER_TAG'] == per_tag]
+                    print(per_tag, 'no existe', 'error', e)
+                    df_temporal = fact_data[fact_data['PER_TAG'] == per_tag].copy()
+                    fact_data = fact_data[fact_data['PER_TAG'] != per_tag].copy()
 
                     columns = list(df_temporal.columns)
                     
@@ -298,7 +339,7 @@ class CleanProcess():
                     df = pd.melt(df_temporal, id_vars=columns[0:3],value_vars=columns[3:],var_name='kpi',value_name='value')
                     end = time.time()
                     print("melt :", (end-start), "s")
-                    df['country'] = base.split("/")[0]
+                    df['geographical_base'] = base.split("/")[0]
                     df['base'] = base.split("/")[1]
                     df['period'] = pd.to_datetime(self.getDate(per_tag))
                     df['ingest_date'] = pd.to_datetime(self.actual_date)
@@ -376,13 +417,14 @@ class CleanProcess():
 
                     # Process to save data in zona-procesados
                     df_parquet = self.df.to_parquet(index=False)
+#                     df_parquet = df.to_parquet(index=False)
                       
                     print('cargar...')
                     start = time.time()
                     blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
                     blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + base + '/' + self.getDate(per_tag) + '/NIELSEN.parquet'))
                     blob_client.upload_blob(df_parquet, overwrite=True)
-                    self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'country','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
+                    self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value','ingest_date','year'])
                     end = time.time()
                     print(per_tag, 'no existía', 'cargó:', (end-start), "s")
                 
@@ -395,15 +437,16 @@ class CleanProcess():
 
 def transformData():
     path = os.environ.get('BLOB_BASE_NIELSEN_BELIV')
-    dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
 #     actual_date = "2022/10/12"
 #     actual_date = "2022/11/7"
 #     actual_date = "2022/11/21"
+#     actual_date = "2023/3/23"
     
     log = GlobalLog('Nielsen', actual_date, 'Nielsen', dl_connection, log_container, log_file)
     

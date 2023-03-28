@@ -50,7 +50,7 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     LOG_CONTAINER=settings.LOG_CONTAINER,
                     LOG_FILE=settings.LOG_FILE,
                     actual_date=actual_date,
-                    fuente='RPA Euromonitor')
+                    fuente='Euromonitor')
 
 GLOBALLOG.info(msg='Inicio de procesamiento Euromonitor',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
 
@@ -209,7 +209,7 @@ def main(df_entrada):
 
 # COMMAND ----------
 
-Dias=60
+Dias=15
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.euromonitor,extension='xls')
 
 # COMMAND ----------
