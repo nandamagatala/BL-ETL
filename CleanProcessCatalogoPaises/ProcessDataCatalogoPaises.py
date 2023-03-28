@@ -57,7 +57,7 @@ class CleanProcess():
             df_all = df_raw[["SPRAS","LAND1","LANDX","NATIO","LANDX50","NATIO50"]]
             df_all['prioridad'] = [2 if i == 'S' else (1 if i == 'E' else 0) for i in df_all['SPRAS']]
             df_all = df_all.sort_values(by=['prioridad'], ascending=False)
-            df_all = df_all.drop_duplicates(subset=['VKORG'])
+            df_all = df_all.drop_duplicates(subset=['LAND1'])
             del df_all['prioridad']
             df = df_all.reset_index(drop=True)   
             
