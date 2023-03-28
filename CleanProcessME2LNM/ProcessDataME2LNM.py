@@ -136,10 +136,10 @@ class CleanProcess():
 
 # COMMAND ----------
 
-key_connection_datalake = os.environ.get('STORAGE_DLBELIVDATA_KEY')
+key_connection_datalake = os.environ.get('DLBELIVDATA_KEY_CONNECTION')
 actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-in_container = os.environ.get('IN_CONTAINER')
+dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
 log_container = os.environ.get('LOG_CONTAINER')
 log_file =  os.environ.get('LOG_FILE')
 log = GlobalLog('ME2LNM.parquet', actual_date, 'ME2LNM', dl_connection, log_container, log_file)

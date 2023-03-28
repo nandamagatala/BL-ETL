@@ -115,7 +115,16 @@ class CleanProcess():
         try:
             df_raw = pd.read_parquet(self.file)
             df_all = df_raw[["WERKS", "NAME1", "NAME2", "BWKEY", "ORT01", "LAND1", "REGIO", "COUNC", "CITYC", "ADRNR", "SPRAS", "KUNNR", "LIFNR", "FABKL", "STRAS", "PSTLZ", "EKORG", "VKORG", "VTWEG", "SPART", "LET01", "LET02", "LET03", "TXNAM_MA1", "TXNAM_MA2", "TXNAM_MA3", "BETOL", "VSTEL"]]
-            df = df_all[df_all['SPRAS'] == 'S']
+            
+            df_all['prioridad'] = [2 if i == 'S' else (1 if i == 'E' else 0) for i in df_all['SPRAS']]
+            
+            df_all = df_all.sort_values(by=['prioridad'], ascending=False)
+            
+            df = df_all.drop_duplicates(subset=['WERKS'])
+            
+            del df['prioridad']
+            
+            df.reset_index(drop=True)
             
             
             columns = {
@@ -171,9 +180,9 @@ def transformData():
     path_apex = os.environ.get('BLOB_BASE_CATALOGO_CENTROS_APEX')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_CENTROS_BELIV')
     dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
-    dl_connection_data = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)

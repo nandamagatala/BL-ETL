@@ -1,4 +1,11 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pyarrow
+
+# COMMAND ----------
+
 import pandas as pd
 import numpy as np
 import io
@@ -154,7 +161,7 @@ class CleanProcess():
             df_trend = pd.read_excel(self.file, sheet_name=0, usecols='D:Q', names=['sku','sku_description','january','february','march','april','may','june','july','august','september','october','november','december'])
             df_input = pd.read_excel(self.file, sheet_name=2, usecols='A:C', names=['month','days_elapsed','business_days'])
             
-            df_trend['year'] = date.today().year
+            
             df_trend['month'] = df_input['month'][0]
             df_trend['days_elapsed'] = df_input['days_elapsed'][0]
             df_trend['business_days'] = df_input['business_days'][0]
@@ -251,9 +258,9 @@ class CleanProcess():
             historical = historical.merge(dictionary, how='left', left_on=['sku_description'], right_on=['SKU'])
             historical = historical.drop(['SKU'], axis=1)
             historical.rename(columns={'Codigo': 'sku'}, inplace=True)
-            print(historical.head())
+            
             # Fusion between the previous fusion with historical data Kasim
-            df_fusion = pd.concat([df_fusion, historical], ignore_index=True)
+            #df_fusion = pd.concat([df_fusion, historical], ignore_index=True)
             
             df_fusion.rename(columns={'sku_description':'external_sku_description', 'sku':'external_sku', 'Trade Investment Tool':'internal_sku_description', 'SKU_Beliv':'internal_sku', 'Empaque':'package', 'Sabor':'flavor', 'Tamaño':'size'}, inplace=True)
             
@@ -280,10 +287,10 @@ class CleanProcess():
 
 def transformData():
     path = os.environ.get('BLOB_BASE_KASIM') 
-    dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
-    result_container = os.environ.get('RESULT_CONTAINER')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    result_container = os.environ.get('RESULTADOS_CONTAINER_NAME')
     url = os.environ.get('URL_SHAREPOINT_BELIV_DATA')
     client_id = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_ID')
     client_secret = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_SECRET')
@@ -295,7 +302,7 @@ def transformData():
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file =  in_container + '/' + path + str(date.today().year) + '/' + date.today().strftime("%m") + '/' +  date.today().strftime("%d") + '/dlk-reporte_de_ventas_kasim.xlsx'
     log = GlobalLog(path_file, actual_date, 'Kasim', dl_connection, log_container, log_file)
-    print(path_file)
+    
     data_dictionary = get_file_sharepoint(url, client_id, client_secret, file_dictionary_url, 'Diccionario.xlsx', log)
     data_hist = get_file_sharepoint(url, client_id, client_secret, file_hist_url, 'AOP_FCST_HIST.xlsx', log)
     data_aop_fcst = get_file_sharepoint(url, client_id, client_secret, file_aop_fcst_url, 'reporte_de_ventas_metrics.xlsx', log)

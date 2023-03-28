@@ -81,6 +81,7 @@ class CleanProcess():
     def extractFileSharepoint(self, path_file):
         try:
             path_file = path_file.replace((self.in_container + '/'),'')
+            print(path_file)
             blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name = self.in_container,  blob_name=path_file)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
@@ -91,7 +92,7 @@ class CleanProcess():
     
     def processDayVolume(self):
         try:
-            df = pd.read_excel(self.file, sheet_name=9, names=['planning_customer','sku','product_group','month','product_cases','day','days_in_month','daily_volume_cases','units_cases','daily_volume_units','refresh_time_stamp'])
+            df = pd.read_excel(self.file, sheet_name='Day Volume', names=['planning_customer','sku','product_group','month','product_cases','day','days_in_month','daily_volume_cases','units_cases','daily_volume_units','refresh_time_stamp'])
             df = df.astype({'daily_volume_units': 'string'})
             df = df.astype({'refresh_time_stamp': 'string'})
             df['ingest_date'] = pd.to_datetime(self.actual_date)
@@ -199,7 +200,7 @@ def transformData():
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
     
     clean_process.extractFileSharepoint(path_file)
-    clean_process.processDayVolume()
+    #clean_process.processDayVolume()
     clean_process.processProduct()
     clean_process.processCustomer()
     clean_process.processDealPlan()

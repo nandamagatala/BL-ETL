@@ -1,5 +1,5 @@
 # Databricks notebook source
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime
 from pyspark.sql.functions import col, lit, when
 from random import randint
 
@@ -167,7 +167,8 @@ class CleanProcess():
         try:
             self.cbc_inventory = self.cbc_inventory.withColumnRenamed("BWKEY", "center").withColumnRenamed("MTART", "material_type").withColumnRenamed("MATNR", "sku").withColumnRenamed("MAKTX", "sku_description").withColumnRenamed("LBKUM", "inventory").withColumnRenamed("WERKS", "agency_code").withColumnRenamed("NAME1", "agency").withColumnRenamed("BUTXT", "company").withColumnRenamed("BUKRS", "company_code").withColumnRenamed("LAND1", "country")
             self.cbc_inventory = self.cbc_inventory.withColumn("year", lit(date.today().year))
-            self.cbc_inventory = self.cbc_inventory.withColumn("ingest_date", lit(self.actual_date))
+            self.cbc_inventory = self.cbc_inventory.withColumn("ingest_date", lit('24/01/2023'))
+            print(self.actual_date)
             conditions = when(col("inventory") > 0, (self.cbc_inventory.inventory + randint(1, 100))/21).otherwise(0)
             self.cbc_inventory = self.cbc_inventory.withColumn("average_displacement", conditions)
             conditions = when(col("average_displacement") > 0, col("inventory")/col("average_displacement")).otherwise(0)
@@ -194,14 +195,14 @@ class CleanProcess():
 
 # COMMAND ----------
 
-key_connection_datalake = os.environ.get('STORAGE_DLBELIVDATA_KEY')
+key_connection_datalake = os.environ.get('DLBELIVDATA_KEY_CONNECTION')
 actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
 yesterday = date.today() - timedelta(days = 1)
 t001w_path_beliv = "SAP/SAP_ECC/T001W/" + actual_date + "/"
 t001w_path_apex = "/maestros/clientes" + "/bf_t001w.parquet"
-dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-dl_connection_apex = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION_APEX')
-in_container = os.environ.get('IN_CONTAINER')
+dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
+in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
 log_container = os.environ.get('LOG_CONTAINER')
 log_file =  os.environ.get('LOG_FILE')
 log = GlobalLog('InventoryCBC.parquet', actual_date, 'InventoryCBC', dl_connection, log_container, log_file)
@@ -221,7 +222,7 @@ T001TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/
 T001KTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001K_Area_Valoracion/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
 
 
-InventariosCBCTable = "abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/sap/sap_ecc/inventarios_cbc/" + str(date.today().year) + "/"
+InventariosCBCTable = "abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/sap/sap_ecc/inventarios_cbc/" + str(date.today().year) + "/" + str(date.today().month) + "/"
 InventariosCBCTable2 = "abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/sap/sap_ecc/inventarios_cbc2/" + str(date.today().year) + "/"
 
 # COMMAND ----------
