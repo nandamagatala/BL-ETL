@@ -1,4 +1,11 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install pyarrow
+
+# COMMAND ----------
+
 import pandas as pd
 import io
 import os
@@ -126,7 +133,7 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file =  in_container + '/' + path + str(date.today().year) + '/' + '05/01' + '/ProyeccionBeliv.xlsx'
+    path_file =  in_container + '/' + path + '2022' + '/' + '05/01' + '/ProyeccionBeliv.xlsx'
     log = GlobalLog(path_file, actual_date, 'Orden de compra y proyección', dl_connection, log_container, log_file)
     print(path_file)
     # Process to save data in zona-procesados

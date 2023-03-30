@@ -157,15 +157,16 @@ class CleanProcess():
 
 # COMMAND ----------
 
-key_connection_datalake = os.environ.get('AZURE_KEY')
+key_connection_datalake = os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+key_connection_datalake_apex = os.environ.get('DLBELIVAPEX_KEY_CONNECTION')
 actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
 mara_path_beliv = "SAP/SAP_ECC/MARA_Datos_generales_materiales/" + actual_date + "/"
 mbew_path_beliv = "SAP/SAP_ECC/MBEW_Valoracion_Materiales/" + actual_date + "/"
 mara_path_apex = "/maestros/materiales/bf_mara.parquet"
 mbew_path_apex = "/maestros/materiales/bf_mbew.parquet"
-dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-dl_connection_apex = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION_APEX')
-in_container = os.environ.get('IN_CONTAINER')
+dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
+in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
 log_container = os.environ.get('LOG_CONTAINER')
 log_file =  os.environ.get('LOG_FILE')
 log = GlobalLog('MB5L.parquet', actual_date, 'MB5L', dl_connection, log_container, log_file)
@@ -181,9 +182,8 @@ MAKTTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/
 MBEWTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MBEW_Valoracion_Materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day) + "/"
 MARATableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/MARA_Datos_generales_materiales/" + str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day) + "/"
 T030TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T030_Tabla_de_cuentas_estandar_agrupadas/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
-T001TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001_Codigos_Empresa/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
 T001KTableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001K_Area_Valoracion/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
-
+T001TableOrigin = "abfss://zona-crudos@dlbelivdataprod.dfs.core.windows.net/SAP/SAP_ECC/T001_Codigos_Empresa/" + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/"
 
 MB5LTable = "abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/sap/sap_ecc/MB5L/" + str(date.today().year) + "/"
 

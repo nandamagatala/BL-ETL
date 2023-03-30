@@ -6,7 +6,7 @@ import sys
 import time
 import logging
 
-from datetime import date
+from datetime import date, datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 
 class GlobalLog:
@@ -94,6 +94,8 @@ class CleanProcess():
     def processDailySales(self):
         try:
             df = pd.read_excel(self.file, sheet_name=5, usecols='A:Q', names=['dates','customer','business_unit','business_segment','brand','product_brand','product_family','pack_group','division','channel','national_group','group_to','cases','draft_posted','shipped_order','upc','gtin'])
+            print(df.head())
+            df = df.astype({'dates': 'datetime64'})
             df.sort_values(by=['dates'])
             df = df[(df['dates'].dt.year == date.today().year) & (df['dates'].dt.month==date.today().month)]
             df = df.astype({'business_segment': 'string'})
@@ -122,7 +124,7 @@ class CleanProcess():
         
     def processProductAttributes(self):
         try:
-            df = pd.read_excel(self.file, sheet_name=8, names=['product','sku_description','brand','vendor','category','product_segment_group','format','product_group','unit','packaging','individual_selling_unit_size','unit_of_measure','no_of_selling_units_per_case','gallons_per_case','description','item_flavor','upc_12','gtin','case_price_effective','unit_price_effective','cogs'])
+            df = pd.read_excel(self.file, sheet_name=8, names=['product','sku_description','brand','vendor','category','product_segment_group','format','product_group','unit','packaging','individual_selling_unit_size','unit_of_measure','no_of_selling_units_per_case','gallons_per_case','description','item_flavor','upc_12','gtin','case_price_effective','unit_price_effective','cogs']) 
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             df = df.drop(labels=0, axis=0)
@@ -146,8 +148,9 @@ class CleanProcess():
             
             # Process to save data from AOP - FCST Cases (zona-procesados)
             
-            df_cases = pd.read_excel(self.file, sheet_name=4, header=20, usecols='Q:AD', skipfooter=27, names=['pack_group','january','february','march','april','may','june','july','august','september','october','november','december','total'])
+            df_cases = pd.read_excel(self.file, sheet_name=4, header=22, usecols='Q:AD', skipfooter=27, names=['pack_group','january','february','march','april','may','june','july','august','september','october','november','december','total'])
             df_cases['ingest_date'] = pd.to_datetime(self.actual_date)
+            df_cases = df_cases.astype({'january': 'float'})
             df_parquet = df_cases.to_parquet(index=False)
             
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'aop_fcst_cases/' + str(date.today().year) + "/" + 'AOP_FCST_Cases' + '.parquet'))
@@ -191,9 +194,9 @@ class CleanProcess():
                 
 def transformData():
         path = os.environ.get('BLOB_BASE_DAILY_SALES_USA')
-        dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-        in_container = os.environ.get('IN_CONTAINER')
-        out_container = os.environ.get('OUT_CONTAINER')
+        dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+        in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+        out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
         log_container = os.environ.get('LOG_CONTAINER')
         log_file = os.environ.get('LOG_FILE')
         actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
