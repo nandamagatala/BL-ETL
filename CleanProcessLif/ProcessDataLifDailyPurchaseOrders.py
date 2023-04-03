@@ -19,7 +19,7 @@ import sys
 from typing import Dict, Any, Optional
 from datetime import datetime, timedelta
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year
+from pyspark.sql.functions import lit, year, to_date
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
@@ -45,41 +45,50 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
             
-    def extractFiles(self, path: str, file_type: str, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
+    def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
-            return spark.read.options(**opts).load(file_path, format=file_type)
+            return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
             self.globallog.error(
-                e, optExcInfo=sys.exc_info(), exit=False)
+                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info(), exit=False)
     
-    def dfAddRequiredColumns(self, df: DataFrame, path: str, year_column: str) -> DataFrame:
+    def dfAddRequiredColumns(self, df: DataFrame, year_column: str) -> DataFrame:
         try:
             df = df.select(
                 *[c for c in df.columns],
-                lit(self.actual_date).cast(DateType()).alias('ingest_date'),
+                to_date(lit(self.actual_date), 'yyyy/MM/dd').alias('ingest_date'),
                 lit(year(df[year_column])).cast(LongType()).alias('year')
             )
             return df
         except Exception as e:
             self.globallog.error(
-                f'Error al agregar los campos requeridos {path}', optExcInfo=sys.exc_info()) 
+                f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
     
-    def dfChangeColumnNames(self, df: DataFrame, path: str, new_column_names: str) -> DataFrame:
+    def dfChangeColumnNames(self, df: DataFrame, new_column_names: str) -> DataFrame:
         try:
             df = df.toDF(*new_column_names)
             return df
         except Exception as e:
             self.globallog.error(
-                f'Error al cambiar los nombres de las columnas {path}', optExcInfo=sys.exc_info()) 
+                f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
             
-    def dfLowerColumnNames(self, df: DataFrame, path: str) -> DataFrame:
+    def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
         try:
             df = df.toDF(*[c.lower() for c in df.columns])
             return df
         except Exception as e:
             self.globallog.error(
-                f'Error al cambiar los nombres de las columnas a minúscula {path}', optExcInfo=sys.exc_info()) 
+                f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
+            
+    def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
+        try:
+            for key, value in columns.items():
+                df = df.withColumn(key, df[key].cast(value))
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
     
     def saveFile(self, df: DataFrame, path: str):
         try:
@@ -91,48 +100,28 @@ class CleanProcess():
 
 # COMMAND ----------
 
-schema = StructType([
-    StructField('ÿþOC', IntegerType(), True),
-    StructField('CANCELED', StringType(), True),
-    StructField('Status OC', StringType(), True),
-    StructField('DocDate', DateType(), True),
-    StructField('DocDueDate', DateType(), True),
-    StructField('C?digo Proveedor', StringType(), True),
-    StructField(' Nombre Proveedor', StringType(), True),
-    StructField('SKU', StringType(), True),
-    StructField('Description', StringType(), True),
-    StructField('Cantidad Solicitada', IntegerType(), True),
-    StructField('Cantidad Entregada', IntegerType(), True),
-    StructField('InvntryUom', StringType(), True),
-    StructField('Precio BT', FloatType(), True),
-    StructField('Precio AT', FloatType(), True),
-    StructField('OpenQty', IntegerType(), True),
-    StructField('Comments', StringType(), True),
-    StructField('Cuenta', StringType(), True),
-    StructField('sociedad', StringType(), True),
-    StructField('report_date', DateType(), True)	
-])
-new_column_names = [
-    'purchase_order', 
-    'canceled',
-    'status',
-    'doc_date',
-    'doc_due_date',
-    'code_provider',
-    'name_provider',
-    'sku',
-    'description',
-    'requested_qty',
-    'delivered_qty',
-    'uom',
-    'before_taxes_cost',
-    'after_taxes_cost',
-    'open_qty',
-    'comments',
-    'account',
-    'society',
-    'report_date'
-]
+new_columns = {
+    'purchase_order': IntegerType(),
+    'canceled': StringType(),
+    'status': StringType(),
+    'doc_date': DateType(),
+    'doc_due_date': DateType(),
+    'code_provider': StringType(),
+    'name_provider': StringType(),
+    'sku': StringType(),
+    'description': StringType(),
+    'requested_qty': IntegerType(),
+    'delivered_qty': IntegerType(),
+    'uom': StringType(),
+    'before_taxes_cost': FloatType(),
+    'after_taxes_cost': FloatType(),
+    'open_qty': IntegerType(),
+    'comments': StringType(),
+    'account': StringType(),
+    'society': StringType(),
+    'report_date': DateType()
+}
+new_column_names = new_columns.keys()
 
 # COMMAND ----------
 
@@ -158,44 +147,45 @@ def transformData():
     #Se configura spark
     clean_process.configureSpark()
 
-    # while True:
+    while True:
         
-    clean_process.actual_date = last_date.strftime('%Y/%m/%d')
-        
-    #Se extrae, procesa y guarda lif
-    df = clean_process.extractFiles(path, 'csv', {
-                'schema': schema,
-                'sep': '|',
-                'mode': 'DROPMALFORMED',
-                'encoding': 'cp1252',
-                'header': True
-            })
-    if df:
-        df_pandas = df.toPandas()
-        df_pandas = df_pandasdf.iloc[1:, :]
-        print(df_pandas.head())
-        df = spark.createDataFrame(df_pandas, schema=schema)
-        df = clean_process.dfChangeColumnNames(df, path, new_column_names)
-        
-        print(df.printSchema())
-        print(df.show(50))
-        for column in df.columns: 
-            print('Column:', column)
-        #     df = clean_process.dfAddRequiredColumns(df, path, 'doc_date')
-        #     clean_process.saveFile(df, path)
+        clean_process.actual_date = last_date.strftime('%Y/%m/%d')
 
-        # if last_date.strftime('%Y/%m/%d') == actual_date: 
-        #     break
-        # else:
-        #     last_date = last_date + timedelta(days=1)
+        #Se extrae, procesa y guarda lif
+        df = clean_process.extractFiles(path, 'csv', opts={
+            'sep': '|',
+            'mode': 'DROPMALFORMED',
+            'encoding': 'UTF-16',
+            'multiline': True,
+            'header': True
+        })
+        if df:
+            df = clean_process.dfChangeColumnNames(df, new_column_names)
+            df = df.filter(df.status != df.collect()[0]['status'])
+            df = clean_process.dfCastColumns(df, new_columns)
+            df = clean_process.dfAddRequiredColumns(df, 'doc_date')
+            clean_process.saveFile(df, path)
+
+        if last_date.strftime('%Y/%m/%d') == actual_date: 
+             break
+        else:
+             last_date = last_date + timedelta(days=1)
 
     # #Se configura spark
     # clean_process.configureSpark()
     
     # #Se extrae, procesa y guarda lif
-    # df = clean_process.extractFiles(path, schema, 'csv')
-    # df = clean_process.dfChangeColumnNames(df, path, new_column_names)
-    # df = clean_process.dfAddRequiredColumns(df, path, 'doc_date')
+    # df = clean_process.extractFiles(path, 'csv', opts={
+    #     'sep': '|',
+    #     'mode': 'DROPMALFORMED',
+    #     'encoding': 'UTF-16',
+    #     'multiline': True,
+    #     'header': True
+    # })
+    # df = clean_process.dfChangeColumnNames(df, new_column_names)
+    # df = df.filter(df.status != df.collect()[0]['status'])
+    # df = clean_process.dfCastColumns(df, new_columns)
+    # df = clean_process.dfAddRequiredColumns(df, 'doc_date')
     # clean_process.saveFile(df, path)
 
     log.info('Fin de Procesamiento lif', ignore=False)
