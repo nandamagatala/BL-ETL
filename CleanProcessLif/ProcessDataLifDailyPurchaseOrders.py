@@ -19,8 +19,8 @@ import sys
 from typing import Dict, Any, Optional
 from datetime import datetime, timedelta
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date
-from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType
+from pyspark.sql.functions import lit, year, to_date, regexp_replace, when
+from pyspark.sql.types import BooleanType, StringType, IntegerType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
 # COMMAND ----------
@@ -101,24 +101,20 @@ class CleanProcess():
 # COMMAND ----------
 
 new_columns = {
-    'purchase_order': IntegerType(),
-    'canceled': StringType(),
+    'purchase_order': StringType(),
+    'canceled': BooleanType(),
     'status': StringType(),
-    'doc_date': DateType(),
-    'doc_due_date': DateType(),
-    'code_provider': StringType(),
-    'name_provider': StringType(),
-    'sku': StringType(),
-    'description': StringType(),
-    'requested_qty': IntegerType(),
-    'delivered_qty': IntegerType(),
-    'uom': StringType(),
-    'before_taxes_cost': FloatType(),
-    'after_taxes_cost': FloatType(),
-    'open_qty': IntegerType(),
+    'po_date': DateType(),
+    'expected_delivery_date': DateType(),
+    'vendor_code': StringType(),
+    'vendor': StringType(),
+    'external_sku_code': StringType(),
+    'quantity_ordered': FloatType(),
+    'quantity_received': FloatType(),
+    'total_cost': FloatType(),
     'comments': StringType(),
-    'account': StringType(),
-    'society': StringType(),
+    'account_number': StringType(),
+    'buisness_name': StringType(),
     'report_date': DateType()
 }
 new_column_names = new_columns.keys()
@@ -160,10 +156,27 @@ def transformData():
             'header': True
         })
         if df:
+            # Se eliminan las columnas 'Precio BT' y 'OpenQty'
+            df = df.drop('Description', 'InvntryUom', 'Precio BT', 'OpenQty')
+            
             df = clean_process.dfChangeColumnNames(df, new_column_names)
+            
+            # Se elimina la primera fila 
             df = df.filter(df.status != df.collect()[0]['status'])
+  
+            # Se cambia status 'C' -> 'Closed' y 'O' -> 'Open'
+            df = df.withColumn('status', regexp_replace('status', 'C', 'Closed'))
+            df = df.withColumn('status', regexp_replace('status', 'O', 'Open'))
+            
+            # Se cambia status 'GLAD' -> 'Glad' y 'NATURALISIMO' -> 'Naturalísimo'
+            df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'GLAD', 'Glad'))
+            df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'NATURALISIMO', 'Naturalísimo'))
+            
+            # Se cambia status 'Y' -> True y 'N' -> False
+            df = df.withColumn('canceled', when(df.canceled == 'Y', True).otherwise(False))      
+            
             df = clean_process.dfCastColumns(df, new_columns)
-            df = clean_process.dfAddRequiredColumns(df, 'doc_date')
+            df = clean_process.dfAddRequiredColumns(df, 'po_date')
             clean_process.saveFile(df, path)
 
         if last_date.strftime('%Y/%m/%d') == actual_date: 
