@@ -17,10 +17,10 @@ import os
 import sys
 
 from typing import Dict, Any, Optional
-from datetime import datetime, timedelta
+from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
 from pyspark.sql.functions import lit, year, to_date, regexp_replace, when
-from pyspark.sql.types import BooleanType, StringType, IntegerType, FloatType, DateType, LongType
+from pyspark.sql.types import BooleanType, StringType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
 # COMMAND ----------
@@ -51,7 +51,7 @@ class CleanProcess():
             return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
             self.globallog.error(
-                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info(), exit=False)
+                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
     
     def dfAddRequiredColumns(self, df: DataFrame, year_column: str) -> DataFrame:
         try:
@@ -130,9 +130,6 @@ def transformData():
     log_file = os.environ.get('LOG_FILE')
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
-    
-    first_date = '2023/02/07'
-    last_date = datetime.strptime(first_date, '%Y/%m/%d')
 
     log = GlobalLog('LIF.csv', 'Lif', dl_connection, log_container, log_file, out_container, 'Lif')
 
@@ -143,63 +140,37 @@ def transformData():
     #Se configura spark
     clean_process.configureSpark()
 
-    while True:
-        
-        clean_process.actual_date = last_date.strftime('%Y/%m/%d')
+    #Se extrae, procesa y guarda lif
+    df = clean_process.extractFiles(path, 'csv', opts={
+        'sep': '|',
+        'mode': 'DROPMALFORMED',
+        'encoding': 'UTF-16',
+        'multiline': True,
+        'header': True
+    })
 
-        #Se extrae, procesa y guarda lif
-        df = clean_process.extractFiles(path, 'csv', opts={
-            'sep': '|',
-            'mode': 'DROPMALFORMED',
-            'encoding': 'UTF-16',
-            'multiline': True,
-            'header': True
-        })
-        if df:
-            # Se eliminan las columnas 'Precio BT' y 'OpenQty'
-            df = df.drop('Description', 'InvntryUom', 'Precio BT', 'OpenQty')
-            
-            df = clean_process.dfChangeColumnNames(df, new_column_names)
-            
-            # Se elimina la primera fila 
-            df = df.filter(df.status != df.collect()[0]['status'])
-  
-            # Se cambia status 'C' -> 'Closed' y 'O' -> 'Open'
-            df = df.withColumn('status', regexp_replace('status', 'C', 'Closed'))
-            df = df.withColumn('status', regexp_replace('status', 'O', 'Open'))
-            
-            # Se cambia status 'GLAD' -> 'Glad' y 'NATURALISIMO' -> 'Naturalísimo'
-            df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'GLAD', 'Glad'))
-            df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'NATURALISIMO', 'Naturalísimo'))
-            
-            # Se cambia status 'Y' -> True y 'N' -> False
-            df = df.withColumn('canceled', when(df.canceled == 'Y', True).otherwise(False))      
-            
-            df = clean_process.dfCastColumns(df, new_columns)
-            df = clean_process.dfAddRequiredColumns(df, 'po_date')
-            clean_process.saveFile(df, path)
-
-        if last_date.strftime('%Y/%m/%d') == actual_date: 
-             break
-        else:
-             last_date = last_date + timedelta(days=1)
-
-    # #Se configura spark
-    # clean_process.configureSpark()
+    # Se eliminan las columnas 'Precio BT' y 'OpenQty'
+    df = df.drop('Description', 'InvntryUom', 'Precio BT', 'OpenQty')
     
-    # #Se extrae, procesa y guarda lif
-    # df = clean_process.extractFiles(path, 'csv', opts={
-    #     'sep': '|',
-    #     'mode': 'DROPMALFORMED',
-    #     'encoding': 'UTF-16',
-    #     'multiline': True,
-    #     'header': True
-    # })
-    # df = clean_process.dfChangeColumnNames(df, new_column_names)
-    # df = df.filter(df.status != df.collect()[0]['status'])
-    # df = clean_process.dfCastColumns(df, new_columns)
-    # df = clean_process.dfAddRequiredColumns(df, 'doc_date')
-    # clean_process.saveFile(df, path)
+    df = clean_process.dfChangeColumnNames(df, new_column_names)
+    
+    # Se elimina la primera fila 
+    df = df.filter(df.status != df.collect()[0]['status'])
+
+    # Se cambia status 'C' -> 'Closed' y 'O' -> 'Open'
+    df = df.withColumn('status', regexp_replace('status', 'C', 'Closed'))
+    df = df.withColumn('status', regexp_replace('status', 'O', 'Open'))
+    
+    # Se cambia status 'GLAD' -> 'Glad' y 'NATURALISIMO' -> 'Naturalísimo'
+    df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'GLAD', 'Glad'))
+    df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'NATURALISIMO', 'Naturalísimo'))
+    
+    # Se cambia status 'Y' -> True y 'N' -> False
+    df = df.withColumn('canceled', when(df.canceled == 'Y', True).otherwise(False))      
+    
+    df = clean_process.dfCastColumns(df, new_columns)
+    df = clean_process.dfAddRequiredColumns(df, 'po_date')
+    clean_process.saveFile(df, path)
 
     log.info('Fin de Procesamiento lif', ignore=False)
 
