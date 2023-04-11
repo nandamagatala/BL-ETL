@@ -161,12 +161,15 @@ def transformData():
     df = df.withColumn('status', regexp_replace('status', 'C', 'Closed'))
     df = df.withColumn('status', regexp_replace('status', 'O', 'Open'))
     
-    # Se cambia status 'GLAD' -> 'Glad' y 'NATURALISIMO' -> 'Naturalísimo'
+    # Se filtra las columnas que no tengan buisness_name = 'GLAD' o 'NATURALISIMO'
+    df = df.filter(df.buisness_name.isin(['GLAD', 'NATURALISIMO']))
+    
+    # Se cambia buisness_name 'GLAD' -> 'Glad' y 'NATURALISIMO' -> 'Naturalísimo'
     df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'GLAD', 'Glad'))
     df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'NATURALISIMO', 'Naturalísimo'))
     
-    # Se cambia status 'Y' -> True y 'N' -> False
-    df = df.withColumn('canceled', when(df.canceled == 'Y', True).otherwise(False))      
+    # Se cambia canceled 'Y' -> True y 'N' -> False
+    df = df.withColumn('canceled', when(df.canceled == 'Y', True).otherwise(False))         
     
     df = clean_process.dfCastColumns(df, new_columns)
     df = clean_process.dfAddRequiredColumns(df, 'po_date')
