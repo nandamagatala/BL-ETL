@@ -92,6 +92,7 @@ class CleanProcess():
             df['expected_delivery_date'] = pd.to_datetime(df['expected_delivery_date'])
             df['received_date'] = pd.to_datetime(df['received_date'])
             
+            df['report_date'] = pd.to_datetime(self.actual_date)
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = [pd.to_datetime(date).year for date in list(df['po_date'])]
             
