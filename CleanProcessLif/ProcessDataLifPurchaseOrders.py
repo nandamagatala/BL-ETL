@@ -20,7 +20,7 @@ from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
 from pyspark.sql.functions import lit, year, to_date, regexp_replace, when
-from pyspark.sql.types import BooleanType, StringType, FloatType, DateType, LongType
+from pyspark.sql.types import StructType, StructField, BooleanType, StringType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
 # COMMAND ----------
@@ -121,8 +121,33 @@ new_column_names = new_columns.keys()
 
 # COMMAND ----------
 
+schema = StructType([
+    StructField('OC', StringType(), True),
+    StructField('CANCELED', StringType(), True),
+    StructField('Status OC', StringType(), True),
+    StructField('DocDate', DateType(), True),
+    StructField('DocDueDate', DateType(), True),
+    StructField('C?digo Proveedor', StringType(), True),
+    StructField(' Nombre Proveedor', StringType(), True),
+    StructField('SKU', StringType(), True),
+    StructField('Description', StringType(), True),
+    StructField('Cantidad Solicitada', FloatType(), True),
+    StructField('Cantidad Entregada', FloatType(), True),
+    StructField('InvntryUom', StringType(), True),
+    StructField('Precio BT', StringType(), True),
+    StructField('Precio AT', FloatType(), True),
+    StructField('OpenQty', StringType(), True),
+    StructField('Comments', StringType(), True),
+    StructField('Cuenta', StringType(), True),
+    StructField('sociedad', StringType(), True),
+    StructField('report_date', DateType(), True),
+    StructField('_corrupt_record', StringType(), True)
+])
+
+# COMMAND ----------
+
 def transformData():
-    path = os.environ.get('BLOB_BASE_LIF_MONTHLY_PURCHASE_ORDERS')
+    path = os.environ.get('BLOB_BASE_LIF_PURCHASE_ORDERS')
     dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('IN_CONTAINER')
     out_container = os.environ.get('OUT_CONTAINER')
@@ -141,36 +166,59 @@ def transformData():
     clean_process.configureSpark()
 
     #Se extrae, procesa y guarda lif
-    df = clean_process.extractFiles(path, 'csv', opts={
+    df = clean_process.extractFiles(path, 'csv', schema, {
         'sep': '|',
-        'mode': 'DROPMALFORMED',
         'encoding': 'UTF-16',
         'multiline': True,
         'header': True
     })
+    
+    #Se obtiene la data corrupta para limpiarla y agregarla de nuevo al dataframe
+    df_corrupt = df.filter(df._corrupt_record.isNotNull() & ~df['Status OC'].contains('-'))
 
-    # Se eliminan las columnas 'Precio BT' y 'OpenQty'
-    df = df.drop('Description', 'InvntryUom', 'Precio BT', 'OpenQty')
-    
+    df = df.filter(df._corrupt_record.isNull())
+
+    data_restored = []
+    for row in df_corrupt.rdd.map(lambda x: x[19]).collect():
+        row_data = row.split('|')
+
+        while not (row_data[17] in ['GLAD', 'NATURALISIMO'] or len(row_data) == 19):
+            row_data[15] = row_data[15] + '|' + row_data[16]
+            del row_data[16]
+
+        if row_data[17] in ['GLAD', 'NATURALISIMO'] and len(row_data) == 19:
+            row_data[3] = datetime.strptime(row_data[3],'%Y-%m-%d %H:%M:%S.%f')
+            row_data[4] = datetime.strptime(row_data[4],'%Y-%m-%d %H:%M:%S.%f')
+            row_data[9] = float(row_data[9])
+            row_data[10] = float(row_data[10])
+            row_data[13] = float(row_data[13])
+            row_data[18] = datetime.strptime(row_data[18],'%Y-%m-%d %H:%M:%S.%f')
+            row_data.append(None)
+            data_restored.append(row_data)
+
+    if len(data_restored) > 0:
+        df_restored = spark.createDataFrame(data=data_restored, schema=schema)
+        df = df.union(df_restored)      
+
+    # Se eliminan las columnas 'Precio BT', 'OpenQty' y '_corrupt_record'
+    df = df.drop('Description', 'InvntryUom', 'Precio BT', 'OpenQty', '_corrupt_record')
+
     df = clean_process.dfChangeColumnNames(df, new_column_names)
-    
-    # Se elimina la primera fila 
-    df = df.filter(df.status != df.collect()[0]['status'])
 
     # Se cambia status 'C' -> 'Closed' y 'O' -> 'Open'
     df = df.withColumn('status', regexp_replace('status', 'C', 'Closed'))
     df = df.withColumn('status', regexp_replace('status', 'O', 'Open'))
-    
+
     # Se filtra las columnas que no tengan buisness_name = 'GLAD' o 'NATURALISIMO'
     df = df.filter(df.buisness_name.isin(['GLAD', 'NATURALISIMO']))
-    
+
     # Se cambia buisness_name 'GLAD' -> 'Glad' y 'NATURALISIMO' -> 'Naturalísimo'
     df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'GLAD', 'Glad'))
     df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'NATURALISIMO', 'Naturalísimo'))
-    
+
     # Se cambia canceled 'Y' -> True y 'N' -> False
-    df = df.withColumn('canceled', when(df.canceled == 'Y', True).otherwise(False))         
-    
+    df = df.withColumn('canceled', when(df.canceled == 'Y', True).otherwise(False))      
+
     df = clean_process.dfCastColumns(df, new_columns)
     df = clean_process.dfAddRequiredColumns(df, 'po_date')
     clean_process.saveFile(df, path)
