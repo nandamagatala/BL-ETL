@@ -4,7 +4,7 @@ token = os.environ.get('TOKEN')
 repo = os.environ.get('REPO')
 branch = os.environ.get('BRANCH')
 
-%pip install pandas
+%pip install -U pandas==1.5.3
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
