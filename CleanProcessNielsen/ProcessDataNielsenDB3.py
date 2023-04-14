@@ -120,34 +120,34 @@ COLUMNAS = {
         "TAMANO-29":"size"
     },
 #     agregar columna segment value gas
-    "beliv_ecuador/aguas": {
-        "HIER_NUM":"hier_num",
-        "HIER_LEVEL_NUM":"hier_level_num",
-        "FABRICANTE":"producer",
-        "MARCA":"brand",
-        "PESO":"size",
-        "SABOR":"flavor",
-        "EMPAQUE/ENVASE.":"container"
-    },
-#     agregar la columna segment value energia
-    "beliv_ecuador/energizantes": {
-        "HIER_NUM":"hier_num",
-        "HIER_LEVEL_NUM":"hier_level_num",
-        "FABRICANTE":"producer",
-        "MARCA":"brand",
-        "EMPAQUE/ENVASE":"container",
-        "PESO":"size"
-    },
-    "beliv_ecuador/gaseosas":{
-        "HIER_NUM":"hier_num",
-        "HIER_LEVEL_NUM":"hier_level_num",
-        "SEGMENTO SABORES":"segment",
-        "FABRICANTE":"producer",
-        "MARCA":"brand",
-        "SUBMARCA":"sub_brand",
-        "PESO":"size",
-        "SABOR":"flavor"
-    },
+#     "beliv_ecuador/aguas": {
+#         "HIER_NUM":"hier_num",
+#         "HIER_LEVEL_NUM":"hier_level_num",
+#         "FABRICANTE":"producer",
+#         "MARCA":"brand",
+#         "PESO":"size",
+#         "SABOR":"flavor",
+#         "EMPAQUE/ENVASE.":"container"
+#     },
+# #     agregar la columna segment value energia
+#     "beliv_ecuador/energizantes": {
+#         "HIER_NUM":"hier_num",
+#         "HIER_LEVEL_NUM":"hier_level_num",
+#         "FABRICANTE":"producer",
+#         "MARCA":"brand",
+#         "EMPAQUE/ENVASE":"container",
+#         "PESO":"size"
+#     },
+#     "beliv_ecuador/gaseosas":{
+#         "HIER_NUM":"hier_num",
+#         "HIER_LEVEL_NUM":"hier_level_num",
+#         "SEGMENTO SABORES":"segment",
+#         "FABRICANTE":"producer",
+#         "MARCA":"brand",
+#         "SUBMARCA":"sub_brand",
+#         "PESO":"size",
+#         "SABOR":"flavor"
+#     },
 }
 
 # COMMAND ----------
