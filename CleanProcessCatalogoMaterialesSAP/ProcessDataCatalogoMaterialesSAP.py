@@ -177,10 +177,10 @@ class CleanProcess():
             df_int_classification = pd.read_excel(file_int_classification, names=['Clasificación interna', 'Tipo de material', 'Denominacion'])
             
             # Filtrado de dataframes a idioma español
-            df_t023t = self.languageFilter(df_t023t)
-            df_makt = self.languageFilter(df_makt)
-            df_twewt = self.languageFilter(df_twewt)
-            df_t179t = self.languageFilter(df_t179t)
+            df_t023t = self.languageFilter(df_t023t, 'MATKL')
+            df_makt = self.languageFilter(df_makt, 'MATNR')
+            df_twewt = self.languageFilter(df_twewt, 'EXTWG')
+            df_t179t = self.languageFilter(df_t179t, 'PRODH')
             
             # Filtrado de campos necesarios para el catálogo
             df_mara = df_mara[['MATNR', 'MTART', 'MATKL', 'EXTWG', 'PRDHA', 'MEINS', 'NTGEW', 'GEWEI', 'VOLUM', 'VOLEH', 'ERSDA']]
@@ -218,13 +218,13 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al procesar catálogo de materiales SAP', optExcInfo=sys.exc_info())
 
-    def languageFilter(self, dataframe):
+    def languageFilter(self, dataframe, key):
         try:
             dataframe['prioridad'] = [2 if i == 'S' else (1 if i == 'E' else 0) for i in dataframe['SPRAS']]
             
             dataframe = dataframe.sort_values(by=['prioridad'], ascending=False)
             
-            dataframe = dataframe.drop_duplicates(subset=['WERKS'])
+            dataframe = dataframe.drop_duplicates(subset=[key])
             
             del dataframe['prioridad']
             
