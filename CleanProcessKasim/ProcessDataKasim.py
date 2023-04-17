@@ -300,9 +300,9 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file =  in_container + '/' + path + str(date.today().year) + '/' + date.today().strftime("%m") + '/' +  date.today().strftime("%d") + '/dlk-reporte_de_ventas_kasim.xlsx'
+    path_file =  in_container + '/' + path + str(date.today().year) + '/' + date.today().strftime("%m") + '/' + '27' + '/dlk-reporte_de_ventas_kasim.xlsx'
     log = GlobalLog(path_file, actual_date, 'Kasim', dl_connection, log_container, log_file)
-    
+    print(path_file)
     data_dictionary = get_file_sharepoint(url, client_id, client_secret, file_dictionary_url, 'Diccionario.xlsx', log)
     data_hist = get_file_sharepoint(url, client_id, client_secret, file_hist_url, 'AOP_FCST_HIST.xlsx', log)
     data_aop_fcst = get_file_sharepoint(url, client_id, client_secret, file_aop_fcst_url, 'reporte_de_ventas_metrics.xlsx', log)

@@ -161,8 +161,13 @@ class CleanProcess():
             
             # Process to save data in zona-procesados
             
-            df_parquet = df.astype({'comments': str}).to_parquet(index=False)
-            
+            df = df.astype({'comments': str})
+            df = df.astype({'start_date': str})
+            df = df.astype({'end_date': str})
+            df = df.astype({'contract_id_no': str})
+            df = df.astype({'contract_line_id_no': str})
+            df_parquet = df.to_parquet(index=False)
+
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'deal_plan/' + str(date.today().year) + '/' + 'DealPlan' + '.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
             
@@ -171,8 +176,9 @@ class CleanProcess():
         
     def processVolumePlanning(self):
         try:
-            df = pd.read_excel(self.file, sheet_name=1, usecols='A,B,D:AB', header=1, skipfooter=1, names=['account','sku','check','jan_22','feb_22','mar_22','apr_22','may_22','jun_22','jul_22','aug_22','sep_22','oct_22','nov_22','dec_22','jan_23','feb_23','mar_23','apr_23','may_23','jun_23','jul_23','aug_23','sep_23','oct_23','nov_23','dec_23'])
+            df = pd.read_excel(self.file, sheet_name=1, usecols='B,C,E:AC', header=2, skipfooter=1, names=['account','sku','check','jan_23','feb_23','mar_23','apr_23','may_23','jun_23','jul_23','aug_23','sep_23','oct_23','nov_23','dec_23','jan_24','feb_24','mar_24','apr_24','may_24','jun_24','jul_24','aug_24','sep_24','oct_24','nov_24','dec_24'])
             df = df.dropna(how='all')
+            df = df.dropna(subset=['account'])
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
             
@@ -194,7 +200,7 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file =  in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Trade Investment Tool.xlsx'
+    path_file =  in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Trade Planning Tool.xlsx'
     log = GlobalLog(path_file, actual_date, 'Trade Investment Tool', dl_connection, log_container, log_file)
     
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
