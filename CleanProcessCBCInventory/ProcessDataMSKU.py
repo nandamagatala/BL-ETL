@@ -48,6 +48,7 @@ class CleanProcess():
     def process_sap_tables(self, path_msku_apex, path_data):
         try:
             #Extract information from SAP Table
+            # Son datos de contego de registros de inventario
             df_msku = pd.read_parquet(self.extractFile(path_msku_apex, self.bronze_container))
             df_t001w = spark.sql('select location_code, country_code from beliv_prd.catalogs.vw_location_beliv_latest;').toPandas()
             df_mara = spark.sql('select sku_code, sku_subcategory_code, sku_category_code from beliv_prd.catalogs.vw_sku_beliv_latest;').toPandas()

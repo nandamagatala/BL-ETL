@@ -25,10 +25,6 @@ from datetime import datetime, date
 
 # COMMAND ----------
 
-
-
-# COMMAND ----------
-
 class CleanProcess():
     def __init__(self, connection_string_beliv, connection_string_apex, in_container, out_container, bronze_container, actual_date, globallog):
         self.dl_connection = connection_string_beliv
@@ -39,24 +35,43 @@ class CleanProcess():
         self.actual_date = actual_date
         self.globallog = globallog
         
-    def extractFile(self, path_file_in, container):
-        try:
-            print('Direccion: ', path_file_in, "\nContainer: ", container)
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_apex, container_name=container,  blob_name=path_file_in)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            return bytes_data
-        except Exception as e:
-            self.globallog.error(f'Error al obtener el documento del container origen de Apex', optExcInfo = sys.exc_info())
+    def extractFile(self, path_file_in, container, dl_connection):
+        print('Direccion: ', path_file_in, "\nContainer: ", container)
+        blob_client = BlobClient.from_connection_string(conn_str=dl_connection, container_name=container,  blob_name=path_file_in)
+        blob_data = blob_client.download_blob()
+        bytes_data = io.BytesIO()
+        blob_data.download_to_stream(bytes_data)
+        return bytes_data
     
     def process_sap_tables(self, path_mkol_apex, path_marc_apex, path_mard_apex, path_mchb_apex, path_data):
         try:
             #Extract information from SAP Table
-            df_mkol = pd.read_parquet(self.extractFile(path_mkol_apex, self.bronze_container))
-            df_marc = pd.read_parquet(self.extractFile(path_marc_apex, self.bronze_container))
-            df_mard = pd.read_parquet(self.extractFile(path_mard_apex, self.bronze_container))
-            df_mchb = pd.read_parquet(self.extractFile(path_mchb_apex, self.bronze_container))
+            try:
+                df_mkol = pd.read_parquet(self.extractFile(path_mkol_apex, self.bronze_container, self.dl_connection_apex))
+                # Actualizar parquet en zona de crudos
+                self.upload_blob(df_mkol.to_parquet(index=False), os.environ.get('BLOB_BASE_MKOL_BELIV'), self.in_container)
+            except Exception as e:
+                # Validar que excepción es "no encontró blob"
+                exception_type, exception_object, exception_traceback = sys.exc_info()
+                if "The specified blob does not exist" not in str(exception_object):
+                    self.globallog.error(f'Error al procesar la fuente en zona-procesados de MSKU', optExcInfo = sys.exc_info())
+                df_mkol = pd.read_parquet(self.extractFile(os.environ.get('BLOB_BASE_MKOL_BELIV'), self.in_container, self.dl_connection))                    
+            
+            try:
+                df_marc = pd.read_parquet(self.extractFile(path_marc_apex, self.bronze_container, self.dl_connection_apex))
+                # Actualizar parquet en zona de crudos
+                self.upload_blob(df_marc.to_parquet(index=False), os.environ.get('BLOB_BASE_MARC_BELIV'), self.in_container)
+            except Exception as e:
+                # Validar que excepción es "no encontró blob"
+                exception_type, exception_object, exception_traceback = sys.exc_info()
+                if "The specified blob does not exist" not in str(exception_object):
+                    self.globallog.error(f'Error al procesar la fuente en zona-procesados de MSKU', optExcInfo = sys.exc_info())
+                df_marc = pd.read_parquet(self.extractFile(os.environ.get('BLOB_BASE_MARC_BELIV'), self.in_container, self.dl_connection))                    
+            
+            # Son datos de contego de registros de inventario
+            df_mard = pd.read_parquet(self.extractFile(path_mard_apex, self.bronze_container, self.dl_connection_apex))
+            df_mchb = pd.read_parquet(self.extractFile(path_mchb_apex, self.bronze_container, self.dl_connection_apex))
+            
             df_t001w = spark.sql('select location_code, country_code from beliv_prd.catalogs.vw_location_beliv_latest;').toPandas()
             df_mara = spark.sql('select sku_code, sku_subcategory_code, sku_category_code from beliv_prd.catalogs.vw_sku_beliv_latest;').toPandas()
             df_marm = spark.sql('select sku_code, measure_name, conversion_numerator, conversion_denominator from beliv_prd.catalogs.vw_conversion_factor_beliv_latest;').toPandas()
@@ -279,19 +294,24 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(f'Error al procesar la tabla Union de Datasets en zona-procesados', optExcInfo = sys.exc_info())
             
+    def upload_blob(self, parquet, path_data, container):
+        try:
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
+            blob_client = blob_service_client.get_blob_client(container=container, blob=(path_data))
+            blob_client.upload_blob(parquet, overwrite=True)
+        except:
+            self.globallog.error(f'Error al cargar la información en {container}', optExcInfo = sys.exc_info())
+        
+            
     def save_data(self, dataframe, path_data):
         try:
             dataframe['ingest_date'] = pd.to_datetime(self.actual_date)
             dataframe['year'] = pd.to_datetime(self.actual_date).year
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-
             # Process to save data in zona-procesados
             df_parquet = dataframe.to_parquet(index=False)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(path_data + self.actual_date + '/NO_MSKU.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
-            return dataframe
+            
+            self.upload_blob(df_parquet, path_data + self.actual_date + '/NO_MSKU.parquet', self.out_container)
         except Exception as e:
             self.globallog.error(f'Error al guardar la información en zona-procesados', optExcInfo = sys.exc_info())
 
