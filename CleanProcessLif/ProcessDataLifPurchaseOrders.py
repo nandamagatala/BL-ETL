@@ -105,13 +105,15 @@ new_columns = {
     'canceled': BooleanType(),
     'status': StringType(),
     'po_date': DateType(),
-    'expected_delivery_date': DateType(),
+    'po_due_date': DateType(),
     'vendor_code': StringType(),
     'vendor': StringType(),
     'external_sku_code': StringType(),
+    'description': StringType(),
     'quantity_ordered': FloatType(),
     'quantity_received': FloatType(),
-    'total_cost': FloatType(),
+    'cost_before_tax': FloatType(),
+    'cost_after_tax': FloatType(),
     'comments': StringType(),
     'account_number': StringType(),
     'buisness_name': StringType(),
@@ -134,7 +136,7 @@ schema = StructType([
     StructField('Cantidad Solicitada', FloatType(), True),
     StructField('Cantidad Entregada', FloatType(), True),
     StructField('InvntryUom', StringType(), True),
-    StructField('Precio BT', StringType(), True),
+    StructField('Precio BT', FloatType(), True),
     StructField('Precio AT', FloatType(), True),
     StructField('OpenQty', StringType(), True),
     StructField('Comments', StringType(), True),
@@ -172,7 +174,7 @@ def transformData():
         'multiline': True,
         'header': True
     })
-    
+
     #Se obtiene la data corrupta para limpiarla y agregarla de nuevo al dataframe
     df_corrupt = df.filter(df._corrupt_record.isNotNull() & ~df['Status OC'].contains('-'))
 
@@ -191,6 +193,7 @@ def transformData():
             row_data[4] = datetime.strptime(row_data[4],'%Y-%m-%d %H:%M:%S.%f')
             row_data[9] = float(row_data[9])
             row_data[10] = float(row_data[10])
+            row_data[12] = float(row_data[12])
             row_data[13] = float(row_data[13])
             row_data[18] = datetime.strptime(row_data[18],'%Y-%m-%d %H:%M:%S.%f')
             row_data.append(None)
@@ -200,8 +203,8 @@ def transformData():
         df_restored = spark.createDataFrame(data=data_restored, schema=schema)
         df = df.union(df_restored)      
 
-    # Se eliminan las columnas 'Precio BT', 'OpenQty' y '_corrupt_record'
-    df = df.drop('Description', 'InvntryUom', 'Precio BT', 'OpenQty', '_corrupt_record')
+    # Se eliminan las columnas 'InvntryUom', 'OpenQty' y '_corrupt_record'
+    df = df.drop('InvntryUom', 'OpenQty', '_corrupt_record')
 
     df = clean_process.dfChangeColumnNames(df, new_column_names)
 
