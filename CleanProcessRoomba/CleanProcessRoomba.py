@@ -46,9 +46,9 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     LOG_CONTAINER=settings.LOG_CONTAINER,
                     LOG_FILE=settings.LOG_FILE,
                     actual_date=actual_date,
-                    fuente='R&D')
+                    fuente='Roomba')
 
-GLOBALLOG.info(msg='Inicio de procesamiento para R&D',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de procesamiento para Roomba',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
@@ -812,4 +812,4 @@ except Exception as e:
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin de procesamiento para R&D',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Fin de procesamiento para R&D',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')

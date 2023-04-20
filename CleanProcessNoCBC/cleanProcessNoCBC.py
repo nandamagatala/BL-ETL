@@ -1025,7 +1025,7 @@ for file in lista:
 # COMMAND ----------
 
 lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
-file = lista[0]
+file = [x for x in lista if 'diccionario_ventas.xlsx' in x][0]
 print('________   ' + file+ '   ________')
 lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
 diccionario = main(file,lecture)

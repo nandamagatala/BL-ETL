@@ -35,9 +35,7 @@ class Settings():
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
-    # LOG
-    LOG_CONTAINER="logs"
-    LOG_FILE="log_"
+    # PATH
     materiales ="/matriz/materiales/"
 
 settings = Settings()
@@ -47,9 +45,9 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     LOG_CONTAINER=settings.LOG_CONTAINER,
                     LOG_FILE=settings.LOG_FILE,
                     actual_date=actual_date,
-                    fuente='Ventas No CBC')
+                    fuente='Matriz de Equivalencias - Materiales')
 
-GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de procesamiento Matriz de Equivalencias de Materiales',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
@@ -81,7 +79,7 @@ lecture = lecture.rename(columns={'Código de Cliente':'client_code_custom',
                                   'Orden de visualización':'order',
                                   'Razón de alternativa':'alternative_reason',
                                   'Fecha Fin':'end_date',
-                                 'Área':'area'})
+                                  'Área':'area'})
 
 # COMMAND ----------
 
@@ -97,3 +95,7 @@ print(lecture)
 lecture=lecture.fillna(pd.NaT)
 print(lecture)
 azureConnection.upload_dataframe(lecture,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info(msg='Fin de procesamiento Matriz de Equivalencias de Materiales',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
