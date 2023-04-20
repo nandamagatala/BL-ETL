@@ -158,7 +158,7 @@ def transformData():
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
-    log = GlobalLog('LIF.csv', 'Lif', dl_connection, log_container, log_file, out_container, 'Lif')
+    log = GlobalLog('LIF.csv', 'Lif Purchase Orders', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
