@@ -178,12 +178,12 @@ for file in lista:
                               'mensaje':'message',
                               'contenido':'content'},inplace=True)
     try:
-        is_started = 'Inicio' in ''.join(iteracion['message'])
+        is_started = 'Inicio ' in ''.join(iteracion['message'])
     except Exception as e:
         print("Log omitido:",file)
         print("Error:",e)
         continue
-    is_ended = 'Fin' in ''.join(iteracion['message'])
+    is_ended = 'Fin ' in ''.join(iteracion['message'])
     is_completed = is_started and is_ended
 
     x = {"log_timestamp":[filename.split('.')[0]],
@@ -237,6 +237,7 @@ df_logs=df_logs.drop('date_complete','state_txt')
 df_logs_resume=df_logs.withColumnRenamed('date','date_complete')
 df_logs_resume=df_logs_resume.withColumn('date', df_logs_resume['date_complete'].cast('date'))
 df_logs_resume_flow=df_logs_resume.withColumn('row_number', F.row_number().over(Window.partitionBy('source','zone').orderBy(F.desc('date_complete'))))
+df_logs_resume_flow=df_logs_resume_flow.filter(df_logs_resume_flow['row_number']==1)
 df_sourceFlow=df_logs_resume_flow.groupBy('source').pivot('zone').agg(F.first('log_timestamp'),F.first('date_complete'),F.first('percentage'))
 
 df_sourceFlow=df_sourceFlow.withColumnRenamed('zona-crudos_first(log_timestamp)'     ,'zona-crudos_log_timestamp') \
@@ -253,9 +254,13 @@ df_sourceFlow=df_sourceFlow.withColumn('ingest_date',F.current_date())
 
 # COMMAND ----------
 
-
 columnas_incrementales_status=['source']
-df_sourceFlow = df_sourceFlow.drop("null_first(log_timestamp)","null_first(date_complete)","null_first(percentage)")
+df_sourceFlow = df_sourceFlow.drop("null_first(log_timestamp)",
+                                   "null_first(date_complete)",
+                                   "null_first(percentage)",
+                                   "nan_first(log_timestamp)",
+                                   "nan_first(date_complete)",
+                                   "nan_first(percentage)")
 df_sourceFlow = uniformidad_tipos(df_sourceFlow,schema_status)
 funcion_incremental_spark(df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS)
 funcion_incremental_spark(df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS_PROD)
