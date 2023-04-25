@@ -78,14 +78,23 @@ class CleanProcess():
             
             #Table processing
             df_t001w = self.t001w_process(df_t001w)
+            print('t001w completed', df_t001w.count())
             df_mara = self.mara_process(df_mara)
+            print('mara completed', df_mara.count())
             df_marm = self.marm_process(df_marm)
+            print('marm completed', df_marm.count())
             df_mkol = self.mkol_process(df_mkol)
+            print('mkol completed', df_mkol.count())
             df_marc_vacio = self.marc_process(df_marc, df_mara, 'empty')
+            print('marc_vacio completed', df_marc_vacio.count())
             df_marc_no_vacio = self.marc_process(df_marc, df_mara, 'no_empty')
+            print('marc_no_vacio completed', df_marc_no_vacio.count())
             df_mard = self.mard_process(df_mard, df_marc_vacio, df_t001w, df_mara, df_marm)
+            print('mard completed', df_mard.count())
             df_mchb = self.mchb_process(df_mchb, df_marc_no_vacio, df_t001w, df_mara, df_marm)
+            print('mchb completed', df_mchb.count())
             df_no_msku = self.union_datasets(df_mchb, df_mard, df_mkol)
+            print('no_msku completed', df_no_msku.count())
             
             #Save file in Datalake
             self.save_data(df_no_msku, path_data)
@@ -135,7 +144,9 @@ class CleanProcess():
         try:
             dataframe = dataframe[['MATNR', 'WERKS', 'LGORT', 'SOBKZ']]
             
+            print('1. mkol ', dataframe.count())
             dataframe = dataframe[dataframe.SOBKZ != '']
+            print('2. mkol ', dataframe.count())
             
             columns = {
             'WERKS': 'werks',
@@ -151,15 +162,21 @@ class CleanProcess():
             
     def marc_process(self, df_marc, df_mara, option):
         try:
+            print('3. marc ', df_marc.count())
             dataframe = df_marc.merge(df_mara, on='MATNR', how='inner')
+            print('4. marc ', dataframe.count())
             dataframe = dataframe[['MATNR', 'WERKS', 'XCHAR']]
             
             if option == 'empty':
+                print('5. marc ', dataframe.count())
                 dataframe = dataframe[(dataframe['XCHAR'].isnull())|(dataframe['XCHAR']=='')]
                 dataframe = dataframe[['MATNR', 'WERKS']]
+                print('6. marc ', dataframe.count())
                 dataframe = dataframe.drop_duplicates()
             else:
+                print('7. marc ', dataframe.count())
                 dataframe = dataframe[dataframe.XCHAR=='X']
+                print('8. marc ', dataframe.count())
                 dataframe = dataframe[['MATNR', 'WERKS']]
                 dataframe = dataframe.drop_duplicates()
             return dataframe
@@ -172,10 +189,15 @@ class CleanProcess():
             
             dataframe = dataframe.drop_duplicates()
             
+            print('9. mard ', dataframe.count())
             dataframe = dataframe.merge(df_marc_vacio, on=['MATNR', 'WERKS'], how='inner')
+            print('10. mard ', dataframe.count())
             dataframe = dataframe.merge(df_t001w, on='WERKS', how='inner')
+            print('11. mard ', dataframe.count())
             dataframe = dataframe.merge(df_mara, on='MATNR', how='inner')
+            print('12. mard ', dataframe.count())
             dataframe = dataframe.merge(df_marm, on='MATNR', how='inner')
+            print('13. mard ', dataframe.count())
             
             dataframe = dataframe[['LGORT', 'LABST', 'UMLME', 'INSME', 'EINME', 'SPEME', 'RETME', 'WERKS', 'LAND1', 'MATNR', 
                    'MATKL', 'MTART', 'MEINH', 'UMREZ', 'UMREN']]
@@ -213,10 +235,15 @@ class CleanProcess():
                    'CVMUM', 'CVMIN', 'CVMEI', 'CVMSP', 'CVMRE']]
             dataframe = dataframe.drop_duplicates()
             
+            print('14. mchb ', dataframe.count())
             dataframe = dataframe.merge(df_marc_no_vacio, on=['MATNR', 'WERKS'], how='inner')
+            print('15. mchb ', dataframe.count())
             dataframe = dataframe.merge(df_t001w, on='WERKS', how='inner')
+            print('16. mchb ', dataframe.count())
             dataframe = dataframe.merge(df_mara, on='MATNR', how='inner')
+            print('17. mchb ', dataframe.count())
             dataframe = dataframe.merge(df_marm, on='MATNR', how='inner')
+            print('18. mchb ', dataframe.count())
             dataframe = dataframe[['MATNR', 'WERKS', 'LGORT', 'CHARG', 'CLABS', 'CUMLM', 'CINSM', 'CEINM', 'CSPEM', 'CRETM', 'MATKL', 'MTART', 'MEINH', 'UMREN', 'UMREZ', 'LAND1']]
 
             columns = {
@@ -249,7 +276,9 @@ class CleanProcess():
             
     def union_datasets(self, df_mchb, df_mard, df_mkol):
         try:
+            print('19. union ', df_mchb.count())
             dataframe = pd.concat([df_mchb, df_mard])
+            print('20. union ', dataframe.count())
             
             dataframe = dataframe.astype({'labst': float})
             dataframe = dataframe.astype({'umlme': float})
@@ -268,8 +297,14 @@ class CleanProcess():
             dataframe['stock_date'] = datetime.strptime(str(date.today().year) + "/" + date.today().strftime("%m") + "/" +  date.today().strftime("%d"), '%Y/%m/%d')
             
             dataframe.sort_values(by=['matnr', 'werks', 'lgort'])
+            print('21. union ', dataframe.count())
             dataframe = dataframe.merge(df_mkol, on=['matnr', 'werks', 'lgort'], how='left')
-            dataframe = dataframe.drop_duplicates()
+            print('22. union ', dataframe.count())
+            df_temporal = dataframe.groupby([x for x in list(dataframe.columns)])['matnr'].count().reset_index(name='count').sort_values(['count'], ascending=False)
+            pd.set_option("display.max_rows", None)
+            df_temporal = df_temporal[df_temporal['count']>1]
+            print(df_temporal.sort_values(['matnr', 'count'], ascending=False))
+            #dataframe = dataframe.drop_duplicates()
             
             columns = {
                 'matnr':'sku_code'
@@ -288,8 +323,10 @@ class CleanProcess():
             }
             
             dataframe = dataframe.rename(columns=columns)
+            print('23. union ', dataframe.count())
             print(dataframe.columns)
             dataframe = dataframe[['sku_code', 'location_code', 'warehouse_code', 'batch_number', 'measure_name', 'stock_date', 'stock_in_units', 'stock_in_cases', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases']]
+            print('24. union ', dataframe.count())
             return dataframe
         except Exception as e:
             self.globallog.error(f'Error al procesar la tabla Union de Datasets en zona-procesados', optExcInfo = sys.exc_info())
