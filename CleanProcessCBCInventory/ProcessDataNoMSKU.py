@@ -25,10 +25,6 @@ from datetime import datetime, date
 
 # COMMAND ----------
 
-
-
-# COMMAND ----------
-
 class CleanProcess():
     def __init__(self, connection_string_beliv, connection_string_apex, in_container, out_container, bronze_container, actual_date, globallog):
         self.dl_connection = connection_string_beliv
@@ -39,38 +35,66 @@ class CleanProcess():
         self.actual_date = actual_date
         self.globallog = globallog
         
-    def extractFile(self, path_file_in, container):
-        try:
-            print('Direccion: ', path_file_in, "\nContainer: ", container)
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_apex, container_name=container,  blob_name=path_file_in)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            return bytes_data
-        except Exception as e:
-            self.globallog.error(f'Error al obtener el documento del container origen de Apex', optExcInfo = sys.exc_info())
+    def extractFile(self, path_file_in, container, dl_connection):
+        print('Direccion: ', path_file_in, "\nContainer: ", container)
+        blob_client = BlobClient.from_connection_string(conn_str=dl_connection, container_name=container,  blob_name=path_file_in)
+        blob_data = blob_client.download_blob()
+        bytes_data = io.BytesIO()
+        blob_data.download_to_stream(bytes_data)
+        return bytes_data
     
     def process_sap_tables(self, path_mkol_apex, path_marc_apex, path_mard_apex, path_mchb_apex, path_data):
         try:
             #Extract information from SAP Table
-            df_mkol = pd.read_parquet(self.extractFile(path_mkol_apex, self.bronze_container))
-            df_marc = pd.read_parquet(self.extractFile(path_marc_apex, self.bronze_container))
-            df_mard = pd.read_parquet(self.extractFile(path_mard_apex, self.bronze_container))
-            df_mchb = pd.read_parquet(self.extractFile(path_mchb_apex, self.bronze_container))
+            try:
+                df_mkol = pd.read_parquet(self.extractFile(path_mkol_apex, self.bronze_container, self.dl_connection_apex))
+                # Actualizar parquet en zona de crudos
+                self.upload_blob(df_mkol.to_parquet(index=False), os.environ.get('BLOB_BASE_MKOL_BELIV'), self.in_container)
+            except Exception as e:
+                # Validar que excepción es "no encontró blob"
+                exception_type, exception_object, exception_traceback = sys.exc_info()
+                if "The specified blob does not exist" not in str(exception_object):
+                    self.globallog.error(f'Error al procesar la fuente en zona-procesados de MSKU', optExcInfo = sys.exc_info())
+                df_mkol = pd.read_parquet(self.extractFile(os.environ.get('BLOB_BASE_MKOL_BELIV'), self.in_container, self.dl_connection))                    
+            
+            try:
+                df_marc = pd.read_parquet(self.extractFile(path_marc_apex, self.bronze_container, self.dl_connection_apex))
+                # Actualizar parquet en zona de crudos
+                self.upload_blob(df_marc.to_parquet(index=False), os.environ.get('BLOB_BASE_MARC_BELIV'), self.in_container)
+            except Exception as e:
+                # Validar que excepción es "no encontró blob"
+                exception_type, exception_object, exception_traceback = sys.exc_info()
+                if "The specified blob does not exist" not in str(exception_object):
+                    self.globallog.error(f'Error al procesar la fuente en zona-procesados de MSKU', optExcInfo = sys.exc_info())
+                df_marc = pd.read_parquet(self.extractFile(os.environ.get('BLOB_BASE_MARC_BELIV'), self.in_container, self.dl_connection))                    
+            
+            # Son datos de contego de registros de inventario
+            df_mard = pd.read_parquet(self.extractFile(path_mard_apex, self.bronze_container, self.dl_connection_apex))
+            df_mchb = pd.read_parquet(self.extractFile(path_mchb_apex, self.bronze_container, self.dl_connection_apex))
+            
             df_t001w = spark.sql('select location_code, country_code from beliv_prd.catalogs.vw_location_beliv_latest;').toPandas()
             df_mara = spark.sql('select sku_code, sku_subcategory_code, sku_category_code from beliv_prd.catalogs.vw_sku_beliv_latest;').toPandas()
             df_marm = spark.sql('select sku_code, measure_name, conversion_numerator, conversion_denominator from beliv_prd.catalogs.vw_conversion_factor_beliv_latest;').toPandas()
             
             #Table processing
             df_t001w = self.t001w_process(df_t001w)
+            print('t001w completed', df_t001w.count())
             df_mara = self.mara_process(df_mara)
+            print('mara completed', df_mara.count())
             df_marm = self.marm_process(df_marm)
+            print('marm completed', df_marm.count())
             df_mkol = self.mkol_process(df_mkol)
+            print('mkol completed', df_mkol.count())
             df_marc_vacio = self.marc_process(df_marc, df_mara, 'empty')
+            print('marc_vacio completed', df_marc_vacio.count())
             df_marc_no_vacio = self.marc_process(df_marc, df_mara, 'no_empty')
+            print('marc_no_vacio completed', df_marc_no_vacio.count())
             df_mard = self.mard_process(df_mard, df_marc_vacio, df_t001w, df_mara, df_marm)
+            print('mard completed', df_mard.count())
             df_mchb = self.mchb_process(df_mchb, df_marc_no_vacio, df_t001w, df_mara, df_marm)
+            print('mchb completed', df_mchb.count())
             df_no_msku = self.union_datasets(df_mchb, df_mard, df_mkol)
+            print('no_msku completed', df_no_msku.count())
             
             #Save file in Datalake
             self.save_data(df_no_msku, path_data)
@@ -120,7 +144,9 @@ class CleanProcess():
         try:
             dataframe = dataframe[['MATNR', 'WERKS', 'LGORT', 'SOBKZ']]
             
+            print('1. mkol ', dataframe.count())
             dataframe = dataframe[dataframe.SOBKZ != '']
+            print('2. mkol ', dataframe.count())
             
             columns = {
             'WERKS': 'werks',
@@ -136,15 +162,21 @@ class CleanProcess():
             
     def marc_process(self, df_marc, df_mara, option):
         try:
+            print('3. marc ', df_marc.count())
             dataframe = df_marc.merge(df_mara, on='MATNR', how='inner')
+            print('4. marc ', dataframe.count())
             dataframe = dataframe[['MATNR', 'WERKS', 'XCHAR']]
             
             if option == 'empty':
+                print('5. marc ', dataframe.count())
                 dataframe = dataframe[(dataframe['XCHAR'].isnull())|(dataframe['XCHAR']=='')]
                 dataframe = dataframe[['MATNR', 'WERKS']]
+                print('6. marc ', dataframe.count())
                 dataframe = dataframe.drop_duplicates()
             else:
+                print('7. marc ', dataframe.count())
                 dataframe = dataframe[dataframe.XCHAR=='X']
+                print('8. marc ', dataframe.count())
                 dataframe = dataframe[['MATNR', 'WERKS']]
                 dataframe = dataframe.drop_duplicates()
             return dataframe
@@ -157,10 +189,15 @@ class CleanProcess():
             
             dataframe = dataframe.drop_duplicates()
             
+            print('9. mard ', dataframe.count())
             dataframe = dataframe.merge(df_marc_vacio, on=['MATNR', 'WERKS'], how='inner')
+            print('10. mard ', dataframe.count())
             dataframe = dataframe.merge(df_t001w, on='WERKS', how='inner')
+            print('11. mard ', dataframe.count())
             dataframe = dataframe.merge(df_mara, on='MATNR', how='inner')
+            print('12. mard ', dataframe.count())
             dataframe = dataframe.merge(df_marm, on='MATNR', how='inner')
+            print('13. mard ', dataframe.count())
             
             dataframe = dataframe[['LGORT', 'LABST', 'UMLME', 'INSME', 'EINME', 'SPEME', 'RETME', 'WERKS', 'LAND1', 'MATNR', 
                    'MATKL', 'MTART', 'MEINH', 'UMREZ', 'UMREN']]
@@ -198,10 +235,15 @@ class CleanProcess():
                    'CVMUM', 'CVMIN', 'CVMEI', 'CVMSP', 'CVMRE']]
             dataframe = dataframe.drop_duplicates()
             
+            print('14. mchb ', dataframe.count())
             dataframe = dataframe.merge(df_marc_no_vacio, on=['MATNR', 'WERKS'], how='inner')
+            print('15. mchb ', dataframe.count())
             dataframe = dataframe.merge(df_t001w, on='WERKS', how='inner')
+            print('16. mchb ', dataframe.count())
             dataframe = dataframe.merge(df_mara, on='MATNR', how='inner')
+            print('17. mchb ', dataframe.count())
             dataframe = dataframe.merge(df_marm, on='MATNR', how='inner')
+            print('18. mchb ', dataframe.count())
             dataframe = dataframe[['MATNR', 'WERKS', 'LGORT', 'CHARG', 'CLABS', 'CUMLM', 'CINSM', 'CEINM', 'CSPEM', 'CRETM', 'MATKL', 'MTART', 'MEINH', 'UMREN', 'UMREZ', 'LAND1']]
 
             columns = {
@@ -234,7 +276,9 @@ class CleanProcess():
             
     def union_datasets(self, df_mchb, df_mard, df_mkol):
         try:
+            print('19. union ', df_mchb.count())
             dataframe = pd.concat([df_mchb, df_mard])
+            print('20. union ', dataframe.count())
             
             dataframe = dataframe.astype({'labst': float})
             dataframe = dataframe.astype({'umlme': float})
@@ -253,8 +297,14 @@ class CleanProcess():
             dataframe['stock_date'] = datetime.strptime(str(date.today().year) + "/" + date.today().strftime("%m") + "/" +  date.today().strftime("%d"), '%Y/%m/%d')
             
             dataframe.sort_values(by=['matnr', 'werks', 'lgort'])
+            print('21. union ', dataframe.count())
             dataframe = dataframe.merge(df_mkol, on=['matnr', 'werks', 'lgort'], how='left')
-            dataframe = dataframe.drop_duplicates()
+            print('22. union ', dataframe.count())
+            df_temporal = dataframe.groupby([x for x in list(dataframe.columns)])['matnr'].count().reset_index(name='count').sort_values(['count'], ascending=False)
+            pd.set_option("display.max_rows", None)
+            df_temporal = df_temporal[df_temporal['count']>1]
+            print(df_temporal.sort_values(['matnr', 'count'], ascending=False))
+            #dataframe = dataframe.drop_duplicates()
             
             columns = {
                 'matnr':'sku_code'
@@ -273,25 +323,32 @@ class CleanProcess():
             }
             
             dataframe = dataframe.rename(columns=columns)
+            print('23. union ', dataframe.count())
             print(dataframe.columns)
             dataframe = dataframe[['sku_code', 'location_code', 'warehouse_code', 'batch_number', 'measure_name', 'stock_date', 'stock_in_units', 'stock_in_cases', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases']]
+            print('24. union ', dataframe.count())
             return dataframe
         except Exception as e:
             self.globallog.error(f'Error al procesar la tabla Union de Datasets en zona-procesados', optExcInfo = sys.exc_info())
+            
+    def upload_blob(self, parquet, path_data, container):
+        try:
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
+            blob_client = blob_service_client.get_blob_client(container=container, blob=(path_data))
+            blob_client.upload_blob(parquet, overwrite=True)
+        except:
+            self.globallog.error(f'Error al cargar la información en {container}', optExcInfo = sys.exc_info())
+        
             
     def save_data(self, dataframe, path_data):
         try:
             dataframe['ingest_date'] = pd.to_datetime(self.actual_date)
             dataframe['year'] = pd.to_datetime(self.actual_date).year
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-
             # Process to save data in zona-procesados
             df_parquet = dataframe.to_parquet(index=False)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(path_data + self.actual_date + '/NO_MSKU.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
-            return dataframe
+            
+            self.upload_blob(df_parquet, path_data + self.actual_date + '/NO_MSKU.parquet', self.out_container)
         except Exception as e:
             self.globallog.error(f'Error al guardar la información en zona-procesados', optExcInfo = sys.exc_info())
 
