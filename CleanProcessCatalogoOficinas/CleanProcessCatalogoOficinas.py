@@ -69,8 +69,8 @@ class CleanProcess():
                 "VKBUR":"sales_office",
                 "PERNR":"personnel_number", # Always 00000000
             }
-            print(df_raw)
             df = df_raw.rename(columns=columns)
+            actual_date = datetime.today().strftime('%Y/%m/%d')
 
             df['ingest_date'] = pd.to_datetime(actual_date)
             df['year'] = pd.to_datetime(actual_date).year
@@ -78,9 +78,7 @@ class CleanProcess():
 
             # Process to save data in zona-procesados
             df_parquet = df.to_parquet(index=False)
-            #print('.'*25)
-            #print(path_data)
-            #print('.'*25)
+
             blob_client = blob_service_client.get_blob_client(container=settings.PROCESADOS_CONTAINER_NAME,
                                                               blob=(path_data + actual_date + '/CATALOGO_OFICINAS.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
