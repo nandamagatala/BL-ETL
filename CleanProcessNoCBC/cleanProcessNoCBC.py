@@ -40,9 +40,6 @@ class Settings():
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
-    # LOG
-    LOG_CONTAINER="logs"
-    LOG_FILE="log_"
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     diccionario =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
@@ -812,7 +809,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=15
+Dias=5
 
 # COMMAND ----------
 
@@ -925,6 +922,8 @@ for file in lista:
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=0)
     df_days = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=2)
     df_nocbc = main(file,lecture,fechaPath)
+    df_nocbc = df_nocbc[df_nocbc['sales_cases']!=0]
+    df_nocbc = df_nocbc[df_nocbc['sales_cases'].notna()]
     df_kasim = cleanDays(df_nocbc,df_days)
     file = file.replace('/kasim/','/kasim/kasim/')
     azureConnection.upload_dataframe(df_kasim,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)

@@ -14,17 +14,17 @@ import sys
 import time
 import logging
 from generales import GlobalLog
-
 from datetime import date,datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 
 # COMMAND ----------
 
 class Settings():
-    path_apex = "maestros/clientes/"
-    path_data = "sap/catalogo_regiones_comerciales/"
+    # PATH DE LECTURA Y ALMACENAMIENTO
+    path_apex = os.environ.get("BLOB_BASE_CATALOGO_TIPO_MATERIALES_APEX")
+    path_data = os.environ.get("BLOB_BASE_CATALOGO_REGIONES_BELIV")
     # STORAGE CLOUD
-    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
+    dl_connection_apex = os.environ.get('DLBELIVAPEX_CONNECTION')
     DLBELIVDATA_CONNECTION = os.environ.get('DLBELIVDATA_CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
@@ -43,7 +43,7 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     actual_date=actual_date,
                     fuente='Catálogo de Regiones Comerciales')
 
-GLOBALLOG.info(msg='Inicio de procesamiento de catálogo de Regiones Comerciales',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de procesamiento de catálogo de Regiones Comerciales',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
 actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
 
 # COMMAND ----------

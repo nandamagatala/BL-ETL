@@ -35,9 +35,6 @@ class Settings():
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
-    # LOG
-    LOG_CONTAINER="logs"
-    LOG_FILE="log_"
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     diccionario =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
@@ -49,9 +46,9 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     LOG_CONTAINER=settings.LOG_CONTAINER,
                     LOG_FILE=settings.LOG_FILE,
                     actual_date=actual_date,
-                    fuente='Actualización de Ventas con diccionario')
+                    fuente='Actualización de ventas No CBC con diccionario')
 
-GLOBALLOG.info(msg='Inicio de procesamiento de actualización de ventas No CBC con diccionario',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de actualización de ventas No CBC con diccionario a zona de procesados',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
@@ -197,4 +194,4 @@ azureConnection.upload_dataframe(diccionario,str(file.split('.')[0]).replace(' '
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin de procesamiento de actualización de ventas No CBC con diccionario',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Fin de actualización de ventas No CBC con diccionario a zona de procesados',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')

@@ -30,21 +30,17 @@ import os
 
 class Settings():
     # STORAGE CLOUD
-    #DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
-    #DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    #DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
-
-    DLBELIVDATA_CONNECTION="DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
-    DLBELIVDATA_KEY_CONNECTION="RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg=="
-    DLBELIVDATA_NAME="dlbelivdataprod"
-    metadataTable="beliv_dev.utilities.metadata_tables"
-    metadataVersions="beliv_dev.utilities.metadata_versions"
-    metadataColumns="beliv_dev.utilities.metadata_versionColumns"
+    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    # LOG
+    LOG_CONTAINER    = os.environ.get('LOG_CONTAINER')
+    LOG_FILE	     = os.environ.get('LOG_FILE')
+    # CONTENEDOR
     RESULTADOS_CONTAINER_NAME="zona-resultados"
-
-    LOG_CONTAINER="logs"
-    LOG_FILE="log_"
+    # TABLAS METADATA
     tables=[{'Ventas No CBC':'beliv_prd.commercial.nocbc_sales'}]
+    # TABLAS DE ALMACENAMIENTO
     name_metadata_tables="beliv_dev.utilities.metadata_tables"
     name_metadata_version="beliv_dev.utilities.metadata_version"
     name_metadata_columns="beliv_dev.utilities.metadata_columns"
@@ -61,9 +57,9 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     LOG_CONTAINER=settings.LOG_CONTAINER,
                     LOG_FILE=settings.LOG_FILE,
                     actual_date=actual_date,
-                    fuente='Ventas No CBC')
+                    fuente='Calidad de datos')
 
-GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de procesamiento de calidad de datos',ignore=False,zonaDestino='zona-resultados',origen='zona-procesados')
 
 spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windows.net",settings.DLBELIVDATA_KEY_CONNECTION)
 
@@ -425,3 +421,7 @@ if allColumnsData.shape[0]>0:
     allColumnsData=uniformidad_tipos(allColumnsData,schema_metadataColumns)
     funcion_incremental_spark(allProcessData,columnas_incrementales,settings.name_metadata_columns)
     allColumnsData.write.format("delta").mode("append").saveAsTable(settings.name_metadata_columns)
+
+# COMMAND ----------
+
+GLOBALLOG.info(msg='Fin de procesamiento de calidad de datos',ignore=False,zonaDestino='zona-resultados',origen='zona-procesados')

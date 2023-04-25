@@ -14,17 +14,17 @@ import sys
 import time
 import logging
 from generales import GlobalLog
-
 from datetime import date,datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 
 # COMMAND ----------
 
 class Settings():
-    path_apex = "maestros/clientes/"
-    path_data = "sap/catalogo_oficinas_de_venta/"
+    # PATH DE LECTURA Y ALMACENAMIENTO
+    path_apex = os.environ.get("BLOB_BASE_CATALOGO_TIPO_MATERIALES_APEX")
+    path_data = os.environ.get("BLOB_BASE_CATALOGO_OFICINAS_BELIV")
     # STORAGE CLOUD
-    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
+    dl_connection_apex = os.environ.get('DLBELIVAPEX_CONNECTION')
     DLBELIVDATA_CONNECTION = os.environ.get('DLBELIVDATA_CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
@@ -32,7 +32,7 @@ class Settings():
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
-    
+
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
@@ -74,8 +74,7 @@ class CleanProcess():
 
             df['ingest_date'] = pd.to_datetime(actual_date)
             df['year'] = pd.to_datetime(actual_date).year
-
-            blob_service_client = BlobServiceClient.from_connection_string(settings.dl_connection_data)
+            blob_service_client = BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
 
             # Process to save data in zona-procesados
             df_parquet = df.to_parquet(index=False)
