@@ -35,9 +35,6 @@ class Settings():
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
-    # LOG
-    LOG_CONTAINER="logs"
-    LOG_FILE="log_"
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     diccionario =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
@@ -49,9 +46,9 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     LOG_CONTAINER=settings.LOG_CONTAINER,
                     LOG_FILE=settings.LOG_FILE,
                     actual_date=actual_date,
-                    fuente='Ventas No CBC')
+                    fuente='Actualización de ventas No CBC con diccionario')
 
-GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de actualización de ventas No CBC con diccionario a zona de procesados',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
@@ -182,7 +179,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
-file = lista[0]
+file = [x for x in lista if 'diccionario_ventas.xlsx' in x][0]
 print('________   ' + file+ '   ________')
 lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
 diccionario = main(file,lecture)
@@ -194,3 +191,7 @@ for col in diccionario.columns:
     if diccionario[col].dtype == 'object':
         diccionario[col] = diccionario[col].str.strip()
 azureConnection.upload_dataframe(diccionario,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info(msg='Fin de actualización de ventas No CBC con diccionario a zona de procesados',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')

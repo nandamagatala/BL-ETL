@@ -1,4 +1,10 @@
 # Databricks notebook source
+# MAGIC %pip install pandas
+# MAGIC %pip install cron-converter
+# MAGIC %pip install openpyxl
+
+# COMMAND ----------
+
 import pandas as pd
 import os
 import io
@@ -58,7 +64,7 @@ def get_file_sharepoint(url, client_id, client_secret, file_url, file_name):
 url = os.environ.get('URL_SHAREPOINT_BELIV_DATA')
 client_id = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_ID')
 client_secret = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_SECRET')
-file_url = '/sites/BelivData/Shared%20Documents/DATA/Documentos%20reportes%20LOGS/horarios_de_ejecuci%C3%B3n_fuentes.xlsx'
+file_url = "/sites/BelivData/Shared%20Documents/DATA/DATA/Documentos%20reportes%20LOGS/horarios_de_ejecuci%C3%B3n_fuentes.xlsx"
 file_data = get_file_sharepoint(url, client_id, client_secret, file_url, 'horarios_de_ejecución_fuentes.xlsx')
 horarios_df = pd.read_excel(file_data, sheet_name=0)
 
@@ -81,7 +87,11 @@ reference_next_month = pd.to_datetime(reference_now) + pd.DateOffset(months=1)
 horarios_new_df = pd.DataFrame(columns=['pmo', 'project', 'source', 'zone', 'periodicity', 'execution_date'])
 
 for id, row in horarios_df.iterrows():
-    cron_instance.from_string(row['cron_sintax'])
+     try:
+         cron_instance.from_string(row['cron_sintax'])
+     except:
+         print(row['cron_sintax'])
+         continue
     schedule = cron_instance.schedule(reference_now)
     date = pd.to_datetime(schedule.next().isoformat())
     while date < reference_next_month:
@@ -104,7 +114,7 @@ df_spark.show()
 # COMMAND ----------
 
 table = f"abfss://logs@dlbelivdataprod.dfs.core.windows.net/horarios/"
-spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net",os.environ.get('AZURE_KEY'))
+spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net",os.environ.get('DLBELIVDATA_CONNECTION'))
 try:
     df_spark.write.format("delta").mode("append").save(table)
 except Exception as e:
