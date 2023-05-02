@@ -1,23 +1,34 @@
 # Databricks notebook source
-import pandas as pd
-import os
-import io
+# MAGIC %pip install Office365-REST-Python-Client
+# MAGIC %pip install azure-storage-blob
+# MAGIC %pip install openpyxl
+# MAGIC %pip install croniter
+# MAGIC %pip install pandas
 
-from cron_converter import Cron
-from datetime import datetime, date
+# COMMAND ----------
+
 from office365.runtime.auth.authentication_context import AuthenticationContext
 from office365.sharepoint.client_context import ClientContext
 from office365.sharepoint.files.file import File
+from azure.storage.blob import BlobClient, BlobServiceClient
+from datetime import date,datetime
+from generales import GlobalLog
+from croniter import croniter
+import pandas as pd
+import logging
+import time
+import sys
+import io
+import os
 
 # COMMAND ----------
 
 class GetSharepoint():
-    def __init__(self, url, client_id, client_secret, file_url, file_name):
+    def __init__(self, url, client_id, client_secret, file_url):
         self.url = url
         self.client_id = client_id
         self.client_secret = client_secret
         self.file_url = file_url
-        self.file_name = file_name
         
     def connectSharepoint(self):
         try:
@@ -38,8 +49,8 @@ class GetSharepoint():
         except Exception as e:
             print(e)
 
-def get_file_sharepoint(url, client_id, client_secret, file_url, file_name):
-    get_dictionary = GetSharepoint(url, client_id, client_secret, file_url, file_name)
+def get_file_sharepoint(url, client_id, client_secret, file_url):
+    get_dictionary = GetSharepoint(url, client_id, client_secret, file_url)
     auth = get_dictionary.connectSharepoint()
     if not auth:
         return
@@ -58,14 +69,13 @@ def get_file_sharepoint(url, client_id, client_secret, file_url, file_name):
 url = os.environ.get('URL_SHAREPOINT_BELIV_DATA')
 client_id = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_ID')
 client_secret = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_SECRET')
-file_url = '/sites/BelivData/Shared%20Documents/DATA/Documentos%20reportes%20LOGS/horarios_de_ejecuci%C3%B3n_fuentes.xlsx'
-file_data = get_file_sharepoint(url, client_id, client_secret, file_url, 'horarios_de_ejecución_fuentes.xlsx')
+file_url = "/sites/BelivData/Shared%20Documents/DATA/DATA/Documentos%20reportes%20LOGS/horarios_de_ejecuci%C3%B3n_fuentes.xlsx"
+file_data = get_file_sharepoint(url, client_id, client_secret, file_url)
 horarios_df = pd.read_excel(file_data, sheet_name=0)
 
 # COMMAND ----------
 
 horarios_df = horarios_df.astype(str)
-
 horarios_df['cron_sintax'] = horarios_df[['MINUTO', 'HORA', 'DÍA DEL MES', 'MES DEL AÑO', 'DÍA DE LA SEMANA']].agg(' '.join, axis=1) 
 
 # COMMAND ----------
@@ -74,16 +84,14 @@ horarios_df.head()
 
 # COMMAND ----------
 
-cron_instance = Cron()
 reference_now = datetime.now()
 reference_next_month = pd.to_datetime(reference_now) + pd.DateOffset(months=1)
 
 horarios_new_df = pd.DataFrame(columns=['pmo', 'project', 'source', 'zone', 'periodicity', 'execution_date'])
 
 for id, row in horarios_df.iterrows():
-    cron_instance.from_string(row['cron_sintax'])
-    schedule = cron_instance.schedule(reference_now)
-    date = pd.to_datetime(schedule.next().isoformat())
+    cron_instance = croniter(row['cron_sintax'])
+    date = cron_instance.get_next(datetime)
     while date < reference_next_month:
         horarios_new_df = horarios_new_df.append({'pmo': row['PMO'],
                                                   'project': row['PROYECTO'],
@@ -92,19 +100,17 @@ for id, row in horarios_df.iterrows():
                                                   'periodicity': row['Periodicidad'],
                                                   'execution_date': date},
                                                  ignore_index=True)
-        #print(row['PMO'] + '-' + row['PROYECTO'] + '-' + row['FUENTE'] + '-' + row['ZONA'] + '-' + row['Periodicidad'] + '-' + str(date))
-        date = pd.to_datetime(schedule.next().isoformat())
-horarios_new_df.head()
+        date = cron_instance.get_next(datetime)
 
 # COMMAND ----------
 
 df_spark = spark.createDataFrame(horarios_new_df)
-df_spark.show()
+display(df_spark)
 
 # COMMAND ----------
 
 table = f"abfss://logs@dlbelivdataprod.dfs.core.windows.net/horarios/"
-spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net",os.environ.get('AZURE_KEY'))
+spark.conf.set("fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net",os.environ.get('DLBELIVDATA_CONNECTION'))
 try:
     df_spark.write.format("delta").mode("append").save(table)
 except Exception as e:

@@ -6,8 +6,8 @@ import os
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_NAME            =os.environ.get('STORAGE_DLBELIVDATA_NAME_PRD')
-    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('AZURE_KEY')
+    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
 
 settings = Settings()
 spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windows.net",settings.DLBELIVDATA_KEY_CONNECTION)

@@ -6,8 +6,8 @@ import os
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_NAME            =os.environ.get('STORAGE_DLBELIVDATA_NAME_PRD')
-    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('AZURE_KEY')
+    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
 
 settings = Settings()
 spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windows.net",settings.DLBELIVDATA_KEY_CONNECTION)
@@ -19,12 +19,12 @@ spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windo
 # MAGIC CREATE TABLE IF NOT EXISTS metadata_tables
 # MAGIC    (tableName         STRING,
 # MAGIC     internalTableName STRING,
-# MAGIC     version           int,
+# MAGIC     version           INT,
 # MAGIC     location          STRING,
 # MAGIC     partitions        STRING,
-# MAGIC     totalRows         int,
-# MAGIC     size              float,
-# MAGIC     lastModified        TIMESTAMP
+# MAGIC     totalRows         INT,
+# MAGIC     size              FLOAT,
+# MAGIC     lastModified      TIMESTAMP
 # MAGIC     );
 
 # COMMAND ----------
@@ -33,21 +33,21 @@ spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windo
 # MAGIC USE beliv_dev.utilities;
 # MAGIC CREATE TABLE IF NOT EXISTS metadata_versionColumns
 # MAGIC    (tableName      STRING,
-# MAGIC     version        int,
+# MAGIC     version        INT,
 # MAGIC     dateUpdate     TIMESTAMP
-# MAGIC     size           float,
+# MAGIC     size           FLOAT,
 # MAGIC 
 # MAGIC     operation      STRING,
 # MAGIC     notebook       STRING,
 # MAGIC     job            STRING,
 # MAGIC     cluster        STRING,
-# MAGIC     affectedRows   int,
+# MAGIC     affectedRows   INT,
 # MAGIC 
 # MAGIC     column         STRING,
 # MAGIC     maxValue       STRING,
 # MAGIC     minValue       STRING,
-# MAGIC     nullsCount     int,
-# MAGIC     notNullsCount  int,
+# MAGIC     nullsCount     INT,
+# MAGIC     notNullsCount  INT,
 # MAGIC     );
 
 # COMMAND ----------
