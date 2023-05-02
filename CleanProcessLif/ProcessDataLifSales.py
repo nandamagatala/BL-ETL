@@ -101,15 +101,14 @@ class CleanProcess():
 # COMMAND ----------
 
 new_column_names = [
-    'docEntry',
-    'u_facserie',
-    'docnum',
-    'docdate',
-    'customer_code',
-    'customer',
+    'facserie',
+    'invoice_code',
+    'invoice_date',
+    'external_customer_code',
+    'external_customer_description',
     'ship_to_code',
     'external_sku_code',
-    'description',
+    'external_sku_description',
     'quantity',
     'price',
     'status',
@@ -168,8 +167,8 @@ def transformData():
 
     df = df.filter(df._corrupt_record.isNull())    
 
-    # Se eliminan las columnas 'U_FelNumero', 'U_FelSerie' y '_corrupt_record'
-    df = df.drop('U_FelNumero', 'U_FelSerie', '_corrupt_record')
+    # Se eliminan las columnas 'DocEntry', 'U_FelNumero', 'U_FelSerie' y '_corrupt_record'
+    df = df.drop('DocEntry', 'U_FelNumero', 'U_FelSerie', '_corrupt_record')
 
     df = clean_process.dfChangeColumnNames(df, new_column_names)
 
@@ -179,7 +178,7 @@ def transformData():
     # Se cambia buisness_name 'Naturalisimo' -> 'Naturalísimo'
     df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'Naturalisimo', 'Naturalísimo'))
 
-    df = clean_process.dfAddRequiredColumns(df, 'docdate')
+    df = clean_process.dfAddRequiredColumns(df, 'invoice_date')
     clean_process.saveFile(df, path)
 
     log.info('Fin de Procesamiento lif', ignore=False)

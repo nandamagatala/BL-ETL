@@ -102,20 +102,20 @@ class CleanProcess():
 
 new_columns = {
     'purchase_order': StringType(),
-    'canceled': BooleanType(),
+    'is_canceled': BooleanType(),
     'status': StringType(),
     'po_date': DateType(),
     'po_due_date': DateType(),
-    'vendor_code': StringType(),
-    'vendor': StringType(),
+    'external_vendor_code': StringType(),
+    'external_vendor_description': StringType(),
     'external_sku_code': StringType(),
-    'description': StringType(),
+    'external_sku_description': StringType(),
     'quantity_ordered': FloatType(),
     'quantity_received': FloatType(),
     'cost_before_tax': FloatType(),
     'cost_after_tax': FloatType(),
     'comments': StringType(),
-    'account_number': StringType(),
+    'external_account_number': StringType(),
     'buisness_name': StringType(),
     'report_date': DateType()
 }
@@ -163,7 +163,7 @@ def transformData():
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento lif', ignore=False)
-    
+
     #Se configura spark
     clean_process.configureSpark()
 
@@ -174,7 +174,7 @@ def transformData():
         'multiline': True,
         'header': True
     })
-
+    
     #Se obtiene la data corrupta para limpiarla y agregarla de nuevo al dataframe
     df_corrupt = df.filter(df._corrupt_record.isNotNull() & ~df['Status OC'].contains('-'))
 
@@ -219,11 +219,12 @@ def transformData():
     df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'GLAD', 'Glad'))
     df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'NATURALISIMO', 'Naturalísimo'))
 
-    # Se cambia canceled 'Y' -> True y 'N' -> False
-    df = df.withColumn('canceled', when(df.canceled == 'Y', True).otherwise(False))      
+    # Se cambia is_canceled 'Y' -> True y 'N' -> False
+    df = df.withColumn('is_canceled', when(df.is_canceled == 'Y', True).otherwise(False))      
 
     df = clean_process.dfCastColumns(df, new_columns)
     df = clean_process.dfAddRequiredColumns(df, 'po_date')
+    
     clean_process.saveFile(df, path)
 
     log.info('Fin de Procesamiento lif', ignore=False)
