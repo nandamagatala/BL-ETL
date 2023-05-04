@@ -111,6 +111,9 @@ class CleanProcess():
 # COMMAND ----------
 
 new_column_names = [
+    'state',
+    'city',
+    'county',
     'corporate_retail_name',
     'store_name',
     'store_address',
@@ -120,6 +123,9 @@ new_column_names = [
 # COMMAND ----------
 
 schema = StructType([
+    StructField('STATE', StringType(), True),
+    StructField('CITY', StringType(), True),
+    StructField('COUNTY', StringType(), True),
     StructField('CORPORATE RETAIL NAME', StringType(), True),
     StructField('STORE NAME', StringType(), True),
     StructField('STORE ADDRESS', StringType(), True),
