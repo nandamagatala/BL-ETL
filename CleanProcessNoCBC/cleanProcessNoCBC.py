@@ -49,6 +49,7 @@ class Settings():
     corripio    =f"{DIRECCION_ALMACENAMIENTO}/corripio/"
     feduro      =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
     iberia      =f"{DIRECCION_ALMACENAMIENTO}/iberia/"
+    islena      =f"{DIRECCION_ALMACENAMIENTO}/islena/"
     volio       =f"{DIRECCION_ALMACENAMIENTO}/volio/"
     kasim       =f"{DIRECCION_ALMACENAMIENTO}/kasim/"
 
@@ -309,14 +310,28 @@ diccionario_kasim={
 diccionario_iberia={
 	'report_date':['report_date','date'],						# report_date			# Exist
 	'distributor':['distributor',str],							# distributor			# Exist
-  	'company':['company',str],	 						        # company			    # Exist
-    'Description':['external_sku_description',str],				# sales_units			# Exist
- 	'Code':['external_sku',str],								# sales_units			# Exist
+	'company':['company',str],	 						        # company			    # Exist
+	'Description':['external_sku_description',str],				# sales_units			# Exist
+	'Code':['external_sku',str],								# sales_units			# Exist
 	'1 Month Qty Shipped This':['sales_cases',float],			# sales_date			# Exist
 	'1 Month Inv Qty (On Hand) This':['inventory',float],		# sales					# Exist
 	'SalesDate':['sales_date','date'],							# sales_date			# Exist
 	'Company':['company',str]									# sales_date			# Exist
 }
+
+diccionario_islena={
+	'report_date':['report_date','date'],						# report_date			# Exist
+	'distributor':['distributor',str],							# distributor			# Exist
+	'Año':['year',str],											# distributor			# Exist
+	'Mes':['month',str],										# distributor			# Exist
+	'Descripcion':['external_sku_description',str],				# sales_units			# Exist
+	'Sabor':['flavor',str],										# sales_date			# Exist
+	'Venta CJ':['sales_cases',float],							# sales_date			# Exist
+	'sales_date':['sales_date','date'],							# sales_date			# Exist
+    'Nombre Cliente':['client_code',str],						# client_code			# Exist
+	'company':['company',str]									# sales_date			# Exist
+}
+
 
 diccionario_diccionario={
 	"sku"						:["internal_sku",str],
@@ -693,6 +708,15 @@ class No_CBC:
                 if nombre_fuente =='refresco':
                     file=file.dropna(subset=['Billing doc. date'])
                     file=self.agregar_columnas_especifico(file,'company','REFRESCO')
+                if nombre_fuente =='islena':
+                    current_date = datetime.now().strftime('%Y%m%d')
+                    file=self.agregar_columnas_especifico(file,'report_date',current_date)
+                    file=self.agregar_columnas_especifico(file,'distributor','ISLEÑA')
+                    file=self.agregar_columnas_especifico(file,'company','ISLEÑA')
+                    meses={'enero':'january','febrero':'february','marzo':'march','abril':'april','mayo':'may','junio':'june','julio':'july','agosto':'august','septiembre':'september','octubre':'october','noviembre':'november','diciembre':'december'}
+                    for i in meses.keys():
+                        file['Mes']=file['Mes'].replace(i,meses[i])
+                    file['sales_date'] = pd.to_datetime(file['Año'].astype(str) + file['Mes'], format='%Y%B')
                 for j in file.columns.to_list():
                     try:
                         new_name=diccionario_columnas[j][0]
@@ -771,6 +795,8 @@ def main(filename,df_entrada,fechaPath=None):
         diccionario=diccionario_kasim
     elif sourceOrigin == 'iberia':
         diccionario=diccionario_iberia
+    elif sourceOrigin == 'islena':
+        diccionario=diccionario_islena
     elif sourceOrigin == 'impadoel':
         if 'historico' in file_name:
             diccionario=diccionario_impadoel_historico
@@ -955,6 +981,20 @@ for file in lista:
 # COMMAND ----------
 
 # MAGIC %md
+# MAGIC ### Isleña
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.islena,extension='xlsx')
+for file in lista:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
 # MAGIC ## Historicos
 
 # COMMAND ----------
@@ -1019,12 +1059,17 @@ for file in lista:
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## Diccionario
+# MAGIC ## Diccionarios
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Diccionario Sku's
 
 # COMMAND ----------
 
 lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
-file = [x for x in lista if 'diccionario_ventas.xlsx' in x][0]
+file = [x for x in lista if 'diccionario_ventas' in x][0]
 print('________   ' + file+ '   ________')
 lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
 diccionario = main(file,lecture)
@@ -1036,6 +1081,30 @@ for col in diccionario.columns:
     if diccionario[col].dtype == 'object':
         diccionario[col] = diccionario[col].str.strip()
 azureConnection.upload_dataframe(diccionario,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Diccionario Clientes
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
+file = [x for x in lista if 'diccionario_clientes' in x][0]
+print('________   ' + file+ '   ________')
+diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+
+diccionarioCode = diccionarioCode.rename(columns={'Distributor':'distributor_dict','Company':'company_dict','client_code':'client_code_company'})
+diccionarioCode = diccionarioCode.dropna(subset=['client_code_company'])
+diccionarioCode['distributor_dict'] = diccionarioCode['distributor_dict'].str.upper()
+diccionarioCode['company_dict'] = diccionarioCode['company_dict'].str.upper()
+diccionarioCode['client_code_company'] = diccionarioCode['client_code_company'].astype(int)
+for col in diccionarioCode.columns:
+    if diccionarioCode[col].dtype == 'object':
+        diccionarioCode[col] = diccionarioCode[col].str.strip()
+print('salida shape : '+ str(diccionarioCode.shape))
+print('outputPath: '+'zona-procesados/'+ str(file))
+azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

@@ -37,13 +37,11 @@ class Settings():
     LOG_CONTAINER    = os.environ.get('LOG_CONTAINER')
     LOG_FILE	     = os.environ.get('LOG_FILE')
     # CONTENEDOR
-    RESULTADOS_CONTAINER_NAME="zona-resultados"
-    # TABLAS METADATA
-    tables=[{'Ventas No CBC':'beliv_prd.commercial.nocbc_sales'}]
+    RESULTADOS_CONTAINER_NAME=os.environ.get('RESULTADOS_CONTAINER_NAME')
     # TABLAS DE ALMACENAMIENTO
-    name_metadata_tables="beliv_dev.utilities.metadata_tables"
-    name_metadata_version="beliv_dev.utilities.metadata_version"
-    name_metadata_columns="beliv_dev.utilities.metadata_columns"
+    name_metadata_tables="beliv_prd.utilities.metadata_tables"
+    name_metadata_version="beliv_prd.utilities.metadata_versions"
+    name_metadata_columns="beliv_prd.utilities.metadata_columns"
 
 settings = Settings()
 
@@ -59,7 +57,7 @@ GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTI
                     actual_date=actual_date,
                     fuente='Calidad de datos')
 
-GLOBALLOG.info(msg='Inicio de procesamiento de calidad de datos',ignore=False,zonaDestino='zona-resultados',origen='zona-procesados')
+GLOBALLOG.info(msg='Inicio de procesamiento de calidad de datos',ignore=True,zonaDestino='zona-resultados',origen='zona-procesados')
 
 spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windows.net",settings.DLBELIVDATA_KEY_CONNECTION)
 
@@ -153,7 +151,8 @@ Metricas = pd.read_excel(file_data, sheet_name=0)
 
 # COMMAND ----------
 
-listado_tablas = Metricas[['Nombre tabla','tabla']].drop_duplicates().reset_index(drop=True)
+Metricas = Metricas.iloc[23:,:]
+listado_tablas = Metricas[['Ruta de tabla','Fuente']].drop_duplicates().reset_index(drop=True)
 listado_tablas = listado_tablas.values.tolist()
 
 # COMMAND ----------
@@ -171,12 +170,11 @@ def get_details_table(internalTableName):
     return {'location':location,'partitions':partitions,'size':size,'lastModified':lastModified,'totalRows':totalRows}
 
 def getRangeVersions(internalTableName):
-    internalVersion=spark.sql(f"SELECT max(version) FROM {settings.metadataTable} WHERE internalTableName = '{internalTableName}'")
+    internalVersion=spark.sql(f"SELECT max(version) FROM {settings.name_metadata_tables} WHERE internalTableName = '{internalTableName}'")
     try:
         latestInternalVersion=internalVersion.first()[0]#+1
         if latestInternalVersion == None:
             latestInternalVersion=0
-        print(latestInternalVersion)
     except:
         latestInternalVersion=0
     latestVersion =spark.sql(f"DESCRIBE HISTORY {internalTableName} LIMIT 1").select("version").first()[0]
@@ -187,15 +185,28 @@ def getRangeVersions(internalTableName):
 def processMetada(file,clusterId):
     commitRow=file.iloc[0,0]
     jsonRow=json.loads(commitRow)
+    affectedRows = 0
+    sizeOperation= 0
+    executionTimeMs=0
+    statsComplete=None
+    clusterId= None
     if "commitInfo" in jsonRow:
         commitInfo=pd.DataFrame(jsonRow).T
         commitInfo=commitInfo.reset_index()
         operation=commitInfo['operation'][0]
         operationMetris=pd.DataFrame(jsonRow["commitInfo"]["operationMetrics"],index=[0])
+        if operation == "UPDATE":
+            operationMetris['executionTimeMs'] = operationMetris['executionTimeMs'].astype(float)
+            affectedRows=float(operationMetris['numUpdatedRows'][0])
+            executionTimeMs=float(operationMetris['executionTimeMs'][0])
         if operation == "DELETE":
             affectedRows=float(operationMetris['numDeletedRows'][0])*-1
             executionTimeMs=float(operationMetris['executionTimeMs'][0])
         if operation == "WRITE":
+            affectedRows=float(operationMetris['numOutputRows'][0])
+            sizeOperation=float(operationMetris['numOutputBytes'][0])
+            executionTimeMs=0
+        if operation == "CREATE OR REPLACE TABLE AS SELECT" or operation == "CREATE TABLE AS SELECT":
             affectedRows=float(operationMetris['numOutputRows'][0])
             sizeOperation=float(operationMetris['numOutputBytes'][0])
             executionTimeMs=0
@@ -205,8 +216,27 @@ def processMetada(file,clusterId):
             executionTimeMs=0
             statsComplete=pd.DataFrame()
         if operation == "MERGE":
+            operationMetris['executionTimeMs'] = operationMetris['executionTimeMs'].astype(float)
+            operationMetris['numTargetRowsDeleted'] = operationMetris['numTargetRowsDeleted'].astype(float)
+            operationMetris['numTargetRowsInserted']= operationMetris['numTargetRowsInserted'].astype(float)
             affectedRows=float(operationMetris['numTargetRowsDeleted'][0]-operationMetris['numTargetRowsInserted'][0])
             executionTimeMs=float(operationMetris['executionTimeMs'][0])
+        if operation not in ("DELETE","WRITE","OPTIMIZE","MERGE","CREATE OR REPLACE TABLE AS SELECT","CREATE TABLE AS SELECT","UPDATE"):
+            print("|-"*50)
+            print("OPERATION NOT FOUND",operation)
+            print("|-"*50)
+    if operation == "UPDATE":
+        sizeA=0
+        sizeR=0
+        for i in range(1,file.shape[0]):
+            fRow=file.iloc[i,0]
+            jsonRow=json.loads(fRow)
+            if "add" in jsonRow:
+                sizeA +=jsonRow["add"]["size"]
+            if "remove" in jsonRow:
+                sizeR +=jsonRow["remove"]["size"]
+        sizeOperation=sizeA-sizeR
+        statsComplete=pd.DataFrame()
     if operation == "DELETE":
         sizeA=0
         sizeR=0
@@ -220,6 +250,30 @@ def processMetada(file,clusterId):
                 sizeR +=jsonRow["remove"]["size"]
         sizeOperation=sizeA-sizeR
         statsComplete=pd.DataFrame()
+    if operation == "CREATE OR REPLACE TABLE AS SELECT" or operation == "CREATE TABLE AS SELECT":
+        statsComplete=pd.DataFrame()
+        sizeA=0
+        sizeR=0
+        for i in range(1,file.shape[0]):
+            fRow=file.iloc[i,0]
+            jsonRow=json.loads(fRow)
+            if "add" in jsonRow:
+                sizeA +=jsonRow["add"]["size"]
+                jsonRow["add"]["stats"]=json.loads(jsonRow["add"]["stats"])
+                stats=pd.DataFrame(jsonRow["add"]["stats"])
+                stats=stats.reset_index()
+                stats=stats.rename(columns={"index":"columnName"})
+                statsComplete=statsComplete.append(stats)
+            if "remove" in jsonRow:
+                sizeR +=jsonRow["remove"]["size"]
+        if statsComplete.shape[0]==0:
+            statsComplete=pd.DataFrame(columns=["columnName","numRecords","minValues","maxValues","nullCount"])
+        else:
+            statsComplete['maxValues']=statsComplete['maxValues'].astype(str)
+            statsComplete['minValues']=statsComplete['minValues'].astype(str)
+            statsComplete=statsComplete.groupby("columnName",as_index=False).agg({"numRecords":"sum","minValues":"min","maxValues":"max","nullCount":"sum"})
+            statsComplete=statsComplete.reset_index(drop=True)
+        sizeOperation=sizeA-sizeR
     if operation == "WRITE":
         statsComplete=pd.DataFrame()
         for rowN in range(1,file.shape[0]):
@@ -232,22 +286,20 @@ def processMetada(file,clusterId):
                 stats=stats.rename(columns={"index":"columnName"})
                 statsComplete=statsComplete.append(stats)
             else:
-                print('No Add')
-        statsComplete['maxValues']=statsComplete['maxValues'].astype(str)
-        statsComplete=statsComplete.groupby("columnName",as_index=False).agg({"numRecords":"sum","minValues":"min","maxValues":"max","nullCount":"sum"})
-        statsComplete=statsComplete.reset_index(drop=True)
+                print('****  No Add  ****')
+        if statsComplete.shape[0]==0:
+            statsComplete=pd.DataFrame(columns=["columnName","numRecords","minValues","maxValues","nullCount"])
+        else:
+            statsComplete['maxValues']=statsComplete['maxValues'].astype(str)
+            statsComplete['minValues']=statsComplete['minValues'].astype(str)
+            statsComplete=statsComplete.groupby("columnName",as_index=False).agg({"numRecords":"sum","minValues":"min","maxValues":"max","nullCount":"sum"})
+            statsComplete=statsComplete.reset_index(drop=True)
     if operation == "MERGE":
         affectedRows=0
         sizeOperation=0
         executionTimeMs=0
         statsComplete=pd.DataFrame()
-        print("I'ts a MERGE")
-    if operation == "UPDATE":
-        affectedRows=0
-        sizeOperation=0
-        executionTimeMs=0
-        statsComplete=pd.DataFrame()
-        print("I'ts a UPDATE")
+
     return {"affectedRows":affectedRows,
             "sizeOperation":sizeOperation,
             "executionTimeMs":executionTimeMs,
@@ -263,24 +315,25 @@ def get_details_version(historyVersions,location):
     allColumnsData=pd.DataFrame()
     #lista_by=listVersions[listVersions.index(2650):]
     lista_by=listVersions[:]
-    print(lista_by)
     for version in lista_by:
-        print('Iniciando procesamiento Version:',version)
+        print('  |-> Iniciando procesamiento Version:',version)
         clusterId=historyVersions.filter(historyVersions.version==version).select("clusterId").first()[0]
         timestamp=historyVersions.filter(historyVersions.version==version).select("timestamp").first()[0]
         filename=f"_delta_log/{version:0>20}.json"
-        print('|-> Version:',version,'clusterId:',clusterId)
+        #print('    |-> Version:',version,'clusterId:',clusterId)
         pathFile=f"{location}/{filename}"
-        print("|-> Metadata leida")
+        #print("    |-> Metadata leida")
         nueva_lectura = azureConnection.download_file_to_dataframe(container=settings.RESULTADOS_CONTAINER_NAME,path=pathFile)
-        print('|-> Archivo descargado',version)
+        #print('    |-> Archivo descargado',version)
         dataProcesada = processMetada(nueva_lectura,clusterId)
-        print('|-> Finalizacion de procesamiento',version)
+        #print('    |-> Finalizacion de procesamiento',version)
         columnsData=dataProcesada["statsComplete"]
+        if columnsData is None:
+            continue
         columnsData["clusterId"]=dataProcesada["clusterId"]
         columnsData['version']=version
         allColumnsData=allColumnsData.append(columnsData)
-        print('|-> Append de all data',version)
+        print('    |-> Append de all data',version)
         allProcessData=allProcessData.append(pd.DataFrame({"affectedRows":dataProcesada["affectedRows"],
                                                            "sizeOperation":dataProcesada["sizeOperation"],
                                                            "executionTimeMs":dataProcesada["executionTimeMs"],
@@ -310,55 +363,44 @@ def table_metadata(listadoTablas):
         df_tablas=df_tablas.union(spark.createDataFrame([(tableName,internalTableName,version,location,partitions,totalRows,size,lastModified)],schema_metadata))
     return df_tablas
 
-# Columnas: tableName,version,dateUpdate,sizeTable,sizeOperation,operation,notebook,job,cluster,affectedRows,executionTimeMs
-def table_versions(listadoTablas):
-    df_versiones=spark.createDataFrame([],schema_metadataVersions)
-    for row in listadoTablas:
-        tableName=row[0]
-        internalTableName = settings.tables[i][tableName]
-        filePath=detailsTable['location'].split('.net/')[1]
-        latestInternalVersion,latestVersion=getRangeVersions(internalTableName)
-        historyVersions=spark.sql(f"DESCRIBE HISTORY {internalTableName} LIMIT {latestVersion-latestInternalVersion}")
-        historyVersions=historyVersions.select("version","timestamp","operation","job","notebook","clusterId")
-        historyVersions=historyVersions.withColumn("jobId",historyVersions.job.jobId)
-        historyVersions=historyVersions.withColumn("notebookId",historyVersions.notebook.notebookId)
-        data=get_details_version(historyVersions,filePath)
-        allProcessData=data["allProcessData"]
-        allColumnsData=data["allColumnsData"]
-        allColumnsData["tableName"]=tableName
-        allProcessData["tableName"]=tableName
-
 # COMMAND ----------
 
 df_tablas = spark.createDataFrame([],schema_metadata)
 df_tablas = pd.DataFrame()
 df_versions = spark.createDataFrame([],schema_metadataVersions)
+df_versions = pd.DataFrame()
 df_columns = spark.createDataFrame([],schema_metadataColumns)
+df_columns = pd.DataFrame()
 
 cantidadTablas=len(listado_tablas)
-
 for i in range(cantidadTablas):
     internalTableName,tableName=listado_tablas[i][0],listado_tablas[i][1]
+    print('|','-'*75,'|')
+    print(internalTableName,tableName)
     detailsTable=get_details_table(internalTableName)
     filePath=detailsTable['location'].split('.net/')[1]
+    if detailsTable['partitions'] == []:
+        detailsTable['partitions'] = pd.NA
+    else:
+        detailsTable['partitions'] = ','.join(detailsTable['partitions'])
     latestInternalVersion,latestVersion=getRangeVersions(internalTableName)
-    print(latestInternalVersion,latestVersion)
+    print('Versión Inicial :',latestInternalVersion,'Versión Final',latestVersion)
     historyVersions=spark.sql(f"DESCRIBE HISTORY {internalTableName} LIMIT {latestVersion-latestInternalVersion}")
-    #display(historyVersions)
     historyVersions=historyVersions.select("version","timestamp","operation","job","notebook","clusterId")
     historyVersions=historyVersions.withColumn("jobId",historyVersions.job.jobId)
     historyVersions=historyVersions.withColumn("notebookId",historyVersions.notebook.notebookId)
     data=get_details_version(historyVersions,filePath)
     allProcessData=data["allProcessData"]
-    allProcessData["tableName"]=tableName
+    allProcessData["tableName"]=internalTableName
     allProcessData.rename(columns={'timestamp':'dateUpdate'},inplace=True)
     allColumnsData=data["allColumnsData"]
-    allColumnsData["tableName"]=tableName
+    allColumnsData["tableName"]=internalTableName
     allColumnsData.rename(columns={'minValues':'minValue','maxValues':'maxValue'},inplace=True)
     if allColumnsData.shape[0]==0:
         continue
     allColumnsData['minValue']=allColumnsData['minValue'].astype(str)
     allColumnsData['maxValue']=allColumnsData['maxValue'].astype(str)
+
     df_tabla=pd.DataFrame({"tableName":tableName,
                             "internalTableName":internalTableName,
                             "location":detailsTable['location'],
@@ -368,6 +410,8 @@ for i in range(cantidadTablas):
                             "lastModified":pd.to_datetime(detailsTable['lastModified']),
                             "version":latestVersion},index=[0])
     df_tablas=df_tablas.append(df_tabla)
+    df_versions=df_versions.append(allProcessData)
+    df_columns =df_columns.append(allColumnsData)
 
 # COMMAND ----------
 
@@ -398,6 +442,7 @@ def funcion_incremental_spark(df_spark,incremental_columns,table_name):
 columnas_incrementales=['tableName']
 if df_tablas.shape[0]>0:
     df_tablas = spark.createDataFrame(df_tablas)
+    display(df_tablas)
     df_tablas = uniformidad_tipos(df_tablas,schema_metadata)
     funcion_incremental_spark(df_tablas,columnas_incrementales,settings.name_metadata_tables)
     df_tablas.write.format("delta").mode("append").saveAsTable(settings.name_metadata_tables)
@@ -405,23 +450,25 @@ if df_tablas.shape[0]>0:
 # COMMAND ----------
 
 columnas_incrementales=['tableName','version']
-if allProcessData.shape[0]>0:
-    allProcessData=spark.createDataFrame(allProcessData)
-    allProcessData=uniformidad_tipos(allProcessData,schema_metadataVersions)
-    funcion_incremental_spark(allProcessData,columnas_incrementales,settings.name_metadata_version)
-    allProcessData.write.format("delta").mode("append").saveAsTable(settings.name_metadata_version)
+if df_versions.shape[0]>0:
+    df_versions=spark.createDataFrame(df_versions)
+    display(df_versions)
+    df_versions=uniformidad_tipos(df_versions,schema_metadataVersions)
+    funcion_incremental_spark(df_versions,columnas_incrementales,settings.name_metadata_version)
+    df_versions.write.format("delta").mode("append").saveAsTable(settings.name_metadata_version)
 
 
 # COMMAND ----------
 
 columnas_incrementales=['tableName','version']
-if allColumnsData.shape[0]>0:
-    allColumnsData['flagNotified']="N"
-    allColumnsData=spark.createDataFrame(allColumnsData)
-    allColumnsData=uniformidad_tipos(allColumnsData,schema_metadataColumns)
-    funcion_incremental_spark(allProcessData,columnas_incrementales,settings.name_metadata_columns)
-    allColumnsData.write.format("delta").mode("append").saveAsTable(settings.name_metadata_columns)
+if df_columns.shape[0]>0:
+    df_columns['flagNotified']="N"
+    df_columns=spark.createDataFrame(df_columns)
+    display(df_columns)
+    df_columns=uniformidad_tipos(df_columns,schema_metadataColumns)
+    funcion_incremental_spark(df_columns,columnas_incrementales,settings.name_metadata_columns)
+    df_columns.write.format("delta").mode("append").saveAsTable(settings.name_metadata_columns)
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin de procesamiento de calidad de datos',ignore=False,zonaDestino='zona-resultados',origen='zona-procesados')
+GLOBALLOG.info(msg='Fin de procesamiento de calidad de datos',ignore=True,zonaDestino='zona-resultados',origen='zona-procesados')
