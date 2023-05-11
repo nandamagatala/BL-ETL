@@ -51,7 +51,7 @@ class CleanProcess():
             return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
             self.globallog.error(
-                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
+                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info(), exit=False)
     
     def dfAddRequiredColumns(self, df: DataFrame, year_column: str) -> DataFrame:
         try:
@@ -334,7 +334,6 @@ def transformData():
     log_file = os.environ.get('LOG_FILE')
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
-    #actual_date = '2023/03/23'
 
     log = GlobalLog(None, 'Spins', dl_connection, log_container, log_file, out_container, 'Spins')
 
@@ -349,9 +348,15 @@ def transformData():
     df = clean_process.extractFiles(path, 'csv', schema, {
         'header': True
     })
-    df = clean_process.dfLowerColumnNames(df)
-    df = clean_process.dfAddRequiredColumns(df, 'period_ending')
-    clean_process.saveFile(df, path)
+
+    if df:
+        df = clean_process.dfLowerColumnNames(df)
+        df = clean_process.dfAddRequiredColumns(df, 'period_ending')
+        clean_process.saveFile(df, path)
+    else:
+        msg = f'No hay ningún archivo en {in_container} para guardar en {out_container}'
+        print(msg)
+        log.info(msg, ignore=False)
 
     log.info('Fin de Procesamiento spins weekly with yago', ignore=False)
 
