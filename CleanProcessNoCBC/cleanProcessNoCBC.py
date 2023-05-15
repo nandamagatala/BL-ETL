@@ -90,262 +90,262 @@ except Exception as e:
 # COMMAND ----------
 
 diccionario_refresco={
-	'Report Date':['report_date','date'],						# report_date			# Exist
-	'Distributor':['distributor',str],							# distributor			# Exist
-  	'company':['company',str],	 						        # company			    # Exist
-	# Código cliente											# client_code			# NotExist
-	'Customer number':['client_name',str],						# client_name			# Exist
-	'Customer number - Location (Key)':['location',str],		# location				# Exist
-	'Tier 2':['channel',str],									# channel				# Exist
-	'Material - Key':['external_sku',str],						# sku					# Exist
-	'Material - Text':['external_sku_description',str],			# sku_description		# Exist
-	'PH2 - Category':['category',str],							# category				# Exist
-	'PH9 - Brand':['brand',str],								# brand					# Exist
-	# Extension de marca										# brand_extension		# NotExist
- 	'Material - Unit Volume in ML (Key)':['ml_per_unit',float],	# ml_per_unit			# Exist
-	'PH5 - Package Cont.':['package',str],						# package				# Exist
-	# Sabor														# flavor				# NotExist
- 	'Sales in Units':['sales_units',float],						# sales_units			# Exist
-	'Units per case':['units_per_box',float],						# units_per_box			# Exist
-	'Sales in Cases':['sales_cases',float],						# sales_cases			# Exist
-	'Sales Local Currency':['currency',str],						# sales					# Exist
-	'Billing doc. date':['sales_date','date'],					# sales_date			# Exist
-	# Dias hábiles												# days_available		# NotExist
-	# Dias transcurridos										# days_passed			# NotExist
+    'Report Date':['report_date','date'],                       # report_date         # Exist
+    'Distributor':['distributor',str],                          # distributor         # Exist
+    'company':['company',str],                                  # company             # Exist
+    # Código cliente                                            # client_code         # NotExist
+    'Customer number':['client_name',str],                      # client_name         # Exist
+    'Customer number - Location (Key)':['address_client',str],  # address_client      # Exist
+    'Tier 2':['channel',str],                                   # channel             # Exist
+    'Material - Key':['external_sku',str],                      # sku                 # Exist
+    'Material - Text':['external_sku_description',str],         # sku_description     # Exist
+    'PH2 - Category':['category',str],                          # category            # Exist
+    'PH9 - Brand':['brand',str],                                # brand               # Exist
+    # Extension de marca                                        # brand_extension     # NotExist
+    'Material - Unit Volume in ML (Key)':['ml_per_unit',float], # ml_per_unit         # Exist
+    'PH5 - Package Cont.':['package',str],                      # package             # Exist
+    # Sabor                                                     # flavor              # NotExist
+    'Sales in Units':['sales_units',float],                     # sales_units         # Exist
+    'Units per case':['units_per_box',float],                   # units_per_box       # Exist
+    'Sales in Cases':['sales_cases',float],                     # sales_cases         # Exist
+    'Sales Local Currency':['currency',str],                    # sales               # Exist
+    'Billing doc. date':['sales_date','date'],                  # sales_date          # Exist
+    # Dias hábiles                                              # days_available      # NotExist
+    # Dias transcurridos                                        # days_passed         # NotExist
 }
 
 diccionario_transmundi={
-	'report_date':['report_date','date'],				# report_date			# New
-	'distributor':['distributor',str],					# distributor			# New
-  	'company':['company',str],					        # company			    # Exist
-    'CODCLIENTE':['client_code',float],					# client_code			# Exist
-	'CLIENTE':['client_name',str],						# client_name			# Exist
-	'ORIGEN':['location',str],							# location				# Exist
-	'TARIFA':['channel',str],							# channel				# Exist
-	'REFERENCIA':['external_sku',str],					# sku					# Exist
-	'DESCRIPCION':['external_sku_description',str],		# sku_description		# Exist
-	'categoria':['category',str],						# category				# New
-	'LINEA':['brand',str],								# brand					# Exist
-	# Extensión de marca								# brand_extension		# NotExist
-	'FAMILIA':['ml_per_unit',str],						# ml_per_unit			# Exist
-	# Empaque											# package				# NotExist
-	# Sabor												# flavor				# NotExist
-	'Sum of UNIDADESTOTAL':['sales_units',float],		# sales_units			# Exist
-	# Unidades por caja									# units_per_box			# NotExist
-	'Sum of CAJA':['sales_cases',float],				# sales_cases			# Exist
-	# Venta en moneda local								# sales					# NotExist
-	'FECHAFACTURA':['sales_date','date'],				# sales_date			# Exist
-	# dias_habiles										# days_available		# NotExist
-	# dias_transcurridos								# days_passed			# NotExist
-	'CODVENDEDOR':['vendor_code',float],				# Extra					# Exist
-	'VENDEDOR':['vendor_name',str],						# Extra					# Exist
+    'report_date':['report_date','date'],            # report_date        # New
+    'distributor':['distributor',str],               # distributor        # New
+    'company':['company',str],                       # company            # Exist
+    'CODCLIENTE':['client_code',float],              # client_code        # Exist
+    'CLIENTE':['client_name',str],                   # client_name        # Exist
+    'ORIGEN':['address_client',str],                 # address_client     # Exist
+    'TARIFA':['channel',str],                        # channel            # Exist
+    'REFERENCIA':['external_sku',str],               # sku                # Exist
+    'DESCRIPCION':['external_sku_description',str],  # sku_description    # Exist
+    'categoria':['category',str],                    # category           # New
+    'LINEA':['brand',str],                           # brand              # Exist
+    # Extensión de marca                             # brand_extension    # NotExist
+    'FAMILIA':['ml_per_unit',str],                   # ml_per_unit        # Exist
+    # Empaque                                        # package            # NotExist
+    # Sabor                                          # flavor             # NotExist
+    'Sum of UNIDADESTOTAL':['sales_units',float],    # sales_units        # Exist
+    # Unidades por caja                              # units_per_box      # NotExist
+    'Sum of CAJA':['sales_cases',float],             # sales_cases        # Exist
+    # Venta en moneda local                          # sales              # NotExist
+    'FECHAFACTURA':['sales_date','date'],            # sales_date         # Exist
+    # dias_habiles                                   # days_available     # NotExist
+    # dias_transcurridos                             # days_passed        # NotExist
+    'CODVENDEDOR':['vendor_code',float],             # Extra              # Exist
+    'VENDEDOR':['vendor_name',str],                  # Extra              # Exist
 }
 
 diccionario_volio={
-	'Fecha_reporte':['report_date','date'],				# report_date		# Exist
-	'distributor':['distributor',str],					# distributor		# New
-  	'company':['company',str],	 						# company			    # Exist
-    # Código de cliente									# client_code		# NotExist
-	# Nombre de cliente									# client_name		# NotExist
-	# Ubicación											# location			# NotExist
-	# Canal												# channel			# NotExist
-	'codigo_sku':['external_sku',str],					# sku				# Exist
-	'Descripción':['external_sku_description',str],		# sku_description	# Exist
-	# Categoria											# category			# NotExist
-	# Marca 											# brand				# NotExist
-	'extensión_de_marca':['extension_marca',str],		# brand_extension	# Exist
-	'tamaño (ml)':['ml_per_unit',float],				# ml_per_unit		# Exist
-	# Empaque											# package			# NotExist
-	# Sabor												# flavor			# NotExist
-	'venta (unidades)':['sales_units',int],				# sales_units		# Exist
-	# Unidades por caja									# units_per_box		# NotExist
-	# Ventas en cajas									# sales_cases		# NotExist
-	# Venta en moneda local								# sales				# NotExist
-	'fecha_venta':['sales_date','date'],				# sales_date		# Exist
-	'Días hábiles':['days_available',int],				# days_available	# Exist
-	'Días transcurridos':['days_passed',int],			# days_passed		# Exist
+    'Fecha_reporte':['report_date','date'],           # report_date           # Exist
+    'distributor':['distributor',str],                # distributor           # New
+    'company':['company',str],                        # company               # Exist
+    # Código de cliente                               # client_code           # NotExist
+    # Nombre de cliente                               # client_name           # NotExist
+    # Ubicación                                       # address_client        # NotExist
+    # Canal                                           # channel               # NotExist
+    'codigo_sku':['external_sku',str],                # sku                   # Exist
+    'Descripción':['external_sku_description',str],   # sku_description       # Exist
+    # Categoria                                       # category              # NotExist
+    # Marca                                           # brand                 # NotExist
+    'extensión_de_marca':['extension_marca',str],     # brand_extension       # Exist
+    'tamaño (ml)':['ml_per_unit',float],              # ml_per_unit           # Exist
+    # Empaque                                         # package               # NotExist
+    # Sabor                                           # flavor                # NotExist
+    'venta (unidades)':['sales_units',int],           # sales_units           # Exist
+    # Unidades por caja                               # units_per_box         # NotExist
+    # Ventas en cajas                                 # sales_cases           # NotExist
+    # Venta en moneda local                           # sales                 # NotExist
+    'fecha_venta':['sales_date','date'],              # sales_date            # Exist
+    'Días hábiles':['days_available',int],            # days_available        # Exist
+    'Días transcurridos':['days_passed',int],         # days_passed           # Exist
 }
 
 diccionario_corripio={
-	'report_date':['report_date','date'],						# report_date		# New
-	'distributor':['distributor',str],							# distributor		# New
-  	'company':['company',str],	 						        # company		    # Exist
-    # Código de cliente											# client_code		# NotExist
-	'cliente':['client_name',str],								# client_name		# Exist
-	# Ubicación													# location			# NotExist
-	'canal':['channel',str],									# channel			# Exist
-	# codigo_sku												# sku				# NotExist
-	'external_sku':['external_sku',str],						# sku				# Exist
-	'external_sku_description':['external_sku_description',str],# sku_description	# Exist
-	# Categoria													# category			# NotExist
-	# Marca 													# brand				# NotExist
-	# Extensión de marca										# brand_extension	# NotExist
-	# Tamaño (ml)												# ml_per_unit		# NotExist
-	# Empaque													# package			# NotExist
-	# Sabor														# flavor			# NotExist
-	# Venta (unidades)											# sales_units		# NotExist
-	# Unidades por caja											# units_per_box		# NotExist
-	'valor':['sales_cases',float],								# sales_cases		# Exist
-	# Venta en moneda local										# sales				# NotExist
-	'fecha':['sales_date','date'],								# sales_date		# Exist
-	# Dias hábiles												# days_available	# NotExist
-	# Dias transcurridos										# days_passed		# NotExist
+    'report_date':['report_date','date'],                           # report_date         # New
+    'distributor':['distributor',str],                              # distributor         # New
+    'company':['company',str],                                      # company             # Exist
+    # Código de cliente                                             # client_code         # NotExist
+    'cliente':['client_name',str],                                  # client_name         # Exist
+    # Ubicación                                                     # address_client      # NotExist
+    'canal':['channel',str],                                        # channel             # Exist
+    # codigo_sku                                                    # sku                 # NotExist
+    'external_sku':['external_sku',str],                            # sku                 # Exist
+    'external_sku_description':['external_sku_description',str],    # sku_description     # Exist
+    # Categoria                                                     # category            # NotExist
+    # Marca                                                         # brand               # NotExist
+    # Extensión de marca                                            # brand_extension     # NotExist
+    # Tamaño (ml)                                                   # ml_per_unit         # NotExist
+    # Empaque                                                       # package             # NotExist
+    # Sabor                                                         # flavor              # NotExist
+    # Venta (unidades)                                              # sales_units         # NotExist
+    # Unidades por caja                                             # units_per_box       # NotExist
+    'valor':['sales_cases',float],                                  # sales_cases         # Exist
+    # Venta en moneda local                                         # sales               # NotExist
+    'fecha':['sales_date','date'],                                  # sales_date          # Exist
+    # Dias hábiles                                                  # days_available      # NotExist
+    # Dias transcurridos                                            # days_passed         # NotExist
 }
 
 diccionario_impadoel_historico={
-	'fecha_reporte':['report_date','date'],				# report_date		# Exist
-	'distribuidor':['distributor',str],					# distributor		# Exist
-  	'company':['company',str],					        # company			# Exist
-    'codigo_cliente':['client_code',str],				# client_code		# Exist
-	'nombre_cliente':['client_name',str],				# client_name		# Exist
-	# Ubicación											# location			# NotExist
-	# Canal												# channel			# NotExist
-	'codigo_sku':['external_sku',str],					# sku				# Exist
-	'descripcion':['external_sku_description',str],		# sku_description	# Exist
-	# Categoría											# category			# NotExist
-	# Marca 											# brand				# NotExist
-	# Extensión de marca								# brand_extension	# NotExist
-	# Tamaño (ml)										# ml_per_unit		# NotExist
-	# Empaque											# package			# NotExist
-	# Sabor												# flavor			# NotExist
-	# Venta (unidades)									# sales_units		# NotExist
-	# Unidades por caja									# units_per_box		# NotExist
-	'venta_cajas':['sales_cases',float],				# sales_cases		# Exist
-	'venta_moneda_local':['sales',float],				# sales				# Exist
-	'fecha_venta':['sales_date','date'],				# sales_date		# Exist
-	# Dias hábiles										# days_available	# NotExist
-	# Dias transcurridos								# days_passed		# NotExist
+    'fecha_reporte':['report_date','date'],            # report_date        # Exist
+    'distribuidor':['distributor',str],                # distributor        # Exist
+    'company':['company',str],                         # company            # Exist
+    'codigo_cliente':['client_code',str],              # client_code        # Exist
+    'nombre_cliente':['client_name',str],              # client_name        # Exist
+    # Ubicación                                        # address_client     # NotExist
+    # Canal                                            # channel            # NotExist
+    'codigo_sku':['external_sku',str],                 # sku                # Exist
+    'descripcion':['external_sku_description',str],    # sku_description    # Exist
+    # Categoría                                        # category           # NotExist
+    # Marca                                            # brand              # NotExist
+    # Extensión de marca                               # brand_extension    # NotExist
+    # Tamaño (ml)                                      # ml_per_unit        # NotExist
+    # Empaque                                          # package            # NotExist
+    # Sabor                                            # flavor             # NotExist
+    # Venta (unidades)                                 # sales_units        # NotExist
+    # Unidades por caja                                # units_per_box      # NotExist
+    'venta_cajas':['sales_cases',float],               # sales_cases        # Exist
+    'venta_moneda_local':['sales',float],              # sales              # Exist
+    'fecha_venta':['sales_date','date'],               # sales_date         # Exist
+    # Dias hábiles                                     # days_available     # NotExist
+    # Dias transcurridos                               # days_passed        # NotExist
 }
 
 diccionario_impadoel={
-	'report_date':['report_date','date'],				# report_date		# New
-	'distributor':['distributor',str],					# distributor		# New
-  	'company':['company',str],					        # company		    # Exist
-    'NO. CLIENTE':['client_code',str],					# client_code		# Exist
-	'NBR. CLIENTE':['client_name',str],					# client_name		# Exist
-	# Ubicación											# location			# NotExist
-	# Canal												# channel			# NotExist
-	"ARTICULO"	:['external_sku',str],					# sku				# Exist
-	'DESCRIPCION':['external_sku_description',str],		# sku_description	# Exist
-	# Extensión de marca								# category			# NotExist
-	'NBR MARCA':['brand',str],							# brand				# Exist
-	# Tamaño (ml)										# brand_extension	# NotExist
-	# Empaque											# ml_per_unit		# NotExist
-	# Sabor												# package			# NotExist
-	# Flavor											# flavor			# NotExist
-	'VENTA REAL(U)':['sales_units',float],				# sales_units		# Exist
-	# Unidades por caja									# units_per_box		# NotExist
-	# Sales Cases										# sales_cases		# NotExist
-	'VENTA REAL($)':['sales',float],					# sales				# Exist
-	'sales_date':['sales_date','date'],					# sales_date		# Exist
-	# Dias hábiles										# days_available	# NotExist
-	# Dias transcurridos								# days_passed		# NotExist
-	# Nuevos
-	"CIA"				:['cia',str],					# New
-	"MARCA"				:['marca',str],					# New
-	"VENDEDOR"			:['vendedor',str],				# New
-	"NBR. VENDEDOR"		:['nbr_vendedor',str],			# New
-	"VENTA NETA(U)"		:['venta_neta_u',str],			# New
-	"VENTA NETA($)"		:['venta_neta_d',str],			# New
-	"VENTA BRUTA(U)"    :['venta_bruta_u',str],			# New
-	"VENTA BRUTA($)"	:['venta_bruta_d',str],			# New
-	"IMPA OFERTA(U)"	:['impa_oferta_u',str],			# New
-	"PROVE OFERTA(U)"	:['prove_oferta_u',str],		# New
-	"DESCTO PROVE(U)"	:['descto_prove_u',str],		# New
-	"DESCTO PROVE(%)"	:['descto_prove_p',str],		# New
-    "NOMBRE_CIA"        :["cia_name",str]		        # New
+    'report_date':['report_date','date'],              # report_date          # New
+    'distributor':['distributor',str],                 # distributor          # New
+    'company':['company',str],                         # company              # Exist
+    'NO. CLIENTE':['client_code',str],                 # client_code          # Exist
+    'NBR. CLIENTE':['client_name',str],                # client_name          # Exist
+    # Ubicación                                        # address_client       # NotExist
+    # Canal                                            # channel              # NotExist
+    "ARTICULO"    :['external_sku',str],               # sku                  # Exist
+    'DESCRIPCION':['external_sku_description',str],    # sku_description      # Exist
+    # Extensión de marca                               # category             # NotExist
+    'NBR MARCA':['brand',str],                         # brand                # Exist
+    # Tamaño (ml)                                      # brand_extension      # NotExist
+    # Empaque                                          # ml_per_unit          # NotExist
+    # Sabor                                            # package              # NotExist
+    # Flavor                                           # flavor               # NotExist
+    'VENTA REAL(U)':['sales_units',float],             # sales_units          # Exist
+    # Unidades por caja                                # units_per_box        # NotExist
+    # Sales Cases                                      # sales_cases          # NotExist
+    'VENTA REAL($)':['sales',float],                   # sales                # Exist
+    'sales_date':['sales_date','date'],                # sales_date           # Exist
+    # Dias hábiles                                     # days_available       # NotExist
+    # Dias transcurridos                               # days_passed          # NotExist
+    # Nuevos                                           #
+    "CIA"            :['cia',str],                     # New
+    "MARCA"          :['marca',str],                   # New
+    "VENDEDOR"       :['vendedor',str],                # New
+    "NBR. VENDEDOR"  :['nbr_vendedor',str],            # New
+    "VENTA NETA(U)"  :['venta_neta_u',str],            # New
+    "VENTA NETA($)"  :['venta_neta_d',str],            # New
+    "VENTA BRUTA(U)" :['venta_bruta_u',str],           # New
+    "VENTA BRUTA($)" :['venta_bruta_d',str],           # New
+    "IMPA OFERTA(U)" :['impa_oferta_u',str],           # New
+    "PROVE OFERTA(U)":['prove_oferta_u',str],          # New
+    "DESCTO PROVE(U)":['descto_prove_u',str],          # New
+    "DESCTO PROVE(%)":['descto_prove_p',str],          # New
+    "NOMBRE_CIA"     :["cia_name",str]                 # New
 }
 
 diccionario_feduro={
-	'Report Date':['report_date','date'],						# report_date			# Exist
-	'distributor':['distributor',str],							# distributor			# Exist
-  	'company':['company',str],	 						        # company			    # Exist
-    # Código cliente											# client_code			# NotExist
-	#'Customer number':['client_name',str],						# client_name			# Exist
-	#'Tier 2':['channel',str],									# channel				# Exist
-	'Codigo Producto':['external_sku',str],						# sku					# Exist
-	'Sku Nombre':['external_sku_description',str],				# sku_description		# Exist
-	#'PH2 - Category':['category',str],							# category				# Exist
-	'Marcas Productos':['brand',str],							# brand					# Exist
-	# Extension de marca										# brand_extension		# NotExist
-	#'PH5 - Package Cont.':['package',str],						# package				# Exist
-	# Sabor														# flavor				# NotExist
- 	'U_Fact':['sales_cases',float],								# sales_units			# Exist
-	#'Units per case':['units_per_box',float],					# units_per_box			# Exist
-	#'Sales in Cases':['sales_cases',float],					# sales_cases			# Exist
-	#'Sales Local Currency':['currency',str],					# sales					# Exist
-	'MontoVentas':['sales',float],								# sales					# Exist
-	'Fecha':['sales_date','date'],								# sales_date			# Exist
-	'Casa Contable':['casa_contable',str],						# sales_date			# Exist
-	'Categoria Producto':['categoria_producto',str],			# sales_date			# Exist
+    'Report Date':['report_date','date'],              # report_date         # Exist
+    'distributor':['distributor',str],                 # distributor         # Exist
+    'company':['company',str],                         # company             # Exist
+    # Código cliente                                   # client_code         # NotExist
+    #'Customer number':['client_name',str],            # client_name         # Exist
+    #'Tier 2':['channel',str],                         # channel             # Exist
+    'Codigo Producto':['external_sku',str],            # sku                 # Exist
+    'Sku Nombre':['external_sku_description',str],     # sku_description     # Exist
+    #'PH2 - Category':['category',str],                # category            # Exist
+    'Marcas Productos':['brand',str],                  # brand               # Exist
+    # Extension de marca                               # brand_extension     # NotExist
+    #'PH5 - Package Cont.':['package',str],            # package             # Exist
+    # Sabor                                            # flavor              # NotExist
+    'U_Fact':['sales_cases',float],                    # sales_units         # Exist
+    #'Units per case':['units_per_box',float],         # units_per_box       # Exist
+    #'Sales in Cases':['sales_cases',float],           # sales_cases         # Exist
+    #'Sales Local Currency':['currency',str],          # sales               # Exist
+    'MontoVentas':['sales',float],                     # sales               # Exist
+    'Fecha':['sales_date','date'],                     # sales_date          # Exist
+    'Casa Contable':['casa_contable',str],             # sales_date          # Exist
+    'Categoria Producto':['categoria_producto',str],   # sales_date          # Exist
 }
 
 diccionario_kasim={
-	'report_date':['report_date','date'],						# sales_date			# Exist
-	'sales_date':['sales_date','date'],							# report_date			# Exist
-	'distributor':['distributor',str],							# distributor			# Exist
-  	'company':['company',str],	 						        # company			    # Exist
-    # Código cliente											# client_code			# NotExist
-	#'Customer number':['client_name',str],						# client_name			# Exist
-	#'Tier 2':['channel',str],									# channel				# Exist
-	'sku':['external_sku',str],									# sku					# Exist
-	'sku_description':['external_sku_description',str],			# sku_description		# Exist
-	#'PH2 - Category':['category',str],							# category				# Exist
-	#'Marcas Productos':['brand',str],							# brand					# Exist
-	# Extension de marca										# brand_extension		# NotExist
-	#'PH5 - Package Cont.':['package',str],						# package				# Exist
-	# Sabor														# flavor				# NotExist
- 	'sales_cases':['sales_cases',float],						# sales_units			# Exist
-	#'Units per case':['units_per_box',float],					# units_per_box			# Exist
-	#'Sales in Cases':['sales_cases',float],					# sales_cases			# Exist
-	'flavor':['flavor',str], 								    # location				# Exist
-	'size':['size',str],  									    # location				# Exist
-	'category':['category',str],							    # location				# Exist
-	'location':['location',str],  							    # location				# Exist
-	'month':['sales',str],										# sales					# Exist
-	'days_elapsed':['sales_date',int],							# sales_date			# Exist
-	'business_days':['business_days',int],						# sales_date			# Exist
+    'report_date':['report_date','date'],                 # sales_date          # Exist
+    'sales_date':['sales_date','date'],                   # report_date         # Exist
+    'distributor':['distributor',str],                    # distributor         # Exist
+    'company':['company',str],                            # company             # Exist
+    # Código cliente                                      # client_code         # NotExist
+    #'Customer number':['client_name',str],               # client_name         # Exist
+    #'Tier 2':['channel',str],                            # channel             # Exist
+    'sku':['external_sku',str],                           # sku                 # Exist
+    'sku_description':['external_sku_description',str],   # sku_description     # Exist
+    #'PH2 - Category':['category',str],                   # category            # Exist
+    #'Marcas Productos':['brand',str],                    # brand               # Exist
+    # Extension de marca                                  # brand_extension     # NotExist
+    #'PH5 - Package Cont.':['package',str],               # package             # Exist
+    # Sabor                                               # flavor              # NotExist
+    'sales_cases':['sales_cases',float],                  # sales_units         # Exist
+    #'Units per case':['units_per_box',float],            # units_per_box       # Exist
+    #'Sales in Cases':['sales_cases',float],              # sales_cases         # Exist
+    'flavor':['flavor',str],                              # flavor              # Exist
+    'size':['size',str],                                  # size                # Exist
+    'category':['category',str],                          # category            # Exist
+    'address_client':['address_client',str],              # address_client      # Exist
+    'month':['sales',str],                                # sales               # Exist
+    'days_elapsed':['sales_date',int],                    # sales_date          # Exist
+    'business_days':['business_days',int],                # sales_date          # Exist
 }
 
 diccionario_iberia={
-	'report_date':['report_date','date'],						# report_date			# Exist
-	'distributor':['distributor',str],							# distributor			# Exist
-	'company':['company',str],	 						        # company			    # Exist
-	'Description':['external_sku_description',str],				# sales_units			# Exist
-	'Code':['external_sku',str],								# sales_units			# Exist
-	'1 Month Qty Shipped This':['sales_cases',float],			# sales_date			# Exist
-	'1 Month Inv Qty (On Hand) This':['inventory',float],		# sales					# Exist
-	'SalesDate':['sales_date','date'],							# sales_date			# Exist
-	'Company':['company',str]									# sales_date			# Exist
+    'report_date':['report_date','date'],                   # report_date       # Exist
+    'distributor':['distributor',str],                      # distributor       # Exist
+    'company':['company',str],                              # company           # Exist
+    'Description':['external_sku_description',str],         # sales_units       # Exist
+    'Code':['external_sku',str],                            # sales_units       # Exist
+    '1 Month Qty Shipped This':['sales_cases',float],       # sales_date        # Exist
+    '1 Month Inv Qty (On Hand) This':['inventory',float],   # sales             # Exist
+    'SalesDate':['sales_date','date'],                      # sales_date        # Exist
+    'Company':['company',str]                               # sales_date        # Exist
 }
 
 diccionario_islena={
-	'report_date':['report_date','date'],						# report_date			# Exist
-	'distributor':['distributor',str],							# distributor			# Exist
-	'Año':['year',str],											# distributor			# Exist
-	'Mes':['month',str],										# distributor			# Exist
-	'Descripcion':['external_sku_description',str],				# sales_units			# Exist
-	'Sabor':['flavor',str],										# sales_date			# Exist
-	'Venta CJ':['sales_cases',float],							# sales_date			# Exist
-	'sales_date':['sales_date','date'],							# sales_date			# Exist
-    'Nombre Cliente':['client_code',str],						# client_code			# Exist
-	'company':['company',str]									# sales_date			# Exist
+    'report_date':['report_date','date'],              # report_date       # Exist
+    'distributor':['distributor',str],                 # distributor       # Exist
+    'Año':['year',str],                                # distributor       # Exist
+    'Mes':['month',str],                               # distributor       # Exist
+    'Descripcion':['external_sku_description',str],    # sales_units       # Exist
+    'Sabor':['flavor',str],                            # sales_date        # Exist
+    'Venta CJ':['sales_cases',float],                  # sales_date        # Exist
+    'sales_date':['sales_date','date'],                # sales_date        # Exist
+    'Nombre Cliente':['client_name',str],              # client_name       # Exist
+    'company':['company',str]                          # sales_date        # Exist
 }
 
 
 diccionario_diccionario={
-	"sku"						:["internal_sku",str],
-	"codigo_sku_externo"		:["external_sku",str], #sku
-	"distribuidor"				:["external_distributor",str],
-	"descripcion_sku_externo"	:["external_sku_description",str], #sku_description
-	"descripcion_sku"			:["internal_sku_description",str],
-	"categoria"					:["internal_category",str],
-	"marca"						:["internal_brand",str],
-	"tamano_ml"					:["internal_ml_per_unit",str],
-	"empaque"					:["internal_package",str],
-	"sabor"						:["internal_flavor",str],
-	"unidades_caja"				:["internal_units_per_box",float],
-	"relacion"					:["relation",float]
+    "sku"                        :["internal_sku",str],
+    "codigo_sku_externo"         :["external_sku",str], #sku
+    "distribuidor"               :["external_distributor",str],
+    "descripcion_sku_externo"    :["external_sku_description",str], #sku_description
+    "descripcion_sku"            :["internal_sku_description",str],
+    "categoria"                  :["internal_category",str],
+    "marca"                      :["internal_brand",str],
+    "tamano_ml"                  :["internal_ml_per_unit",str],
+    "empaque"                    :["internal_package",str],
+    "sabor"                      :["internal_flavor",str],
+    "unidades_caja"              :["internal_units_per_box",float],
+    "relacion"                   :["relation",float]
 }
 
 # COMMAND ----------
@@ -689,7 +689,7 @@ class No_CBC:
                 if nombre_fuente=='kasim':
                     file=self.agregar_columnas_especifico(file,'distributor','Kasim')
                     file=self.agregar_columnas_especifico(file,'company','Kasim')
-                    file=self.agregar_columnas_especifico(file,'location','USA')
+                    file=self.agregar_columnas_especifico(file,'address_client','USA')
                 if nombre_fuente=='volio':
                     file=self.agregar_columnas_especifico(file,'distributor','VOLIO')
                     file=self.agregar_columnas_especifico(file,'company','VOLIO')

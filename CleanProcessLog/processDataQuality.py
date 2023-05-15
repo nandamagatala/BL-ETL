@@ -385,6 +385,8 @@ for i in range(cantidadTablas):
         detailsTable['partitions'] = ','.join(detailsTable['partitions'])
     latestInternalVersion,latestVersion=getRangeVersions(internalTableName)
     print('Versión Inicial :',latestInternalVersion,'Versión Final',latestVersion)
+    if (latestVersion-latestInternalVersion) < 0:
+        latestInternalVersion=0
     historyVersions=spark.sql(f"DESCRIBE HISTORY {internalTableName} LIMIT {latestVersion-latestInternalVersion}")
     historyVersions=historyVersions.select("version","timestamp","operation","job","notebook","clusterId")
     historyVersions=historyVersions.withColumn("jobId",historyVersions.job.jobId)
