@@ -19,7 +19,7 @@ import sys
 from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, regexp_replace
+from pyspark.sql.functions import lit, year, to_date, regexp_replace, split
 from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
@@ -58,13 +58,13 @@ class CleanProcess():
             if year_column:
                 df = df.select(
                     *[c for c in df.columns],
-                    to_date(lit(self.actual_date), 'yyyy/MM/dd').alias('ingest_date'),
+                    to_date(lit(self.actual_date), 'y/M/d').alias('ingest_date'),
                     lit(year(df[year_column])).cast(LongType()).alias('year')
                 )
             else:
                 df = df.select(
                     *[c for c in df.columns],
-                    to_date(lit(self.actual_date), 'yyyy/MM/dd').alias('ingest_date'),
+                    to_date(lit(self.actual_date), 'y/M/d').alias('ingest_date'),
                 )
                 df = df.select(
                     *[c for c in df.columns],
@@ -111,25 +111,59 @@ class CleanProcess():
 # COMMAND ----------
 
 new_column_names = [
+    'time_type',
+    'time_period',
+    'corporate_retail_name',
     'state',
     'city',
     'county',
-    'corporate_retail_name',
     'store_name',
     'store_address',
-    'zip_code'
+    'zip_code',
+    'brand',
+    'external_sku_description',
+    'dollars',
+    'yago_dollars',
+    'pct_chg_yago_dollars',
+    'units',
+    'yago_units',
+    'pct_chg_yago_units',
+    'arp',
+    'arp_promo_any',
+    'pct_dollars_promo_any',
+    'pct_units_promo_any',
+    'dollars_per_store_selling',
+    'units_per_store_selling',
+    'avg_items_selling'
 ]
 
 # COMMAND ----------
 
 schema = StructType([
+    StructField('TIME TYPE', StringType(), True),
+    StructField('TIME PERIOD', StringType(), True),
+    StructField('CORPORATE RETAIL NAME', StringType(), True),
     StructField('STATE', StringType(), True),
     StructField('CITY', StringType(), True),
     StructField('COUNTY', StringType(), True),
-    StructField('CORPORATE RETAIL NAME', StringType(), True),
     StructField('STORE NAME', StringType(), True),
     StructField('STORE ADDRESS', StringType(), True),
     StructField('ZIP CODE', StringType(), True),
+    StructField('BRAND', StringType(), True),
+    StructField('DESCRIPTION', StringType(), True),
+    StructField('Dollars', FloatType(), True),
+    StructField('Dollars, Yago', FloatType(), True),
+    StructField('Dollars, % Chg, Yago', FloatType(), True),
+    StructField('Units', FloatType(), True),
+    StructField('Units, Yago', FloatType(), True),
+    StructField('Units, % Chg, Yago', FloatType(), True),
+    StructField('ARP', FloatType(), True),
+    StructField('ARP, Any Promo', FloatType(), True),
+    StructField('% Dols, Any Promo', FloatType(), True),
+    StructField('% Units, Any Promo', FloatType(), True),
+    StructField('Dollars/Store Selling', FloatType(), True),
+    StructField('Units/Store Selling', FloatType(), True),
+    StructField('Avg Items Selling', FloatType(), True),
     StructField('_corrupt_record', StringType(), True)
 ])
 
@@ -145,7 +179,7 @@ def transformData():
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
-    log = GlobalLog('Spins Zip Codes.xlsx', 'Spins Zip Codes', dl_connection, log_container, log_file, out_container, in_container)
+    log = GlobalLog('SPINS_ZIPCODES.xlsx', 'Spins Zip Codes', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
@@ -155,18 +189,30 @@ def transformData():
     clean_process.configureSpark()
 
     #Se extrae, procesa y guarda Spins Zip Codes
-    df = clean_process.extractFiles(path, 'excel', schema, {
+    df = clean_process.extractFiles(path, 'csv', schema, {
         'header': True
     })
-
-    df = df.filter(df._corrupt_record.isNull()) 
 
     # Se elimina la columna '_corrupt_record'
     df = df.drop('_corrupt_record')
 
     df = clean_process.dfChangeColumnNames(df, new_column_names)   
 
-    df = clean_process.dfAddRequiredColumns(df)
+    # Se divide la columna de time_period en time_frame y latest_week
+    split_col = split(df.time_period, ' End ')
+    df = df.withColumn('time_frame', split_col.getItem(0))
+    df = df.withColumn('latest_week', to_date(split_col.getItem(1), 'M/d/y'))
+
+    # Se elimina la columna 'time_period'
+    df = df.drop('time_period')
+
+    #Se multiplica por 100 las columnas que son porcentaje
+    df = df.withColumn('pct_chg_yago_dollars', df.pct_chg_yago_dollars * lit(100))
+    df = df.withColumn('pct_chg_yago_units', df.pct_chg_yago_units * lit(100))
+    df = df.withColumn('pct_dollars_promo_any', df.pct_dollars_promo_any * lit(100))
+    df = df.withColumn('pct_units_promo_any', df.pct_units_promo_any * lit(100))
+
+    df = clean_process.dfAddRequiredColumns(df, 'latest_week')
     
     clean_process.saveFile(df, path)
 
