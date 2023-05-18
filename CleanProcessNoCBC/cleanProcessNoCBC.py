@@ -326,7 +326,8 @@ diccionario_islena={
     'Mes':['month',str],                               # distributor       # Exist
     'Descripcion':['external_sku_description',str],    # sales_units       # Exist
     'Sabor':['flavor',str],                            # sales_date        # Exist
-    'Venta CJ':['sales_cases',float],                  # sales_date        # Exist
+    'Venta CJF':['sales_cases',float],                 # sales_date        # Exist
+    'Venta Unidad':['sales_units',float],              # sales_date        # Exist
     'sales_date':['sales_date','date'],                # sales_date        # Exist
     'Nombre Cliente':['client_name',str],              # client_name       # Exist
     'company':['company',str]                          # sales_date        # Exist
@@ -710,9 +711,15 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'company','REFRESCO')
                 if nombre_fuente =='islena':
                     current_date = datetime.now().strftime('%Y%m%d')
+                    file.rename(columns={'Venta Unidades':'Venta Unidad'},inplace=True)
+                    if "Descripcion" not in file.columns:
+                        file.columns = file.iloc[0]
+                        file = file.iloc[1:]
+                        file.reset_index(drop=True, inplace=True)
                     file=self.agregar_columnas_especifico(file,'report_date',current_date)
                     file=self.agregar_columnas_especifico(file,'distributor','ISLEÑA')
                     file=self.agregar_columnas_especifico(file,'company','ISLEÑA')
+                    file['Mes']=file['Mes'].str.strip()
                     meses={'enero':'january','febrero':'february','marzo':'march','abril':'april','mayo':'may','junio':'june','julio':'july','agosto':'august','septiembre':'september','octubre':'october','noviembre':'november','diciembre':'december'}
                     for i in meses.keys():
                         file['Mes']=file['Mes'].replace(i,meses[i])
@@ -990,6 +997,8 @@ for file in lista:
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
     df_nocbc = main(file,lecture)
+    df_nocbc['diff'] = (df_nocbc['sales_units']/12 - df_nocbc['sales_cases']).round(0)
+    print(df_nocbc[df_nocbc['diff'] != 0])
     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
