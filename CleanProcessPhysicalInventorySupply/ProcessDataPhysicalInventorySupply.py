@@ -152,14 +152,14 @@ def transformData():
         log_container = os.environ.get('LOG_CONTAINER')
         log_file = os.environ.get('LOG_FILE')
         actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-        path_file =   in_container + '/' + path1 + str(date.today().year) + '/' + str(date.today().month) + '/Diccionario.xlsx'
-        log = GlobalLog(path_file, actual_date, 'Daily Sales', dl_connection, log_container, log_file)
+        path_file =   in_container + '/' + path1 + str(date.today().year) + '/' + str(date.today().month) + '/' + str(date.today().day) + '/Diccionario.xlsx'
+        log = GlobalLog(path_file, actual_date, 'Inventario Físico', dl_connection, log_container, log_file)
         
         log.info('Inicio del procesamiento en zona procesados de Inventario Externo Físico Supply', ignore=False)
         process_data = CleanProcess(path1, dl_connection, in_container, out_container, actual_date, log)
         process_data.extractFileSharepoint(path_file)
         process_data.processInventoryDictionary()
-        path_file =   in_container + '/' + path2 + str(date.today().year) + '/' + str(date.today().month) + '/FormatoFinalInventariosExternos.xlsx'
+        path_file =   in_container + '/' + path2 + str(date.today().year) + '/' + str(date.today().month)+ '/' + str(date.today().day) + '/FormatoFinalInventariosExternos.xlsx'
         process_data = CleanProcess(path2, dl_connection, in_container, out_container, actual_date, log)
         process_data.extractFileSharepoint(path_file)
         process_data.processInventoryData()

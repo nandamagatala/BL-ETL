@@ -200,7 +200,7 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file =  in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Trade Planning Tool.xlsx'
+    path_file =  in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Trade Investment Tool.xlsx'
     log = GlobalLog(path_file, actual_date, 'Trade Investment Tool', dl_connection, log_container, log_file)
     
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)

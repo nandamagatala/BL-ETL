@@ -91,10 +91,12 @@ class CleanProcess():
         try:
             self.df_mb5l = self.df_mb5l.withColumnRenamed("BWKEY", "location_code").withColumnRenamed("MATNR", "sku_code").withColumnRenamed("LBKUM", "total_stock").withColumnRenamed("VERPR", "variable_price").withColumnRenamed("STPRS", "standard_price").withColumnRenamed("SALK3", "total_value").withColumnRenamed("KONTS", "general_ledger_account")
             self.df_mb5l = self.df_mb5l.withColumn("year", lit(date.today().year))
+            self.df_mb5l = self.df_mb5l.withColumn("stock_date", lit(self.actual_date))
+            self.df_mb5l = self.df_mb5l.withColumn("stock_date",to_date(col("stock_date"), "yyyy/MM/dd"))
             self.df_mb5l = self.df_mb5l.withColumn("ingest_date", lit(self.actual_date))
             self.df_mb5l = self.df_mb5l.withColumn("ingest_date",to_date(col("ingest_date"), "yyyy/MM/dd"))
             
-            self.df_mb5l = self.df_mb5l.select(['general_ledger_account','location_code', 'sku_code', 'organization_code', 'total_stock', 'total_value', 'variable_price', 'standard_price', 'currency_code', 'registry_date', 'ingest_date', 'year'])
+            self.df_mb5l = self.df_mb5l.select(['general_ledger_account','location_code', 'sku_code', 'organization_code', 'total_stock', 'total_value', 'variable_price', 'standard_price', 'currency_code', 'registry_date', 'stock_date', 'ingest_date', 'year'])
         except Exception as e:
             self.globallog.error(f'Error al renombrar y reordenas las columnas de MB5L', optExcInfo = sys.exc_info()) 
     
