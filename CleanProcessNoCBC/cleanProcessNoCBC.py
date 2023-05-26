@@ -444,12 +444,12 @@ def limpieza_corripio(df_general):
         df_general = pd.concat([df_general.columns.to_frame().T, df_general], ignore_index=True)
         df_general.columns = range(len(df_general.columns))
 
-
     df_general=resetNameIndex(df_general)
     IY=buscarFila('Facturado Día Físico',df_general,0)
     if IY==-1:
         IY=buscarFila('Facturado Físico',df_general,0)
     if IY==-1:
+        df_general.drop([0], axis=1, inplace=True)
         IY=buscarFila('Facturado Día Físico',df_general,1)
     if IY==-1:
         IY=buscarFila('Facturado Físico',df_general,1)
