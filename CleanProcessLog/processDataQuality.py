@@ -61,7 +61,6 @@ GLOBALLOG.info(msg='Inicio de procesamiento de calidad de datos',ignore=True,zon
 
 spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windows.net",settings.DLBELIVDATA_KEY_CONNECTION)
 
-
 # COMMAND ----------
 
 schema_metadata = StructType([StructField('tableName', StringType(), True), #####
@@ -87,14 +86,15 @@ schema_metadataVersions = StructType([StructField('tableName', StringType(), Tru
                                       StructField('executionTimeMs', IntegerType(), True) ###
                                     ])
 
-schema_metadataColumns = StructType([StructField('tableName', StringType(), True),
-                                     StructField('version', StringType(), True),
-                                     StructField('clusterId', StringType(), True),
-                                     StructField('columnName', StringType(), True),
-                                     StructField('maxValue', StringType(), True),
-                                     StructField('minValue', StringType(), True),
+# columnName	numRecords	minValue	maxValue	nullCount	clusterId	version	tableName	flagNotified
+schema_metadataColumns = StructType([StructField('columnName', StringType(), True),
                                      StructField('numRecords', IntegerType(), True),
+                                     StructField('minValue', StringType(), True),
+                                     StructField('maxValue', StringType(), True),
                                      StructField('nullCount', IntegerType(), True),
+                                     StructField('clusterId', StringType(), True),
+                                     StructField('version', StringType(), True),
+                                     StructField('tableName', StringType(), True),
                                      StructField('flagNotified', StringType(), True)
                                     ])
 
@@ -143,15 +143,14 @@ def get_file_sharepoint(url, client_id, client_secret, file_url, file_name):
 # COMMAND ----------
 
 url = "https://mariposacbc.sharepoint.com/sites/BelivData/"
-client_id = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_ID')
-client_secret = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_SECRET')
+client_id = "8d265b77-34ca-4eb8-aad2-d4ae6753abae" #os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_ID')
+client_secret = "go2J7CFE/r2ueWdY/qFBFmUIObIYXiTliOe5ej/nABw="# os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_SECRET')
 file_url="/sites/BelivData/Shared%20Documents/DATA/DATA/Documentos%20Calidad%20de%20Datos/MetricasCalidad.xlsx"
 file_data = get_file_sharepoint(url, client_id, client_secret, file_url, 'MetricasCalidad.xlsx')
 Metricas = pd.read_excel(file_data, sheet_name=0)
 
 # COMMAND ----------
 
-Metricas = Metricas.iloc[23:,:]
 listado_tablas = Metricas[['Ruta de tabla','Fuente']].drop_duplicates().reset_index(drop=True)
 listado_tablas = listado_tablas.values.tolist()
 
@@ -172,12 +171,14 @@ def get_details_table(internalTableName):
 def getRangeVersions(internalTableName):
     internalVersion=spark.sql(f"SELECT max(version) FROM {settings.name_metadata_tables} WHERE internalTableName = '{internalTableName}'")
     try:
-        latestInternalVersion=internalVersion.first()[0]#+1
+        latestInternalVersion=internalVersion.first()[0]
         if latestInternalVersion == None:
             latestInternalVersion=0
     except:
         latestInternalVersion=0
     latestVersion =spark.sql(f"DESCRIBE HISTORY {internalTableName} LIMIT 1").select("version").first()[0]
+    if latestVersion-latestInternalVersion>1000:
+        latestInternalVersion=latestVersion-1001
     return [latestInternalVersion,latestVersion]
 
 # COMMAND ----------
@@ -295,11 +296,11 @@ def processMetada(file,clusterId):
             statsComplete=statsComplete.groupby("columnName",as_index=False).agg({"numRecords":"sum","minValues":"min","maxValues":"max","nullCount":"sum"})
             statsComplete=statsComplete.reset_index(drop=True)
     if operation == "MERGE":
-        affectedRows=0
-        sizeOperation=0
-        executionTimeMs=0
-        statsComplete=pd.DataFrame()
-
+        print('Its a Merge')
+        #affectedRows=0
+        #sizeOperation=0
+        #executionTimeMs=0
+        #statsComplete=pd.DataFrame()
     return {"affectedRows":affectedRows,
             "sizeOperation":sizeOperation,
             "executionTimeMs":executionTimeMs,
@@ -328,11 +329,10 @@ def get_details_version(historyVersions,location):
         dataProcesada = processMetada(nueva_lectura,clusterId)
         #print('    |-> Finalizacion de procesamiento',version)
         columnsData=dataProcesada["statsComplete"]
-        if columnsData is None:
-            continue
-        columnsData["clusterId"]=dataProcesada["clusterId"]
-        columnsData['version']=version
-        allColumnsData=allColumnsData.append(columnsData)
+        if columnsData is not None:
+            columnsData["clusterId"]=dataProcesada["clusterId"]
+            columnsData['version']=version
+            allColumnsData=allColumnsData.append(columnsData)
         print('    |-> Append de all data',version)
         allProcessData=allProcessData.append(pd.DataFrame({"affectedRows":dataProcesada["affectedRows"],
                                                            "sizeOperation":dataProcesada["sizeOperation"],
@@ -341,27 +341,8 @@ def get_details_version(historyVersions,location):
                                                            "version":version,
                                                            "dateUpdate":timestamp,
                                                            "clusterId":clusterId},index=[0]))
+        # {'affectedRows': -5059.0, 'sizeOperation': 0, 'executionTimeMs': 12302.0, 'operation': 'MERGE', 'statsComplete': None, 'clusterId': None}
     return {"allProcessData":allProcessData,"allColumnsData":allColumnsData}
-
-# COMMAND ----------
-
-# Data Returns [tableName,internalTableName,version,location,partitions,totalRows,size,lastModified]
-def table_metadata(listadoTablas):
-    # listado_tablas columna "Nombre tabla" y "tabla"
-    df_tablas=spark.createDataFrame([],schema_metadata)
-    for row in listadoTablas:
-        tableName=row[0]
-        detailsTable=get_details_table(tableName) # {'location','partitions','size','lastModified','totalRows'}
-        latestInternalVersion,latestVersion=getRangeVersions(tableName)
-        internalTableName=row[1]
-        version=latestVersion
-        location=detailsTable['location']
-        partitions=detailsTable['partitions']
-        totalRows=detailsTable['totalRows']
-        size=detailsTable['size']
-        lastModified=detailsTable['lastModified']
-        df_tablas=df_tablas.union(spark.createDataFrame([(tableName,internalTableName,version,location,partitions,totalRows,size,lastModified)],schema_metadata))
-    return df_tablas
 
 # COMMAND ----------
 
@@ -377,6 +358,8 @@ for i in range(cantidadTablas):
     internalTableName,tableName=listado_tablas[i][0],listado_tablas[i][1]
     print('|','-'*75,'|')
     print(internalTableName,tableName)
+    if internalTableName != "beliv_prd.commercial.nocbc_sales":
+        continue
     detailsTable=get_details_table(internalTableName)
     filePath=detailsTable['location'].split('.net/')[1]
     if detailsTable['partitions'] == []:
@@ -398,10 +381,10 @@ for i in range(cantidadTablas):
     allColumnsData=data["allColumnsData"]
     allColumnsData["tableName"]=internalTableName
     allColumnsData.rename(columns={'minValues':'minValue','maxValues':'maxValue'},inplace=True)
-    if allColumnsData.shape[0]==0:
-        continue
-    allColumnsData['minValue']=allColumnsData['minValue'].astype(str)
-    allColumnsData['maxValue']=allColumnsData['maxValue'].astype(str)
+    if allColumnsData.shape[0]>0:
+        allColumnsData['minValue']=allColumnsData['minValue'].astype(str)
+        allColumnsData['maxValue']=allColumnsData['maxValue'].astype(str)
+        print('Sin datos historicos')
 
     df_tabla=pd.DataFrame({"tableName":tableName,
                             "internalTableName":internalTableName,
@@ -443,6 +426,7 @@ def funcion_incremental_spark(df_spark,incremental_columns,table_name):
 
 columnas_incrementales=['tableName']
 if df_tablas.shape[0]>0:
+    df_tablas['partitions'] = df_tablas['partitions'].replace(pd.NA, '---')
     df_tablas = spark.createDataFrame(df_tablas)
     display(df_tablas)
     df_tablas = uniformidad_tipos(df_tablas,schema_metadata)
@@ -465,7 +449,13 @@ if df_versions.shape[0]>0:
 columnas_incrementales=['tableName','version']
 if df_columns.shape[0]>0:
     df_columns['flagNotified']="N"
-    df_columns=spark.createDataFrame(df_columns)
+    df_columns['numRecords']=df_columns['numRecords'].astype(int)
+    df_columns['nullCount']=df_columns['nullCount'].astype(int)
+    df_columns['version']=df_columns['version'].astype(int)
+    df_columns['tableName']=df_columns['tableName'].astype(str)
+    df_columns['minValue']=df_columns['minValue'].astype(str)
+    df_columns['minValue']=df_columns['minValue'].astype(str)
+    df_columns=spark.createDataFrame(df_columns,schema=schema_metadataColumns)
     display(df_columns)
     df_columns=uniformidad_tipos(df_columns,schema_metadataColumns)
     funcion_incremental_spark(df_columns,columnas_incrementales,settings.name_metadata_columns)

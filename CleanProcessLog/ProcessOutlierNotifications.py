@@ -143,20 +143,13 @@ def try_floatSpark(x):
             x[i]=None
     return x
 
-# outliers spark only positive values
 def outliersSpark(df, column):
-    # convertir columna a float
     df = df.withColumn(column, df[column].cast("float"))
-    # Eliminar valores nulos
     df = df.filter(df[column].isNotNull())
-    # calcular percentiles
-    quantiles = df.approxQuantile(column, [0.1, 0.9], 0.0)
-    # calcular IQR
+    quantiles = df.approxQuantile(column, [0.25, 0.75], 0.0)
     IQR = quantiles[1] - quantiles[0]
-    # calcular lower bound siempre positivo
     lower_bound = quantiles[0] - (1.5 * IQR)
     lower_bound = 0 if lower_bound < 0 else lower_bound
-    # calcular upper bound
     upper_bound = quantiles[1] + (1.5 * IQR)
     return lower_bound, upper_bound
 
@@ -172,16 +165,14 @@ def desgloseColumnas(metricas,allColumnsHistorical,allColumnsNotified):
             if row['nivel por ingesta de nulos'] > 0:
                 print('-> Nulos')
                 lower_bound, upper_bound = outliersSpark(allColumnsFiltered, "nullCount")
-                #display(allColumnsFiltered)
                 print('|->',lower_bound, upper_bound)
                 outRange=allColumnsNotified.filter((allColumnsNotified["columnName"]==column) & ((allColumnsNotified["nullCount"] < lower_bound) | (allColumnsNotified["nullCount"] > upper_bound)))
                 if outRange.count() == 0:
                     print('*******  No hay outliers  ************')
-                    #display(allColumnsNotified)
                 else:
                     print('* outliers *')
-                    display(outRange)
-                    #allOutliers=allOutliers.union(outRange)
+                    #display(outRange)
+                    allOutliers=allOutliers.union(outRange)
             if row['nivel por media de datos'] > 0:
                 print('-> Media de valores')
                 # crear una columna maxFloat la funcion try_floatSpark
@@ -203,8 +194,8 @@ def desgloseColumnas(metricas,allColumnsHistorical,allColumnsNotified):
                     #display(allColumnsNotified)
                 else:
                     print('* outliers *')
-                    display(outRange)
-                    #allOutliers=allOutliers.union(outRange)
+                    #display(outRange)
+                    allOutliers=allOutliers.union(outRange)
             if row['nivel por conteo de registros'] > 0:
                 print('-> Cantidad de registros')
                 lower_bound, upper_bound = outliersSpark(allColumnsFiltered, "numRecords")
@@ -216,9 +207,9 @@ def desgloseColumnas(metricas,allColumnsHistorical,allColumnsNotified):
                     #display(allColumnsNotified)
                 else:
                     print('* outliers *')
-                    display(outRange)
-                    #allOutliers=allOutliers.union(outRange)
-                #return allOutliers
+                    #display(outRange)
+                    allOutliers=allOutliers.union(outRange)
+                return allOutliers
         else:
             return None
 
@@ -234,6 +225,7 @@ cantidadTablas=len(listado_tablas)
 columnas_incrementales=['tableName','version','flagNotified']
 for i in range(cantidadTablas):
     internalTableName,tableName=listado_tablas[i][0],listado_tablas[i][1]
+
     print('<','-'*50,'>')
     print('<',internalTableName,'>')
     try:
@@ -249,7 +241,7 @@ for i in range(cantidadTablas):
         print(allColumnsHistorical)
         result = desgloseColumnas(Metricas[Metricas["Ruta de tabla"]==internalTableName],allColumnsHistorical,allColumnsNotified)
         if result is None:
-            print(result)
+            display(result)
     #allColumnsNotified=allColumnsNotified.withColumn("flagNotified",lit("S"))
     #allColumnsNotified.write.format("delta").mode("append").saveAsTable(settings.name_metadata_columns)
     #allColumnsNotified=allColumnsNotified.withColumn("flagNotified",lit("N"))
