@@ -152,6 +152,7 @@ class GlobalLog:
                 "Código_SAP":"client_code",
                 "Nombre SAP":"client_name",
                 "Cliente":"client",
+                "C. Unico":"unique_code",
                 "Ab.Cliente":"abr_client",
                 "Código":"code",
                 "Company":"company",
@@ -167,8 +168,7 @@ class GlobalLog:
             }
             df = df.rename(columns=columns)
             
-#             df['payment_condition'] = df['payment_condition'].astype(str)
-
+            df['unique_code'] = df['unique_code'].astype(str)
             df["client_code"]=df["client_code"].astype(str)
             df_usa["client_code_custom"]=df_usa["client_code_custom"].astype(str)
     

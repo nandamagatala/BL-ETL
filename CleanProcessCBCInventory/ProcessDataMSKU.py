@@ -47,20 +47,17 @@ class CleanProcess():
     
     def process_sap_tables(self, path_msku_apex, path_data):
         try:
-            #Extract information from SAP Table
-            # Son datos de contego de registros de inventario
             df_msku = pd.read_parquet(self.extractFile(path_msku_apex, self.bronze_container))
             df_t001w = spark.sql('select location_code, country_code from beliv_prd.catalogs.vw_location_beliv_latest;').toPandas()
             df_mara = spark.sql('select sku_code, sku_subcategory_code, sku_category_code from beliv_prd.catalogs.vw_sku_beliv_latest;').toPandas()
             df_marm = spark.sql('select sku_code, measure_name, conversion_numerator, conversion_denominator from beliv_prd.catalogs.vw_conversion_factor_beliv_latest;').toPandas()
             
-            #Table processing
             df_t001w = self.t001w_process(df_t001w)
             df_mara = self.mara_process(df_mara)
             df_marm = self.marm_process(df_marm)
             df_msku = self.msku_process(df_msku, df_t001w, df_mara, df_marm)
+            print(len(df_msku))
             
-            #Save file in Datalake
             self.save_data(df_msku, path_data)
         except Exception as e:
             self.globallog.error(f'Error al procesar la fuente en zona-procesados de MSKU', optExcInfo = sys.exc_info())
@@ -117,8 +114,8 @@ class CleanProcess():
                 ,'WERKS':'location_code'
                 ,'CHARG':'batch_number'
                 ,'SOBKZ':'special_stock_indicatior'
-                ,'KULAB':'stock_in_units'#'labst'
-                ,'KUINS':'stock_in_quality_inspection_in_units'#'insme'
+                ,'KULAB':'stock_in_units'
+                ,'KUINS':'stock_in_quality_inspection_in_units'
                 ,'KUUML':'kuuml'
                 ,'LAND1':'country_code'
                 ,'MEINH':'measure_name'
@@ -137,16 +134,17 @@ class CleanProcess():
             
             dataframe['K4'] = 'K4'
             dataframe['stock_date'] = datetime.strptime(str(date.today().year) + "/" + date.today().strftime("%m") + "/" +  date.today().strftime("%d"), '%Y/%m/%d')
+            # dataframe['stock_date'] = datetime.strptime("2023/04/28", '%Y/%m/%d')
             dataframe['stock_in_cases'] = dataframe['stock_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['stock_in_quality_inspection_in_cases'] = dataframe['stock_in_quality_inspection_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['total_stock_of_all_restricted_batches_in_cases'] = dataframe['total_stock_of_all_restricted_batches_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['warehouse_code'] = np.NaN
-            dataframe['stock_in_transfer_in_units'] = np.NaN#umlme
-            dataframe['stock_in_transfer_in_cases'] = np.NaN#umlme
-            dataframe['blocked_stock_in_units'] = np.NaN#speme
-            dataframe['blocked_stock_in_cases'] = np.NaN#speme
-            dataframe['blocked_stock_returns_in_units'] = np.NaN#retme
-            dataframe['blocked_stock_returns_in_cases'] = np.NaN#retme
+            dataframe['stock_in_transfer_in_units'] = np.NaN
+            dataframe['stock_in_transfer_in_cases'] = np.NaN
+            dataframe['blocked_stock_in_units'] = np.NaN
+            dataframe['blocked_stock_in_cases'] = np.NaN
+            dataframe['blocked_stock_returns_in_units'] = np.NaN
+            dataframe['blocked_stock_returns_in_cases'] = np.NaN
             
             dataframe = dataframe[['sku_code', 'location_code', 'warehouse_code', 'batch_number', 'measure_name', 'stock_date', 'stock_in_units', 'stock_in_cases', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases']]
             
@@ -162,7 +160,6 @@ class CleanProcess():
 
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
 
-            # Process to save data in zona-procesados
             print(path_data + self.actual_date + '/MSKU.parquet')
             df_parquet = dataframe.to_parquet(index=False)
 
@@ -183,11 +180,13 @@ def transformData():
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+    # actual_date = "2023/4/28"
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     log = GlobalLog('MSKU.parquet', 'MSKU', dl_connection, log_container, log_file, 'zona-procesados', 'SAP')
     
     path_msku_apex_file = path_msku_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MSKU.parquet'
+    # path_msku_apex_file = path_msku_apex + "2023/04/28" + '/MSKU.parquet'
     
     clean_process = CleanProcess(dl_connection, dl_connection_apex, in_container, out_container, bronze_container, actual_date, log)
 
