@@ -95,12 +95,12 @@ class CleanProcess():
         try:
             df = pd.read_excel(self.file, sheet_name=5, usecols='A:Q', names=['dates','customer','business_unit','business_segment','brand','product_brand','product_family','pack_group','division','channel','national_group','group_to','cases','draft_posted','shipped_order','upc','gtin'])
             print(df.head())
-            df = df[]
             df = df.astype({'dates': 'datetime64'})
             df.sort_values(by=['dates'])
             df = df[(df['dates'].dt.year == date.today().year) & (df['dates'].dt.month==date.today().month)]
             df = df.astype({'business_segment': 'string'})
             df = df.astype({'product_family': 'string'})
+            df = df.astype({'pack_group': 'string'})
             df = df.astype({'product_brand': 'string'})
             df = df.astype({'shipped_order': 'string'})
             df = df.astype({'upc': 'string'})

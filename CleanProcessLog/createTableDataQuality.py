@@ -15,40 +15,45 @@ spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windo
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC USE beliv_dev.utilities;
+# MAGIC USE beliv_prd.utilities;
 # MAGIC CREATE TABLE IF NOT EXISTS metadata_tables
-# MAGIC    (tableName         STRING,
-# MAGIC     internalTableName STRING,
-# MAGIC     version           INT,
-# MAGIC     location          STRING,
-# MAGIC     partitions        STRING,
-# MAGIC     totalRows         INT,
-# MAGIC     size              FLOAT,
-# MAGIC     lastModified      TIMESTAMP
-# MAGIC     );
+# MAGIC   (tableName      STRING,
+# MAGIC    internalTableName STRING,
+# MAGIC    version        INT,
+# MAGIC    location       STRING,
+# MAGIC    partitions     STRING,
+# MAGIC    totalRows      INT,
+# MAGIC    size           FLOAT,
+# MAGIC    lastModified   TIMESTAMP)
 
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC USE beliv_dev.utilities;
-# MAGIC CREATE TABLE IF NOT EXISTS metadata_versionColumns
-# MAGIC    (tableName      STRING,
-# MAGIC     version        INT,
-# MAGIC     dateUpdate     TIMESTAMP
-# MAGIC     size           FLOAT,
-# MAGIC 
-# MAGIC     operation      STRING,
-# MAGIC     notebook       STRING,
-# MAGIC     job            STRING,
-# MAGIC     cluster        STRING,
-# MAGIC     affectedRows   INT,
-# MAGIC 
-# MAGIC     column         STRING,
-# MAGIC     maxValue       STRING,
-# MAGIC     minValue       STRING,
-# MAGIC     nullsCount     INT,
-# MAGIC     notNullsCount  INT,
-# MAGIC     );
+# MAGIC USE beliv_prd.utilities;
+# MAGIC CREATE TABLE IF NOT EXISTS metadata_versions
+# MAGIC   (tableName      STRING,
+# MAGIC    version        INT,
+# MAGIC    dateUpdate     TIMESTAMP,
+# MAGIC    sizeOperation  STRING,
+# MAGIC    operation      STRING,
+# MAGIC    clusterId      STRING,
+# MAGIC    affectedRows   INT,
+# MAGIC    executionTimeMs INT)
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC USE beliv_prd.utilities;
+# MAGIC CREATE TABLE IF NOT EXISTS metadata_versions
+# MAGIC   (tableName      STRING,
+# MAGIC    version        STRING,
+# MAGIC    clusterId      STRING,
+# MAGIC    columnName     STRING,
+# MAGIC    maxValue       STRING,
+# MAGIC    minValue       STRING,
+# MAGIC    numRecords     INT,
+# MAGIC    nullCount      INT,
+# MAGIC    flagNotified   STRING)
 
 # COMMAND ----------
 

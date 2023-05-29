@@ -63,38 +63,32 @@ current_date = datetime.now().strftime("%Y-%m-%d")
 
 # COMMAND ----------
 
+def main(lecture):
+    lecture = lecture.rename(columns={'Código de Cliente':'client_code_custom',
+                                    'SKU - Principal':'sku_code_custom_principal',
+                                    'Versión alternativa':'sku_code_custom_alternative',
+                                    'Orden de visualización':'order',
+                                    'Razón de alternativa':'alternative_reason',
+                                    'Fecha Fin':'end_date',
+                                    'Área':'area'})
+    lecture['sku_code_custom_principal'] = lecture['sku_code_custom_principal'].str.upper()
+    lecture['sku_code_custom_alternative'] = lecture['sku_code_custom_alternative'].str.upper()
+    lecture['end_date'] = lecture['end_date'].astype(str)
+    for col in lecture.columns:
+        if lecture[col].dtype == 'object':
+            lecture[col] = lecture[col].str.strip()
+    lecture['end_date']=pd.to_datetime(lecture['end_date'], format='%Y-%m-%d')
+    lecture=lecture.fillna(pd.NaT)
+    return lecture
+
+# COMMAND ----------
+
 lista = azureConnection.blobs_from(dias=2,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.materiales,extension='xlsx')
-file = lista[0]
-
-# COMMAND ----------
-
-print('________   ' + file+ '   ________')
-lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-
-# COMMAND ----------
-
-lecture = lecture.rename(columns={'Código de Cliente':'client_code_custom',
-                                  'SKU - Principal':'sku_code_custom_principal',
-                                  'Versión alternativa':'sku_code_custom_alternative',
-                                  'Orden de visualización':'order',
-                                  'Razón de alternativa':'alternative_reason',
-                                  'Fecha Fin':'end_date',
-                                  'Área':'area'})
-
-# COMMAND ----------
-
-lecture['sku_code_custom_principal'] = lecture['sku_code_custom_principal'].str.upper()
-lecture['sku_code_custom_alternative'] = lecture['sku_code_custom_alternative'].str.upper()
-lecture['end_date'] = lecture['end_date'].astype(str)
-for col in lecture.columns:
-    if lecture[col].dtype == 'object':
-        lecture[col] = lecture[col].str.strip()
-#print()
-lecture['end_date']=pd.to_datetime(lecture['end_date'], format='%d-%m-%Y')
-print(lecture)
-lecture=lecture.fillna(pd.NaT)
-print(lecture)
-azureConnection.upload_dataframe(lecture,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+for file in lista:
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    matriz = main(lecture)
+    azureConnection.upload_dataframe(matriz,str(file.split('.')[0]),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

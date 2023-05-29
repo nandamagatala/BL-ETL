@@ -67,12 +67,15 @@ class CleanProcess():
                 'Quantity':'quantity',
                 'Unit Price':'unit_price',
                 'Subtotal':'subtotal',
+                'Status':'status',	
+                'Packaging Type':'packaging_type'
             }
             data_frame = data_frame.rename(columns=columns)
             df = data_frame.iloc[:-1 , :]
             
             df['delivery_due_date'] = pd.to_datetime(df['delivery_due_date'])
             
+            df['report_date'] = pd.to_datetime(self.actual_date)
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = [pd.to_datetime(date).year for date in list(df['delivery_due_date'])]
             
@@ -98,7 +101,7 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file = in_container + '/' + path + actual_date + '/customer_details_-_beliv.xls'
+    path_file = in_container + '/' + path + actual_date + '/customer_details_-_beliv_rpa.xls'
     log = GlobalLog('Customer Details', 'Big Easy', dl_connection, log_container, log_file, 'zona-procesados', 'Big Easy')
     
     log.info('Inicio de Procesamiento', ignore=False)
