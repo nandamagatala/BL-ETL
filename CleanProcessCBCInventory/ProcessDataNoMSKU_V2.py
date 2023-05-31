@@ -59,28 +59,31 @@ class CleanProcess():
     
     def process_sap_tables(self, path_mkol_apex, path_marc_apex, path_mard_apex, path_mchb_apex, path_data):
         try:
-            #Extract information from SAP Table
+            
             try:
                 df_mkol = pd.read_parquet(self.extractFile(path_mkol_apex, self.bronze_container, self.dl_connection_apex))
-                # Actualizar parquet en zona de crudos
+                
                 self.upload_blob(df_mkol.to_parquet(index=False), os.environ.get('BLOB_BASE_MKOL_BELIV'), self.in_container)
-                df_mkol = self.getData(self.bronze_container, 'datalakecentralprd', path_mkol_apex)
+                print(self.bronze_container, '---', path_mkol_apex)
+                self.setConnBeliv()
+                df_mkol = self.getData(self.in_container, 'dlbelivdataprod', os.environ.get('BLOB_BASE_MKOL_BELIV'))
+                print('finish')
             except Exception as e:
-                # Validar que excepción es "no encontró blob"
+                
                 exception_type, exception_object, exception_traceback = sys.exc_info()
                 if "The specified blob does not exist" not in str(exception_object):
-                    self.globallog.error(f'Error al procesar la fuente en zona-procesados de MSKU', optExcInfo = sys.exc_info())
+                    self.globallog.error(f'Error al procesar la fuente en zona-procesados de No MSKU', optExcInfo = sys.exc_info())
                 
                 self.setConnBeliv()
                 df_mkol = self.getData(self.in_container, 'dlbelivdataprod', os.environ.get('BLOB_BASE_MKOL_BELIV'))
                 self.setConnApex()
             try:
                 df_marc = pd.read_parquet(self.extractFile(path_marc_apex, self.bronze_container, self.dl_connection_apex))
-                # Actualizar parquet en zona de crudos
+                
                 self.upload_blob(df_marc.to_parquet(index=False), os.environ.get('BLOB_BASE_MARC_BELIV'), self.in_container)
                 df_marc = self.getData(self.bronze_container, 'datalakecentralprd', path_marc_apex)
             except Exception as e:
-                # Validar que excepción es "no encontró blob"
+                
                 exception_type, exception_object, exception_traceback = sys.exc_info()
                 if "The specified blob does not exist" not in str(exception_object):
                     self.globallog.error(f'Error al procesar la fuente en zona-procesados de No MSKU', optExcInfo = sys.exc_info())
@@ -89,7 +92,7 @@ class CleanProcess():
                 df_marc = self.getData(self.in_container, 'dlbelivdataprod', os.environ.get('BLOB_BASE_MARC_BELIV'))
                 self.setConnApex()
             
-            # Son datos de contego de registros de inventario
+            
             df_mard = self.getData(self.bronze_container, 'datalakecentralprd', path_mard_apex)
             df_mchb = self.getData(self.bronze_container, 'datalakecentralprd', path_mchb_apex)
             
@@ -97,7 +100,7 @@ class CleanProcess():
             df_mara = spark.sql('select sku_code, sku_subcategory_code, sku_category_code from beliv_prd.catalogs.vw_sku_beliv_latest;')
             df_marm = spark.sql('select sku_code, measure_name, conversion_numerator, conversion_denominator from beliv_prd.catalogs.vw_conversion_factor_beliv_latest;')
             
-            #Table processing
+            
             df_t001w = self.t001w_process(df_t001w)
             print('t001w completed', df_t001w.count())
             
@@ -125,8 +128,7 @@ class CleanProcess():
             df_no_msku = self.union_datasets(df_mchb, df_mard, df_mkol)
             print('no_msku completed', df_no_msku.count())
             
-            #Save file in Datalake
-            #raise Exception("===========================FIN===========================")
+            
             self.save_data(df_no_msku, self.out_container, 'dlbelivdataprod', path_data)
         except Exception as e:
             self.globallog.error(f'Error al procesar la fuente en zona-procesados de MSKU', optExcInfo = sys.exc_info())
@@ -207,7 +209,6 @@ class CleanProcess():
             dataframe = dataframe.select('MATNR', 'WERKS', 'XCHAR')
             
             if option == 'empty':
-#                 dataframe = dataframe.filter((dataframe.XCHAR.isNull()) | ("XCHAR == ''"))
                 print('5. marc ', dataframe.count())
                 dataframe = dataframe.filter(col("XCHAR").isNull() | (col("XCHAR") == ''))
                 print('6. marc ', dataframe.count())
@@ -227,7 +228,6 @@ class CleanProcess():
             
             dataframe = dataframe.dropDuplicates()
             
-#             dataframe = dataframe.join(df_marc_vacio, (dataframe.MATNR == df_marc_vacio.MATNR) & (dataframe.WERKS == df_marc_vacio.WERKS), 'inner')
             print('9. mard ', dataframe.count())
             dataframe = dataframe.join(df_marc_vacio, ['MATNR', 'WERKS'], 'inner')
             print('10. mard ', dataframe.count())
@@ -276,7 +276,6 @@ class CleanProcess():
             
             dataframe = dataframe.dropDuplicates()
             
-#             dataframe = dataframe.join(df_marc_no_vacio, (dataframe.MATNR == df_marc_no_vacio.MATNR) & (dataframe.WERKS == df_marc_no_vacio.WERKS), 'inner')
             print('14. mchb ', dataframe.count())
             dataframe = dataframe.join(df_marc_no_vacio, ['MATNR', 'WERKS'], 'inner')
             print('15. mchb ', dataframe.count())
@@ -309,9 +308,6 @@ class CleanProcess():
             for old_name, new_name in columns.items():
                 dataframe = dataframe.withColumnRenamed(old_name, new_name)
             
-            #dataframe.withColumn('charg', str(dataframe.charg).replace(r'[^a-zA-Z0-9 -]', '', regex=True).replace('[',"").replace(']',"").replace('.',""))
-            
-#             dataframe = dataframe.withColumn('charg', regexp_replace('charg', r'[^a-zA-Z0-9 -]', ''))
             dataframe = dataframe.withColumn('charg', regexp_replace('charg', '[^a-zA-Z0-9 -]', ''))
             dataframe = dataframe.withColumn('charg', regexp_replace('charg', '\\[', ''))
             dataframe = dataframe.withColumn('charg', regexp_replace('charg', '\\]', ''))
@@ -345,10 +341,10 @@ class CleanProcess():
             dataframe = dataframe.withColumn("blocked_stock_returns_in_cases", dataframe.retme / dataframe.umrez * dataframe.umren)
             
             dataframe = dataframe.withColumn("stock_date", lit(str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d")))
+            # dataframe = dataframe.withColumn("stock_date", lit("2023/04/28"))
             dataframe = dataframe.withColumn("stock_date", to_date(dataframe.stock_date, "yyyy/MM/dd"))
             
             dataframe = dataframe.sort('matnr', 'werks', 'lgort')
-#             dataframe = dataframe.join(df_mkol, (dataframe.matnr == df_mkol.matnr) & (dataframe.werks == df_mkol.werks) & (dataframe.lgort == df_mkol.lgort), 'left')
             print('21. union ', dataframe.count())
             dataframe = dataframe.join(df_mkol, ['matnr','werks','lgort'], 'left')
             
@@ -362,12 +358,12 @@ class CleanProcess():
                 ,'lgort':'warehouse_code'
                 ,'charg':'batch_number'
                 ,'sobkz':'special_stock_indicatior'
-                ,'labst':'stock_in_units'#'labst'
-                ,'umlme':'stock_in_transfer_in_units'#umlme
-                ,'insme':'stock_in_quality_inspection_in_units'#'insme'
-                ,'einme':'total_stock_of_all_restricted_batches_in_units'#einme
-                ,'speme':'blocked_stock_in_units'#speme
-                ,'retme':'blocked_stock_returns_in_units'#retme
+                ,'labst':'stock_in_units'
+                ,'umlme':'stock_in_transfer_in_units'
+                ,'insme':'stock_in_quality_inspection_in_units'
+                ,'einme':'total_stock_of_all_restricted_batches_in_units'
+                ,'speme':'blocked_stock_in_units'
+                ,'retme':'blocked_stock_returns_in_units'
                 ,'land1':'country_code'
                 ,'meinh':'measure_name'
             }
@@ -393,10 +389,10 @@ class CleanProcess():
     def save_data(self, dataframe, container, datalake, path_file):
         try:
             dataframe = dataframe.withColumn("ingest_date", lit(str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d")))
+            # dataframe = dataframe.withColumn("ingest_date", lit("2023/04/28"))
             dataframe = dataframe.withColumn("ingest_date", to_date(dataframe.ingest_date, "yyyy/MM/dd"))
             dataframe = dataframe.withColumn("year", lit(date.today().year))
 
-            # Process to save data in zona-procesados
             path_data = f"abfss://{container}@{datalake}.dfs.core.windows.net/" + path_file + self.actual_date + '/'
             dataframe.write.mode('overwrite').parquet(path_data)
         except Exception as e:
@@ -416,14 +412,19 @@ def transformData():
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+    # actual_date = "2023/4/28"
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     log = GlobalLog('NO_MSKU.parquet', 'NO_MSKU', dl_connection, log_container, log_file, 'zona-procesados', 'SAP')
     
     path_mkol_apex_file = path_mkol_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MKOL.parquet'
+    # path_mkol_apex_file = path_mkol_apex + "2023/04/28" + '/MKOL.parquet'
     path_marc_apex_file = path_marc_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MARC.parquet'
+    # path_marc_apex_file = path_marc_apex + "2023/04/28" + '/MARC.parquet'
     path_mard_apex_file = path_mard_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MARD.parquet'
+    # path_mard_apex_file = path_mard_apex + "2023/04/28" + '/MARD.parquet'
     path_mchb_apex_file = path_mchb_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MCHB.parquet'
+    # path_mchb_apex_file = path_mchb_apex + "2023/04/28" + '/MCHB.parquet'
     
     clean_process = CleanProcess(dl_connection, dl_connection_apex, in_container, out_container, bronze_container, actual_date, log)
 
