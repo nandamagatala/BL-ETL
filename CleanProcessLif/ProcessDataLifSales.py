@@ -107,12 +107,14 @@ new_column_names = [
     'external_customer_code',
     'external_customer_description',
     'ship_to_code',
+    'external_delivery_code',
+    'external_delivery_row_id',
     'external_sku_code',
     'external_sku_description',
     'quantity',
     'price',
     'status',
-    'buisness_name'
+    'business_name'
 ]
 
 # COMMAND ----------
@@ -125,6 +127,8 @@ schema = StructType([
     StructField('CardCode', StringType(), True),
     StructField('CardName', StringType(), True),
     StructField('ShipToCode', StringType(), True),
+    StructField('BaseEntry', StringType(), True),
+    StructField('BaseLine', StringType(), True),
     StructField('ItemCode', StringType(), True),
     StructField('Dscription', StringType(), True),
     StructField('Quantity', FloatType(), True),
@@ -162,7 +166,8 @@ def transformData():
         'sep': '|',
         'encoding': 'UTF-16',
         'multiline': True,
-        'header': True
+        'header': True,
+        'nullValue': 'NULL'
     })
 
     df = df.filter(df._corrupt_record.isNull())    
@@ -172,11 +177,11 @@ def transformData():
 
     df = clean_process.dfChangeColumnNames(df, new_column_names)
 
-    # Se filtra las columnas que no tengan buisness_name = 'Glad' o 'Naturalisimo'
-    df = df.filter(df.buisness_name.isin(['Glad', 'Naturalisimo']))
+    # Se filtra las columnas que no tengan business_name = 'Glad' o 'Naturalisimo'
+    df = df.filter(df.business_name.isin(['Glad', 'Naturalisimo']))
 
-    # Se cambia buisness_name 'Naturalisimo' -> 'Naturalísimo'
-    df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'Naturalisimo', 'Naturalísimo'))
+    # Se cambia business_name 'Naturalisimo' -> 'Naturalísimo'
+    df = df.withColumn('business_name', regexp_replace('business_name', 'Naturalisimo', 'Naturalísimo'))
 
     df = clean_process.dfAddRequiredColumns(df, 'invoice_date')
     clean_process.saveFile(df, path)
