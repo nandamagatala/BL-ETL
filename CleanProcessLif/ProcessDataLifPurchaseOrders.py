@@ -116,7 +116,7 @@ new_columns = {
     'cost_after_tax': FloatType(),
     'comments': StringType(),
     'external_account_number': StringType(),
-    'buisness_name': StringType(),
+    'business_name': StringType(),
     'report_date': DateType()
 }
 new_column_names = new_columns.keys()
@@ -172,7 +172,8 @@ def transformData():
         'sep': '|',
         'encoding': 'UTF-16',
         'multiline': True,
-        'header': True
+        'header': True,
+        'nullValue': 'NULL'
     })
     
     #Se obtiene la data corrupta para limpiarla y agregarla de nuevo al dataframe
@@ -212,12 +213,12 @@ def transformData():
     df = df.withColumn('status', regexp_replace('status', 'C', 'Closed'))
     df = df.withColumn('status', regexp_replace('status', 'O', 'Open'))
 
-    # Se filtra las columnas que no tengan buisness_name = 'GLAD' o 'NATURALISIMO'
-    df = df.filter(df.buisness_name.isin(['GLAD', 'NATURALISIMO']))
+    # Se filtra las columnas que no tengan business_name = 'GLAD' o 'NATURALISIMO'
+    df = df.filter(df.business_name.isin(['GLAD', 'NATURALISIMO']))
 
-    # Se cambia buisness_name 'GLAD' -> 'Glad' y 'NATURALISIMO' -> 'Naturalísimo'
-    df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'GLAD', 'Glad'))
-    df = df.withColumn('buisness_name', regexp_replace('buisness_name', 'NATURALISIMO', 'Naturalísimo'))
+    # Se cambia business_name 'GLAD' -> 'Glad' y 'NATURALISIMO' -> 'Naturalísimo'
+    df = df.withColumn('business_name', regexp_replace('business_name', 'GLAD', 'Glad'))
+    df = df.withColumn('business_name', regexp_replace('business_name', 'NATURALISIMO', 'Naturalísimo'))
 
     # Se cambia is_canceled 'Y' -> True y 'N' -> False
     df = df.withColumn('is_canceled', when(df.is_canceled == 'Y', True).otherwise(False))      
