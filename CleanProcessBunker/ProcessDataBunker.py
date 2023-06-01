@@ -109,7 +109,7 @@ BRANDS = [
     "Ting_US",
     "Old_Jamaica_UK",
     "TESALIA_CONTIGO",
-    "Sinzú",
+    # "Sinzú",
     "BE-LIV_COMPANY",
     "PURE_WATER_EC",
     "Citric_UY"
@@ -196,7 +196,7 @@ def transformData():
     for brand in BRANDS:
         file_name = brand + ".json"
         path_file = in_container + '/' + path + actual_date + '/' + file_name
-        
+        print(path_file)
         clean_process.extractFile(path_file)
         clean_process.processData()  
     clean_process.df['value'] = clean_process.df['value'].astype(str)
