@@ -39,6 +39,7 @@ COLUMNAS = {
         "SEGMENTO-4":"segment",
         "FABRICANTE":"producer",
         "MARCA":"brand",
+        # "TAMANOS-1":"size",
         "TAMANOS":"size",
         "ENVASE":"container"
     },
@@ -230,6 +231,9 @@ class CleanProcess():
             print("prod columns name2:",prod.columns)
 
             period = pd.to_datetime(self.actual_date)
+
+            if base == "beliv_ecuador/aguas":
+                prod['GAS_TIPO'] = prod['GAS'] + " " + prod['TIPO']
             
             for raw_per_tag in per['TAG'].unique():
                 df_temporal = fact_data[fact_data['PER_TAG'] == raw_per_tag].copy()
@@ -241,7 +245,7 @@ class CleanProcess():
                 period_temporal = pd.to_datetime(str_period_temporal)
                 if period_temporal < period:
                     period = period_temporal
-                    dbutils.jobs.taskValues.set(key = 'period', value = str_period_temporal)
+                    dbutils.jobs.taskValues.set(key = 'period', value = str_period_temporal.replace("/", "-"))
 
                 print('obtener columnas por tag y short')
                 df_temporal.columns = df_temporal.columns.to_series().map(lambda key: columns.get("SHORT").get(key) if key in columns.get("SHORT") else key)
@@ -270,7 +274,7 @@ class CleanProcess():
                 if base == "beliv_centro_america/aguas":
                     df['sub_brand'] = "MARCA"
                 if base == "beliv_ecuador/aguas":
-                    df["segment"] = "GAS"
+                    df["segment"] = df["PROD_TAG"].map(prod.set_index("TAG")["GAS_TIPO"])
                 if base == "beliv_ecuador/energizantes":
                     df["segment"] = "ENERGÍA"
                 
@@ -308,10 +312,11 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-#     actual_date = "2022/10/12"
+#    actual_date = "2022/10/12"
 #     actual_date = "2022/11/7"
 #     actual_date = "2022/11/21"
 #     actual_date = "2023/3/23"
+#    actual_date = "2023/5/27"
     
     log = GlobalLog('Nielsen', 'Nielsen', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen')
     
