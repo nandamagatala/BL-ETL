@@ -295,7 +295,7 @@ schema = StructType([
 
 def transformData():
     path = os.environ.get('BLOB_BASE_SPINS_WEEKLY_WITH_YAGO_BRAND_LEVEL')
-    dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('IN_CONTAINER')
     out_container = os.environ.get('OUT_CONTAINER')
     log_container = os.environ.get('LOG_CONTAINER')
