@@ -56,7 +56,7 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df = pd.read_excel(self.file, sheet_name="sku")
+            df = pd.read_excel(self.file, sheet_name="sku", keep_default_na=False)
 
 #             columns = {
 #                 "Vendor":"vendor_description",
@@ -78,6 +78,12 @@ class CleanProcess():
             
 #             df = df.drop_duplicates(subset=['vendor_description', 'sku_description'])
             df = df.drop_duplicates(subset=['sku_description'])
+
+            # hacer casteos a str
+            df['category_description'] = df['category_description'].astype(str)
+            df['sub_category_description'] = df['sub_category_description'].astype(str)
+            df['family_description'] = df['family_description'].astype(str)
+            df['subfamily_description'] = df['subfamily_description'].astype(str)
             
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
