@@ -51,7 +51,7 @@ class CleanProcess():
             return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
             self.globallog.error(
-                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
+                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info(), exit=False)
     
     def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None) -> DataFrame:
         try:
@@ -193,28 +193,34 @@ def transformData():
         'header': True
     })
 
-    # Se elimina la columna '_corrupt_record'
-    df = df.drop('_corrupt_record')
+    if df:
+        # Se elimina la columna '_corrupt_record'
+        df = df.drop('_corrupt_record')
 
-    df = clean_process.dfChangeColumnNames(df, new_column_names)   
+        df = clean_process.dfChangeColumnNames(df, new_column_names)   
 
-    # Se divide la columna de time_period en time_frame y latest_week
-    split_col = split(df.time_period, ' End ')
-    df = df.withColumn('time_frame', split_col.getItem(0))
-    df = df.withColumn('latest_week', to_date(split_col.getItem(1), 'M/d/y'))
+        # Se divide la columna de time_period en time_frame y latest_week
+        split_col = split(df.time_period, ' End ')
+        df = df.withColumn('time_frame', split_col.getItem(0))
+        df = df.withColumn('latest_week', to_date(split_col.getItem(1), 'M/d/y'))
 
-    # Se elimina la columna 'time_period'
-    df = df.drop('time_period')
+        # Se elimina la columna 'time_period'
+        df = df.drop('time_period')
 
-    #Se multiplica por 100 las columnas que son porcentaje
-    df = df.withColumn('pct_chg_yago_dollars', df.pct_chg_yago_dollars * lit(100))
-    df = df.withColumn('pct_chg_yago_units', df.pct_chg_yago_units * lit(100))
-    df = df.withColumn('pct_dollars_promo_any', df.pct_dollars_promo_any * lit(100))
-    df = df.withColumn('pct_units_promo_any', df.pct_units_promo_any * lit(100))
+        #Se multiplica por 100 las columnas que son porcentaje
+        df = df.withColumn('pct_chg_yago_dollars', df.pct_chg_yago_dollars * lit(100))
+        df = df.withColumn('pct_chg_yago_units', df.pct_chg_yago_units * lit(100))
+        df = df.withColumn('pct_dollars_promo_any', df.pct_dollars_promo_any * lit(100))
+        df = df.withColumn('pct_units_promo_any', df.pct_units_promo_any * lit(100))
 
-    df = clean_process.dfAddRequiredColumns(df, 'latest_week')
-    
-    clean_process.saveFile(df, path)
+        df = clean_process.dfAddRequiredColumns(df, 'latest_week')
+        
+        clean_process.saveFile(df, path)
+        
+    else:
+        msg = f'No hay ningún archivo en {in_container} para guardar en {out_container}'
+        print(msg)
+        log.info(msg, ignore=False)
 
     log.info('Fin de Procesamiento Spins Zip Codes', ignore=False)
 
