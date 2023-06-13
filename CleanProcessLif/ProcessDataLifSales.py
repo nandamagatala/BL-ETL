@@ -107,8 +107,7 @@ new_column_names = [
     'external_customer_code',
     'external_customer_description',
     'ship_to_code',
-    'external_delivery_code',
-    'external_delivery_row_id',
+    'invoice_row_number',
     'external_sku_code',
     'external_sku_description',
     'quantity',
@@ -127,8 +126,7 @@ schema = StructType([
     StructField('CardCode', StringType(), True),
     StructField('CardName', StringType(), True),
     StructField('ShipToCode', StringType(), True),
-    StructField('BaseEntry', StringType(), True),
-    StructField('BaseLine', StringType(), True),
+    StructField('LineNum', StringType(), True),
     StructField('ItemCode', StringType(), True),
     StructField('Dscription', StringType(), True),
     StructField('Quantity', FloatType(), True),
@@ -144,9 +142,9 @@ schema = StructType([
 
 def transformData():
     path = os.environ.get('BLOB_BASE_LIF_SALES')
-    dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     

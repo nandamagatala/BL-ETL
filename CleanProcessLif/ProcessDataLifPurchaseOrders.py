@@ -108,6 +108,7 @@ new_columns = {
     'po_due_date': DateType(),
     'external_vendor_code': StringType(),
     'external_vendor_description': StringType(),
+    'po_row_number': StringType(),
     'external_sku_code': StringType(),
     'external_sku_description': StringType(),
     'quantity_ordered': FloatType(),
@@ -131,6 +132,7 @@ schema = StructType([
     StructField('DocDueDate', DateType(), True),
     StructField('C?digo Proveedor', StringType(), True),
     StructField(' Nombre Proveedor', StringType(), True),
+    StructField('LineNum', StringType(), True),
     StructField('SKU', StringType(), True),
     StructField('Description', StringType(), True),
     StructField('Cantidad Solicitada', FloatType(), True),
@@ -150,9 +152,9 @@ schema = StructType([
 
 def transformData():
     path = os.environ.get('BLOB_BASE_LIF_PURCHASE_ORDERS')
-    dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     
@@ -175,34 +177,8 @@ def transformData():
         'header': True,
         'nullValue': 'NULL'
     })
-    
-    #Se obtiene la data corrupta para limpiarla y agregarla de nuevo al dataframe
-    df_corrupt = df.filter(df._corrupt_record.isNotNull() & ~df['Status OC'].contains('-'))
 
-    df = df.filter(df._corrupt_record.isNull())
-
-    data_restored = []
-    for row in df_corrupt.rdd.map(lambda x: x[19]).collect():
-        row_data = row.split('|')
-
-        while not (row_data[17] in ['GLAD', 'NATURALISIMO'] or len(row_data) == 19):
-            row_data[15] = row_data[15] + '|' + row_data[16]
-            del row_data[16]
-
-        if row_data[17] in ['GLAD', 'NATURALISIMO'] and len(row_data) == 19:
-            row_data[3] = datetime.strptime(row_data[3],'%Y-%m-%d %H:%M:%S.%f')
-            row_data[4] = datetime.strptime(row_data[4],'%Y-%m-%d %H:%M:%S.%f')
-            row_data[9] = float(row_data[9])
-            row_data[10] = float(row_data[10])
-            row_data[12] = float(row_data[12])
-            row_data[13] = float(row_data[13])
-            row_data[18] = datetime.strptime(row_data[18],'%Y-%m-%d %H:%M:%S.%f')
-            row_data.append(None)
-            data_restored.append(row_data)
-
-    if len(data_restored) > 0:
-        df_restored = spark.createDataFrame(data=data_restored, schema=schema)
-        df = df.union(df_restored)      
+    df = df.filter(df._corrupt_record.isNull())     
 
     # Se eliminan las columnas 'InvntryUom', 'OpenQty' y '_corrupt_record'
     df = df.drop('InvntryUom', 'OpenQty', '_corrupt_record')
