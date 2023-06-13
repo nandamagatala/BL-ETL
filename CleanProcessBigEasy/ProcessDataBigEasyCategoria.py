@@ -57,26 +57,11 @@ class CleanProcess():
     def processData(self):
         try:
             df = pd.read_excel(self.file, sheet_name="sku", keep_default_na=False)
-
-#             columns = {
-#                 "Vendor":"vendor_description",
-#                 "Item":"sku_description",
-#                 "Artículo":"item_description",
-#                 "CATEGORÍA":"category_description",
-#                 "SUBCATEGORÍA":"sub_category_description",
-#                 "FAMILIA":"family_description",
-#             }
-
-#             df_raw = df_raw.rename(columns=columns)
-#             df = df_raw[["vendor_description","sku_description","item_description","category_description","sub_category_description","family_description"]]
             
             df['sku_description'].replace('',np.nan, inplace=True)
-#             df['vendor_description'].replace('',np.nan, inplace=True)
             
             df.dropna(subset=['sku_description'],inplace=True)
-#             df.dropna(subset=['vendor_description'],inplace=True)
             
-#             df = df.drop_duplicates(subset=['vendor_description', 'sku_description'])
             df = df.drop_duplicates(subset=['sku_description'])
 
             # hacer casteos a str
