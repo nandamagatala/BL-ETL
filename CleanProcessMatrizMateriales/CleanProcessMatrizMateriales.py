@@ -65,12 +65,12 @@ current_date = datetime.now().strftime("%Y-%m-%d")
 
 def main(lecture):
     lecture = lecture.rename(columns={'Código de Cliente':'client_code_custom',
-                                    'SKU - Principal':'sku_code_custom_principal',
-                                    'Versión alternativa':'sku_code_custom_alternative',
-                                    'Orden de visualización':'order',
-                                    'Razón de alternativa':'alternative_reason',
-                                    'Fecha Fin':'end_date',
-                                    'Área':'area'})
+                                      'SKU - Principal':'sku_code_custom_principal',
+                                      'Versión alternativa':'sku_code_custom_alternative',
+                                      'Orden de visualización':'order',
+                                      'Razón de alternativa':'alternative_reason',
+                                      'Fecha Fin':'end_date',
+                                      'Área':'area'})
     lecture['sku_code_custom_principal'] = lecture['sku_code_custom_principal'].str.upper()
     lecture['sku_code_custom_alternative'] = lecture['sku_code_custom_alternative'].str.upper()
     lecture['end_date'] = lecture['end_date'].astype(str)
@@ -83,12 +83,12 @@ def main(lecture):
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=2,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.materiales,extension='xlsx')
+lista = azureConnection.blobs_from(dias=1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.materiales,extension='xlsx')
 for file in lista:
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    matriz = main(lecture)
-    azureConnection.upload_dataframe(matriz,str(file.split('.')[0]),settings.PROCESADOS_CONTAINER_NAME)
+    materialMatriz = main(lecture)
+    azureConnection.upload_dataframe(materialMatriz,str(file.split('.')[0]),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
