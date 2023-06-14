@@ -67,10 +67,10 @@ class CleanProcess():
             df = df_all[df_all['SPRAS'] == 'S']
 
             columns = {
-                "MANDT":"mandante",  # Always 600
-                "REGIO":"region_code",
+                "MANDT":"mandante",
+                "REGIO":"commercial_region_code",
                 "SPRAS":"language_code",                
-                "REGION_NAME":"region_name",
+                "REGION_NAME":"commercial__region_name",
             }
             df = df.rename(columns=columns)
 

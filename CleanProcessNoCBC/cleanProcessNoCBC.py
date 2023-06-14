@@ -531,6 +531,10 @@ def limpieza_kasim(df_kasim):
     df_kasim = df_kasim.iloc[:,:17]
     df_kasim = df_kasim.melt(id_vars=names, var_name = 'sales_date', value_name = 'sales_cases')
     df_kasim = df_kasim.dropna(subset=["sku"])
+    df_kasim['sales_cases'] = df_kasim['sales_cases'].astype(str)
+    df_kasim['sales_cases'] = df_kasim['sales_cases'].str.strip()
+    df_kasim = df_kasim[df_kasim.sales_cases != "nan"]
+    df_kasim = df_kasim[df_kasim.sales_cases != ""]
     df_kasim['sku'] = df_kasim['sku'].astype('Int64')
     return df_kasim
 
@@ -855,8 +859,8 @@ lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER
 for file in lista:
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    df_nocbc = main(file,lecture)
-    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    #df_nocbc = main(file,lecture)
+    #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
