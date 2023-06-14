@@ -294,7 +294,7 @@ class CleanProcess():
                 print('cargar...')
                 start = time.time()
                 blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-                blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path.replace("/","_with_tags/") + base + '/' + str_period_temporal + '/NIELSEN.parquet'))
+                blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + base + '/' + str_period_temporal + '/NIELSEN.parquet'))
                 blob_client.upload_blob(df_parquet, overwrite=True)
                 self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year'])
                 end = time.time()
