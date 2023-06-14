@@ -65,7 +65,7 @@ class CleanProcess():
             df_raw = pd.read_parquet(bytes_data)
             columns = {
                 "MANDT":"mandante", # Always 600
-                "REGIO":"region_code",
+                "REGIO":"commercial_region_code",
                 "VKBUR":"sales_office",
                 "PERNR":"personnel_number", # Always 00000000
             }
