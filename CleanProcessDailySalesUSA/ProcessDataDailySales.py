@@ -93,7 +93,7 @@ class CleanProcess():
     
     def processDailySales(self):
         try:
-            df = pd.read_excel(self.file, sheet_name=5, usecols='A:Q', names=['dates','customer','business_unit','business_segment','brand','product_brand','product_family','pack_group','division','channel','national_group','group_to','cases','draft_posted','shipped_order','upc','gtin'])
+            df = pd.read_excel(self.file, sheet_name="Base Data", usecols='A:Q', names=['dates','customer','business_unit','business_segment','brand','product_brand','product_family','pack_group','division','channel','national_group','group_to','cases','draft_posted','shipped_order','upc','gtin'])
             print(df.head())
             df = df.astype({'dates': 'datetime64'})
             df.sort_values(by=['dates'])
@@ -125,7 +125,7 @@ class CleanProcess():
         
     def processProductAttributes(self):
         try:
-            df = pd.read_excel(self.file, sheet_name=8, names=['product','sku_description','brand','vendor','category','product_segment_group','format','product_group','unit','packaging','individual_selling_unit_size','unit_of_measure','no_of_selling_units_per_case','gallons_per_case','description','item_flavor','upc_12','gtin','case_price_effective','unit_price_effective','cogs']) 
+            df = pd.read_excel(self.file, sheet_name="Prorduct - Attributes", names=['product','sku_description','brand','vendor','category','product_segment_group','format','product_group','unit','packaging','individual_selling_unit_size','unit_of_measure','no_of_selling_units_per_case','gallons_per_case','description','item_flavor','upc_12','gtin','case_price_effective','unit_price_effective','cogs']) 
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             df = df.drop(labels=0, axis=0)
@@ -149,7 +149,7 @@ class CleanProcess():
             
             # Process to save data from AOP - FCST Cases (zona-procesados)
             
-            df_cases = pd.read_excel(self.file, sheet_name=4, header=22, usecols='Q:AD', skipfooter=27, names=['pack_group','january','february','march','april','may','june','july','august','september','october','november','december','total'])
+            df_cases = pd.read_excel(self.file, sheet_name="AOP-FCST Cases 23", header=22, usecols='Q:AD', skipfooter=27, names=['pack_group','january','february','march','april','may','june','july','august','september','october','november','december','total'])
             df_cases['ingest_date'] = pd.to_datetime(self.actual_date)
             df_cases = df_cases.astype({'january': 'float'})
             df_parquet = df_cases.to_parquet(index=False)
@@ -159,7 +159,7 @@ class CleanProcess():
             
             # Process to save data from AOP - FCST GS USD (zona-procesados)
             
-            df_gs_usd = pd.read_excel(self.file, sheet_name=6, header=19, usecols='Q:AE', skipfooter=12, names=['pack_group','gs_usd_per_case','january','february','march','april','may','june','july','august','september','october','november','december','total'])
+            df_gs_usd = pd.read_excel(self.file, sheet_name="AOP-FCST GS$", header=19, usecols='Q:AE', skipfooter=12, names=['pack_group','gs_usd_per_case','january','february','march','april','may','june','july','august','september','october','november','december','total'])
             df_gs_usd['ingest_date'] = pd.to_datetime(self.actual_date)
             #print(df_gs_usd)
             df_parquet = df_gs_usd.to_parquet(index=False)
