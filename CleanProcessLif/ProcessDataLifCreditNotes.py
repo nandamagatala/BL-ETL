@@ -108,6 +108,7 @@ new_column_names = [
     'external_customer_code',
     'external_customer_description',
     'ship_to_code',
+    'invoice_row_number',
     'external_sku_code',
     'external_sku_description',
     'quantity',
@@ -127,6 +128,7 @@ schema = StructType([
     StructField('CardCode', StringType(), True),
     StructField('CardName', StringType(), True),
     StructField('ShipToCode', StringType(), True),
+    StructField('LineNum', StringType(), True),
     StructField('ItemCode', StringType(), True),
     StructField('Dscription', StringType(), True),
     StructField('Quantity', FloatType(), True),
@@ -151,7 +153,7 @@ def transformData():
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
-    log = GlobalLog('LIF.csv', 'Credit Notes', dl_connection, log_container, log_file, out_container, in_container)
+    log = GlobalLog('LIF.csv', 'Lif Credit Notes', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
