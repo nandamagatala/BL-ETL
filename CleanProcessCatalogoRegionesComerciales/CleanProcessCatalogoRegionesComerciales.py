@@ -70,7 +70,7 @@ class CleanProcess():
                 "MANDT":"mandante",
                 "REGIO":"commercial_region_code",
                 "SPRAS":"language_code",                
-                "REGION_NAME":"commercial__region_name",
+                "REGION_NAME":"commercial_region_name",
             }
             df = df.rename(columns=columns)
 
