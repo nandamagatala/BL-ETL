@@ -110,7 +110,7 @@ class CleanProcess():
 
 # COMMAND ----------
 
-new_column_names_items = [
+new_column_names_sku = [
     'external_sku_description',
     'business_unit',
     'business_segment',
@@ -132,7 +132,7 @@ new_column_names_customers = [
 
 # COMMAND ----------
 
-schema_items = StructType([
+schema_sku = StructType([
     StructField('Item', StringType(), True),
     StructField('Business Unit', StringType(), True),
     StructField('Business Segment', StringType(), True),
@@ -146,6 +146,7 @@ schema_items = StructType([
 ])
 
 schema_customers = StructType([
+    StructField('Code', StringType(), True),
     StructField('Name', StringType(), True),
     StructField('Division', StringType(), True),
     StructField('Channel', StringType(), True),
@@ -157,7 +158,9 @@ schema_customers = StructType([
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_DAILY_SALES_BIGEASY')
+    path = os.environ.get('BLOB_BASE_DAILY_SALES_USA_DICTIONARY') + os.environ.get('DIRECTORY_BIGEASY')
+    sku_directory = os.environ.get('DIRECTORY_SKU')
+    customers_directory = os.environ.get('DIRECTORY_CUSTOMERS')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -166,19 +169,18 @@ def transformData():
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
-    log = GlobalLog('Items and Customers Big Easy.xlsx', 'Items and Customers Big Easy', dl_connection, log_container, log_file, out_container, in_container)
+    log = GlobalLog('dic_bigeasy.xlsx', 'Daily Sales USA Dictionary - Big Easy', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento Items and Customers Big Easy', ignore=False)
+    log.info('Inicio de Procesamiento Daily Sales USA Dictionary - Big Easy', ignore=False)
     
     #Se configura spark
     clean_process.configureSpark()
 
-    #Se extrae, procesa y guardan los Items de Big Easy
-    df = clean_process.extractFiles(path, 'excel', schema_items, {
-        'header': True,
-        'dataAddress': "'Items'!A1"
+    #Se extrae, procesa y guardan los SKU de Big Easy
+    df = clean_process.extractFiles(path + sku_directory, 'csv', schema_sku, {
+        'header': True
     })
 
     df = df.filter(df._corrupt_record.isNull() | df.Item.isNotNull()) 
@@ -186,30 +188,39 @@ def transformData():
     # Se elimina la columna '_corrupt_record'
     df = df.drop('_corrupt_record')
 
-    df = clean_process.dfChangeColumnNames(df, new_column_names_items)   
+    df = clean_process.dfChangeColumnNames(df, new_column_names_sku)   
 
     df = clean_process.dfAddRequiredColumns(df)
+
+    df = df.select(
+        *[c for c in df.columns],
+        lit('dic_bigeasy').alias('source_name')
+    )
     
-    clean_process.saveFile(df, f'{path}items/')
+    clean_process.saveFile(df, path + sku_directory)
 
     #Se extrae, procesa y guardan los Customers de Big Easy
-    df = clean_process.extractFiles(path, 'excel', schema_customers, {
-        'header': True,
-        'dataAddress': "'Customers'!A1"
+    df = clean_process.extractFiles(path + customers_directory, 'csv', schema_customers, {
+        'header': True
     })
 
     df = df.filter(df._corrupt_record.isNull() | df.Name.isNotNull()) 
 
     # Se elimina la columna '_corrupt_record'
-    df = df.drop('_corrupt_record')
+    df = df.drop('Code', '_corrupt_record')
 
     df = clean_process.dfChangeColumnNames(df, new_column_names_customers)   
 
     df = clean_process.dfAddRequiredColumns(df)
 
-    clean_process.saveFile(df, f'{path}customers/')
+    df = df.select(
+        *[c for c in df.columns],
+        lit('dic_bigeasy').alias('source_name')
+    )
 
-    log.info('Fin de Procesamiento Items and Customers Big Easy', ignore=False)
+    clean_process.saveFile(df, path + customers_directory)
+
+    log.info('Fin de Procesamiento Daily Sales USA Dictionary - Big Easy', ignore=False)
 
 # COMMAND ----------
 
