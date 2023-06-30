@@ -107,12 +107,13 @@ class CleanProcess():
             dataframe = dataframe.set_index('MATNR').join(df_marm.set_index('MATNR'), how='inner').reset_index()
             dataframe = dataframe.set_index('MATNR').join(df_mara.set_index('MATNR'), how='inner').reset_index()
             
-            dataframe = dataframe[['MATNR', 'WERKS', 'CHARG', 'SOBKZ', 'KULAB', 'KUINS', 'KUUML', 'LAND1', 'MEINH', 'UMREZ', 'UMREN', 'MATKL', 'MTART', 'KUEIN']]
+            dataframe = dataframe[['MATNR', 'WERKS', 'CHARG', 'KUNNR', 'SOBKZ', 'KULAB', 'KUINS', 'KUUML', 'LAND1', 'MEINH', 'UMREZ', 'UMREN', 'MATKL', 'MTART', 'KUEIN']]
             
             columns = {
                 'MATNR':'sku_code'
                 ,'WERKS':'location_code'
                 ,'CHARG':'batch_number'
+                ,'KUNNR':'client_code'
                 ,'SOBKZ':'special_stock_indicatior'
                 ,'KULAB':'stock_in_units'
                 ,'KUINS':'stock_in_quality_inspection_in_units'
@@ -135,7 +136,7 @@ class CleanProcess():
             dataframe['K4'] = 'K4'
             dataframe['stock_date'] = datetime.strptime(str(date.today().year) + "/" + date.today().strftime("%m") + "/" +  date.today().strftime("%d"), '%Y/%m/%d')
             # dataframe['stock_date'] = datetime.strptime("2023/04/28", '%Y/%m/%d')
-            dataframe['stock_in_cases'] = dataframe['stock_in_units']/dataframe['umrez']*dataframe['umren']
+            dataframe['converted_stock'] = dataframe['stock_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['stock_in_quality_inspection_in_cases'] = dataframe['stock_in_quality_inspection_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['total_stock_of_all_restricted_batches_in_cases'] = dataframe['total_stock_of_all_restricted_batches_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['warehouse_code'] = np.NaN
@@ -146,7 +147,7 @@ class CleanProcess():
             dataframe['blocked_stock_returns_in_units'] = np.NaN
             dataframe['blocked_stock_returns_in_cases'] = np.NaN
             
-            dataframe = dataframe[['sku_code', 'location_code', 'warehouse_code', 'batch_number', 'measure_name', 'stock_date', 'stock_in_units', 'stock_in_cases', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases']]
+            dataframe = dataframe[['sku_code', 'location_code', 'warehouse_code', 'batch_number', 'client_code', 'measure_name', 'stock_date', 'stock_in_units', 'converted_stock', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases']]
             
             dataframe = dataframe.drop_duplicates()
             return dataframe
