@@ -117,12 +117,13 @@ class CleanProcess():
             dataframe = dataframe.set_index('MATNR').join(df_marm.set_index('MATNR'), how='inner').reset_index()
             dataframe = dataframe.set_index('MATNR').join(df_mara.set_index('MATNR'), how='inner').reset_index()
             
-            dataframe = dataframe[['MATNR', 'WERKS', 'CHARG', 'SOBKZ', 'KULAB', 'KUINS', 'KUUML', 'LAND1', 'MEINH', 'UMREZ', 'UMREN', 'MATKL', 'MTART', 'KUEIN']]
+            dataframe = dataframe[['MATNR', 'WERKS', 'CHARG', 'KUNNR', 'SOBKZ', 'KULAB', 'KUINS', 'KUUML', 'LAND1', 'MEINH', 'UMREZ', 'UMREN', 'MATKL', 'MTART', 'KUEIN']]
             
             columns = {
                 'MATNR':'sku_code'
                 ,'WERKS':'location_code'
                 ,'CHARG':'batch_number'
+                ,'KUNNR':'client_code'
                 ,'SOBKZ':'special_stock_indicatior'
                 ,'KULAB':'stock_in_units'#'labst'
                 ,'KUINS':'stock_in_quality_inspection_in_units'#'insme'
@@ -144,7 +145,7 @@ class CleanProcess():
             
             dataframe['K4'] = 'K4'
             dataframe['stock_date'] = datetime.strptime(str(pd.to_datetime(self.actual_date).year) + "/" + pd.to_datetime(self.actual_date).strftime("%m") + "/" +  pd.to_datetime(self.actual_date).strftime("%d"), '%Y/%m/%d')
-            dataframe['stock_in_cases'] = dataframe['stock_in_units']/dataframe['umrez']*dataframe['umren']
+            dataframe['converted_stock'] = dataframe['stock_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['stock_in_quality_inspection_in_cases'] = dataframe['stock_in_quality_inspection_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['total_stock_of_all_restricted_batches_in_cases'] = dataframe['total_stock_of_all_restricted_batches_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['warehouse_code'] = np.NaN
@@ -155,7 +156,7 @@ class CleanProcess():
             dataframe['blocked_stock_returns_in_units'] = np.NaN#retme
             dataframe['blocked_stock_returns_in_cases'] = np.NaN#retme
             
-            dataframe = dataframe[['sku_code', 'location_code', 'warehouse_code', 'batch_number', 'measure_name', 'stock_date', 'stock_in_units', 'stock_in_cases', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases']]
+            dataframe = dataframe[['sku_code', 'location_code', 'warehouse_code', 'batch_number', 'client_code', 'measure_name', 'stock_date', 'stock_in_units', 'converted_stock', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases']]
             
             dataframe = dataframe.drop_duplicates()
             return dataframe
@@ -204,8 +205,8 @@ def transformData(current_date):
 
 # COMMAND ----------
 
-actual_date = pd.to_datetime('2022/4/1')
-while actual_date < pd.to_datetime('2022/5/1'):
+actual_date = pd.to_datetime('2023/6/21')
+while actual_date < pd.to_datetime('2023/6/23'):
     transformData(actual_date)
     print("========================================",actual_date,"========================================")
     actual_date = actual_date + timedelta(days=1)
