@@ -110,40 +110,8 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
-            
-    def processRegionData(self, path_region):
-        try:
-            self.extractFile(path_region)
-            df_raw = pd.read_parquet(self.file)
-            df_all = df_raw[["SPRAS", "LAND1", "BLAND", "BEZEI"]]
 
-            df_all['prioridad'] = [2 if i == 'S' else (1 if i == 'E' else 0) for i in df_all['SPRAS']]
-
-            df_all = df_all.sort_values(by=['prioridad'], ascending=False)
-            
-            df = df_all.drop_duplicates(subset=['LAND1', 'BLAND'])
-            
-            del df['prioridad']
-            
-            df.reset_index(drop=True)
-
-            df = df[["LAND1", "BLAND", "BEZEI"]]
-            
-            columns = {
-                "LAND1":"LAND1",
-                "BLAND":"REGIO",
-                "BEZEI":"BEZEI",
-            }
-            
-            df = df.rename(columns=columns)
-
-            return df
-
-        except Exception as e:
-            self.globallog.error(
-                f'Error al procesar catálogo de centros en el área de region', optExcInfo=sys.exc_info())
-            
-    def processData(self, path_region):
+    def processData(self):
         try:
             df_raw = pd.read_parquet(self.file)
             df_all = df_raw[["WERKS", "NAME1", "NAME2", "BWKEY", "ORT01", "LAND1", "REGIO", "COUNC", "CITYC", "ADRNR", "SPRAS", "KUNNR", "LIFNR", "FABKL", "STRAS", "PSTLZ", "EKORG", "VKORG", "VTWEG", "SPART", "LET01", "LET02", "LET03", "TXNAM_MA1", "TXNAM_MA2", "TXNAM_MA3", "BETOL", "VSTEL"]]
@@ -158,10 +126,7 @@ class CleanProcess():
             
             df.reset_index(drop=True)
             
-            df_region = self.processRegionData(path_region)
-            df = df.merge(df_region, on=['LAND1', 'REGIO'], how='left')
-            df = df[["WERKS", "NAME1", "NAME2", "BWKEY", "ORT01", "LAND1", "REGIO", "BEZEI", "COUNC", "CITYC", "ADRNR", "SPRAS", "KUNNR", "LIFNR", "FABKL", "STRAS", "PSTLZ", "EKORG", "VKORG", "VTWEG", "SPART", "LET01", "LET02", "LET03", "TXNAM_MA1", "TXNAM_MA2", "TXNAM_MA3", "BETOL", "VSTEL"]]  
-
+            
             columns = {
                 "WERKS":"location_code",
                 "NAME1":"location_name",
@@ -169,8 +134,7 @@ class CleanProcess():
                 "BWKEY":"valuation_area",
                 "ORT01":"city",
                 "LAND1":"country_code",
-                "REGIO":"location_region_code",
-                "BEZEI":"location_region_description",
+                "REGIO":"region_code",
                 "COUNC":"county_code",
                 "CITYC":"municipal_code",
                 "ADRNR":"address",
@@ -215,7 +179,6 @@ class CleanProcess():
 def transformData():
     path_apex = os.environ.get('BLOB_BASE_CATALOGO_CENTROS_APEX')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_CENTROS_BELIV')
-    path_region = os.environ.get('BLOB_BASE_CATALOGO_REGIONES')
     dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
     dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
@@ -224,14 +187,13 @@ def transformData():
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file_apex = in_container + '/' + path_apex + 'bf_t001w.parquet'
-    path_file_region = in_container + '/' + path_region + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/T005U.parquet' 
     log = GlobalLog('bf_t001w.parquet', actual_date, 'Catálogo de centros', dl_connection_data, log_container, log_file)
 
     clean_process = CleanProcess(path_apex, path_data, dl_connection_apex, dl_connection_data, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento catálogo de centros', ignore=False)
     clean_process.extractFile(path_file_apex)
-    clean_process.processData(path_file_region)
+    clean_process.processData()
     log.info('Fin de Procesamiento catálogo de centros', ignore=False)
 
 # COMMAND ----------
