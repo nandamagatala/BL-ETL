@@ -859,8 +859,8 @@ lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER
 for file in lista:
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    #df_nocbc = main(file,lecture)
-    #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -885,7 +885,7 @@ for file in lista:
 
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='CSV')
 for file in lista:
-    if ('VTACLIENTE' in file): #or ('reporte_de_ventas_impadoel' in blob.name):
+    if ('VTACLIENTE' in file):
         print('________   ' + file+ '   ________')
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
         df_nocbc = main(file,lecture)
