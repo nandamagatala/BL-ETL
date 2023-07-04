@@ -127,6 +127,8 @@ class CleanProcess():
             responses = json.loads(self.file_responses.getvalue().decode())
             for p in detail['pages']:
                 for q in p['questions']:
+                    if 'heading' not in q['headings'][0]:
+                        continue
                     heading = re.sub(r"<.*?>", "", q['headings'][0]['heading'])
                     if 'answers' not in q:
                         continue
