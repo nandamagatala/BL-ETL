@@ -66,11 +66,9 @@ current_date = datetime.now().strftime("%Y-%m-%d")
 def main(lecture):
     lecture = lecture.rename(columns={'Código de cliente principal':'client_code_principal',
                                       'Código de cliente alternativo':'client_code_alternative',
-                                      'Codigo de pais':'country_code',
                                       'Razón de alternativa':'alternative_reason'})
     lecture['client_code_principal'] = lecture['client_code_principal'].str.upper()
     lecture['client_code_alternative'] = lecture['client_code_alternative'].str.upper()
-    lecture['country_code'] = lecture['country_code'].str.upper()
     for col in lecture.columns:
         if lecture[col].dtype == 'object':
             lecture[col] = lecture[col].str.strip()
