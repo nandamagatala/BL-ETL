@@ -19,7 +19,7 @@ import sys
 from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date
+from pyspark.sql.functions import lit, year, to_date, when
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
@@ -435,6 +435,19 @@ def transformData():
 
     if df:
         df = clean_process.dfLowerColumnNames(df)
+        
+        # Se agrega la columna calculada product_universe
+        df = df.select(
+            when(df.positioning_group.isin(
+                ['NATURAL - STANDARDS', 'SPECIALTY NATURAL', 'NATURALLY PERCEIVED', 'CONVENTIONAL NATURAL']
+                ), 'NPI')
+            .when(df.positioning_group.isin(
+                ['SPECIALTY GOURMET', 'SPECIALTY CONVENTIONAL', 'CONVENTIONAL FUNCTIONAL', 'CONVENTIONAL NATURAL PERCEIVED']
+                ), 'HWI')
+            .otherwise('TPL').alias('product_universe'),
+            *[c for c in df.columns]
+        )
+
         df = clean_process.dfAddRequiredColumns(df, 'latest_week')
         clean_process.saveFile(df, path)
     else:
