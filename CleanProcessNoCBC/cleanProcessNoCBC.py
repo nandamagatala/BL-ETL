@@ -84,11 +84,6 @@ except Exception as e:
 
 # COMMAND ----------
 
-# MAGIC %md
-# MAGIC # Definiciones de nombres y tipos
-
-# COMMAND ----------
-
 diccionario_refresco={
     'Report Date':['report_date','date'],                       # report_date         # Exist
     'Distributor':['distributor',str],                          # distributor         # Exist
@@ -218,42 +213,53 @@ diccionario_impadoel_historico={
 }
 
 diccionario_impadoel={
-    'report_date':['report_date','date'],              # report_date          # New
-    'distributor':['distributor',str],                 # distributor          # New
-    'company':['company',str],                         # company              # Exist
-    'NO. CLIENTE':['client_code',str],                 # client_code          # Exist
-    'NBR. CLIENTE':['client_name',str],                # client_name          # Exist
-    # Ubicación                                        # address_client       # NotExist
-    # Canal                                            # channel              # NotExist
-    "ARTICULO"    :['external_sku',str],               # sku                  # Exist
-    'DESCRIPCION':['external_sku_description',str],    # sku_description      # Exist
-    # Extensión de marca                               # category             # NotExist
-    'NBR MARCA':['brand',str],                         # brand                # Exist
-    # Tamaño (ml)                                      # brand_extension      # NotExist
-    # Empaque                                          # ml_per_unit          # NotExist
-    # Sabor                                            # package              # NotExist
-    # Flavor                                           # flavor               # NotExist
-    'VENTA REAL(U)':['sales_units',float],             # sales_units          # Exist
-    # Unidades por caja                                # units_per_box        # NotExist
-    # Sales Cases                                      # sales_cases          # NotExist
-    'VENTA REAL($)':['sales',float],                   # sales                # Exist
-    'sales_date':['sales_date','date'],                # sales_date           # Exist
-    # Dias hábiles                                     # days_available       # NotExist
-    # Dias transcurridos                               # days_passed          # NotExist
-    # Nuevos                                           #
-    "CIA"            :['cia',str],                     # New
-    "MARCA"          :['marca',str],                   # New
-    "VENDEDOR"       :['vendedor',str],                # New
-    "NBR. VENDEDOR"  :['nbr_vendedor',str],            # New
-    "VENTA NETA(U)"  :['venta_neta_u',str],            # New
-    "VENTA NETA($)"  :['venta_neta_d',str],            # New
-    "VENTA BRUTA(U)" :['venta_bruta_u',str],           # New
-    "VENTA BRUTA($)" :['venta_bruta_d',str],           # New
-    "IMPA OFERTA(U)" :['impa_oferta_u',str],           # New
-    "PROVE OFERTA(U)":['prove_oferta_u',str],          # New
-    "DESCTO PROVE(U)":['descto_prove_u',str],          # New
-    "DESCTO PROVE(%)":['descto_prove_p',str],          # New
-    "NOMBRE_CIA"     :["cia_name",str]                 # New
+    'report_date':['report_date','date'],               # report_date          # New
+    'distributor':['distributor',str],                  # distributor          # New
+    'company':['company',str],                          # company              # Exist
+    'NO. CLIENTE':['client_code',str],                  # client_code          # Exist
+    'NBR. CLIENTE':['client_name',str],                 # client_name          # Exist
+    # Ubicación                                         # address_client       # NotExist
+    # Canal                                             # channel              # NotExist
+    #"ARTICULO"   :['external_sku',str],                # sku                  # Exist
+    'ARTICULO':['external_sku_description',str],        # sku_description      # Exist
+    # Extensión de marca                                # category             # NotExist
+    'NBR MARCA':['brand',str],                          # brand                # Exist
+    # Tamaño (ml)                                       # brand_extension      # NotExist
+    # Empaque                                           # ml_per_unit          # NotExist
+    # Sabor                                             # package              # NotExist
+    # Flavor                                            # flavor               # NotExist
+    'VENTA REAL(U)':['sales_units',float],              # sales_units          # Exist
+    # Unidades por caja                                 # units_per_box        # NotExist
+    # Sales Cases                                       # sales_cases          # NotExist
+    'VENTA REAL($)':['sales',float],                    # sales                # Exist
+    'sales_date':['sales_date','date'],                 # sales_date           # Exist
+    # Dias hábiles                                      # days_available       # NotExist
+    # Dias transcurridos                                # days_passed          # NotExist
+    # Nuevos                                            #
+    "CIA"             :['cia',str],                     # New
+    "MARCA"           :['marca',str],                   # New
+    "VENDEDOR"        :['vendedor',str],                # New
+    "NBR. VENDEDOR"   :['nbr_vendedor',str],            # New
+    "VENTA NETA(U)"   :['venta_neta_u',str],            # New
+    "VENTA NETA($)"   :['venta_neta_d',str],            # New
+    "VENTA BRUTA(U)"  :['venta_bruta_u',str],           # New
+    "VENTA BRUTA($)"  :['venta_bruta_d',str],           # New
+    "IMPA OFERTA(U)"  :['impa_oferta_u',str],           # New
+    "PROVE OFERTA(U)" :['prove_oferta_u',str],          # New
+    "DESCTO PROVE(U)" :['descto_prove_u',str],          # New
+    "DESCTO PROVE(%)" :['descto_prove_p',str],          # New
+    "NOMBRE_CIA"      :["cia_name",str],                # New
+    "ANIO"            :["year",str],                    # New
+    "MES"             :["month",str],                   # New
+    "RUC"             :["ruc",str],                     # New
+    "UPC"             :["upc",str],                     # New
+    "EAN"             :["ean",str],                     # New
+    'AREA'            :['address_client',str],          # area               # New
+    'NO CLIENTE'      :['client_code',str],             # client_code        # New
+    'CLIENTE'         :['client_name',str],             # client_name        # New
+    'SUCURSAL CLIENTE':['client_office',str],           # client_branch      # New
+    'TIPO CLIENTE'    :['client_type',str],             # client_type        # New
+    'NO ARTI IMPA'    :['external_sku',str],            # external_skuv      # New
 }
 
 diccionario_feduro={
@@ -336,9 +342,9 @@ diccionario_islena={
 
 diccionario_diccionario={
     "sku"                        :["internal_sku",str],
-    "codigo_sku_externo"         :["external_sku",str], #sku
+    "codigo_sku_externo"         :["external_sku",str],             # sku
     "distribuidor"               :["external_distributor",str],
-    "descripcion_sku_externo"    :["external_sku_description",str], #sku_description
+    "descripcion_sku_externo"    :["external_sku_description",str], # sku_description
     "descripcion_sku"            :["internal_sku_description",str],
     "categoria"                  :["internal_category",str],
     "marca"                      :["internal_brand",str],
@@ -348,6 +354,11 @@ diccionario_diccionario={
     "unidades_caja"              :["internal_units_per_box",float],
     "relacion"                   :["relation",float]
 }
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC # Definiciones de nombres y tipos
 
 # COMMAND ----------
 
@@ -466,7 +477,6 @@ def limpieza_corripio(df_general):
             df_general.iloc[i,1] = canal
         else:
             canal=df_general.iloc[i,1]
-
 
     if str(df_general.iloc[IY,-1]).strip().lower() == 'total':
         df_tabla=resetNameIndex(df_general.iloc[IY:-2,:-1])
@@ -661,6 +671,7 @@ class No_CBC:
         df_general = pd.DataFrame([])
         try:
             try:
+                # Se limpian los distribuidores con las funciones especificas para cada uno
                 file=dataframeO
                 if nombre_fuente=='corripio':
                     file=limpieza_corripio(file)
@@ -687,8 +698,7 @@ class No_CBC:
                     file['REFERENCIA'] = file['REFERENCIA'].astype(str)
                     file['REFERENCIA'] = file['REFERENCIA'].str.replace('.0', '')
                 if nombre_fuente=='corripio':
-                    current_date = datetime.now().strftime('%Y%m%d')
-                    file=self.agregar_columnas_especifico(file,'report_date',current_date)
+                    file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','CORRIPIO')
                     file=self.agregar_columnas_especifico(file,'company','CORRIPIO')
                 if nombre_fuente=='kasim':
@@ -704,23 +714,23 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
                     file=self.agregar_columnas_especifico(file,'company','FEDURO')
                 if nombre_fuente=='impadoel' and 'historico' not in filename:
-                    fecha=filename.split('_')[-1].split('.')[0].replace('-','/')
-                    fecha=fecha.replace('impadoel','')
-                    file=self.agregar_columnas_especifico(file,'report_date',fecha)
-                    file=self.agregar_columnas_especifico(file,'sales_date',fecha)
+                    #fecha=filename.split('_')[-1].split('.')[0].replace('-','/')
+                    #fecha=fecha.replace('impadoel','')
+                    file=self.agregar_columnas_especifico(file,'report_date',pathDate)
+                    file["sales_date"] = "01/" + file["MES"].astype(str) + "/" + file["ANIO"].astype(str)
+                    file["sales_date"] = pd.to_datetime(file["sales_date"], format="%d/%m/%Y")
                     file=self.agregar_columnas_especifico(file,'distributor','IMPA DOEL')
                     file=self.agregar_columnas_especifico(file,'company','IMPA DOEL')
                 if nombre_fuente =='refresco':
                     file=file.dropna(subset=['Billing doc. date'])
                     file=self.agregar_columnas_especifico(file,'company','REFRESCO')
                 if nombre_fuente =='islena':
-                    current_date = datetime.now().strftime('%Y%m%d')
                     file.rename(columns={'Venta Unidades':'Venta Unidad'},inplace=True)
                     if "Descripcion" not in file.columns:
                         file.columns = file.iloc[0]
                         file = file.iloc[1:]
                         file.reset_index(drop=True, inplace=True)
-                    file=self.agregar_columnas_especifico(file,'report_date',current_date)
+                    file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','ISLEÑA')
                     file=self.agregar_columnas_especifico(file,'company','ISLEÑA')
                     file['Mes']=file['Mes'].str.strip()
@@ -728,6 +738,9 @@ class No_CBC:
                     for i in meses.keys():
                         file['Mes']=file['Mes'].replace(i,meses[i])
                     file['sales_date'] = pd.to_datetime(file['Año'].astype(str) + file['Mes'], format='%Y%B')
+                # Una vez realizada la funcion especifica de cada uno
+                # Se renombran las columnas declaradas en el diccionario
+                # Tambien se convierten a los tipos de datos
                 for j in file.columns.to_list():
                     try:
                         new_name=diccionario_columnas[j][0]
@@ -739,8 +752,8 @@ class No_CBC:
                                     file[new_name]=pd.to_datetime(file[new_name],format='%d/%m/%Y')
                                 except:
                                     file[new_name]=pd.to_datetime(file[new_name])
-                            if nombre_fuente=='impadoel' and 'historico' not in filename:
-                                file[new_name]=pd.to_datetime(file[new_name], format='%d/%m/%Y')
+                            #if nombre_fuente=='impadoel' and 'historico' not in filename:
+                            #    file[new_name]=pd.to_datetime(file[new_name], format='%d/%m/%Y')
                             if nombre_fuente=='transmundi' and new_name=='report_date' and 'historico' not in filename:
                                 file[new_name]=pd.to_datetime(file[new_name], format='%d-%m-%Y')
                             file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce')
@@ -750,11 +763,13 @@ class No_CBC:
                         #print(file)
                         print(f"Error en limpieza de columna {j}")
                         print(f"Error {e}")
+                # Al terminar de converitr las columnas se pasan a mayusculas las siguientes columnas:
                 if 'external_sku_description' in file.columns.to_list():
                     file['external_sku_description']=file['external_sku_description'].str.upper()
                 if 'distributor' in file.columns.to_list():
                     file['company']=file['company'].str.upper()
                     file['distributor']=file['distributor'].str.upper()
+                # Tambien se aplica un strip a las columnas strings
                 for j in file.columns.to_list():
                     if file[j].dtype=='object':
                         file[j]=file[j].str.strip()
@@ -782,14 +797,17 @@ def metadata_path(str_path):
 	sourceOrigin=splitInput[2]
 	return inputPath,sourceOrigin,file_name
 
-
+# Función encargada de la limpieza de los archivos
 def main(filename,df_entrada,fechaPath=None):
+    # obtiene los datos del origen, como la fecha del archivo a travez del path y el nombre del distribuidor
     outputPath,sourceOrigin,file_name=metadata_path(filename)
+    # Verificar que el archivo traiga datos sino devuelve None
     try:
         print('Entrada shape: '+ str(df_entrada.shape))
     except:
         return None,pd.DataFrame([]),None
 
+    # Se asigna un diccionario relacionado con el distribuidor de origen, estos diccionarios estan declarados arriba
     flagDiccionary=True
     if sourceOrigin == 'corripio':
         diccionario=diccionario_corripio
@@ -821,8 +839,10 @@ def main(filename,df_entrada,fechaPath=None):
     elif sourceOrigin == 'diccionario':
         diccionario=diccionario_diccionario
 
+    # Se realiza una limpieza pocamente diferente para el diccionario
     if flagDiccionary:
         limpieza=No_CBC()
+        # Llama a la clase de limpieza
         df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name,fechaPath)
         print('salida shape : '+ str(df_nocbc.shape))
         print('outputPath: '+'zona-procesados/'+ str(filename))
@@ -846,7 +866,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=5
+Dias=0
 
 # COMMAND ----------
 
@@ -857,9 +877,10 @@ Dias=5
 
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.corripio,extension='xlsx')
 for file in lista:
+    pathDate=pd.to_datetime(file.replace(settings.corripio,'')[:10])
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    df_nocbc = main(file,lecture)
+    df_nocbc = main(file,lecture,pathDate)
     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
@@ -883,13 +904,16 @@ for file in lista:
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='CSV')
+Dias=1
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='csv')
 for file in lista:
-    if ('VTACLIENTE' in file):
+    if ('vtaclientevendedorubicacion' in file):
+        fechaPath=pd.to_datetime(file.replace(settings.impadoel,'')[:10])
         print('________   ' + file+ '   ________')
-        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-        df_nocbc = main(file,lecture)
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="latin1")
+        df_nocbc = main(file,lecture,fechaPath)
         azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+Dias=0
 
 # COMMAND ----------
 
@@ -998,9 +1022,10 @@ for file in lista:
 
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.islena,extension='xlsx')
 for file in lista:
+    fechaPath=pd.to_datetime(file.replace(settings.islena,'')[:10])
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    df_nocbc = main(file,lecture)
+    df_nocbc = main(file,lecture,fechaPath)
     df_nocbc['diff'] = (df_nocbc['sales_units']/12 - df_nocbc['sales_cases']).round(0)
     print(df_nocbc[df_nocbc['diff'] != 0])
     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
@@ -1034,10 +1059,10 @@ for file in lista:
 lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='xlsx',historical=True)
 for file in lista:
     print('________   ' + file+ '   ________')
-    #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    #lecture["company"]=lecture["distribuidor"]
-    #df_nocbc = main(file,lecture)
-    #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    lecture["company"]=lecture["distribuidor"]
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

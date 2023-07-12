@@ -58,7 +58,12 @@ class AzureConnection:
                         if sheet_name is None:
                             dataF=pd.read_excel(f)
                         else:
-                            dataF=pd.read_excel(f,sheet_name=sheet_name,engine='openpyxl')
+                            if sheet_name.isnumeric():
+                                sheet_name=int(sheet_name)
+                                sheet_names=pd.ExcelFile(f).sheet_names
+                                if sheet_name < len(sheet_names):
+                                    sheet_name=sheet_names[sheet_name]
+                                dataF=pd.read_excel(f,sheet_name=sheet_name,engine='openpyxl')
                     if tipo == 'csv':
                         try:
                             csv=f.getvalue().decode('utf-8')
