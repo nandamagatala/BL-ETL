@@ -84,6 +84,7 @@ except Exception as e:
 
 # COMMAND ----------
 
+
 diccionario_refresco={
     'Report Date':['report_date','date'],                       # report_date         # Exist
     'Distributor':['distributor',str],                          # distributor         # Exist
@@ -236,28 +237,28 @@ diccionario_impadoel={
     # Dias hábiles                                      # days_available       # NotExist
     # Dias transcurridos                                # days_passed          # NotExist
     # Nuevos                                            #
-    "CIA"             :['cia',str],                     # New
-    "MARCA"           :['marca',str],                   # New
-    "VENDEDOR"        :['vendedor',str],                # New
-    "NBR. VENDEDOR"   :['nbr_vendedor',str],            # New
-    "VENTA NETA(U)"   :['venta_neta_u',str],            # New
-    "VENTA NETA($)"   :['venta_neta_d',str],            # New
-    "VENTA BRUTA(U)"  :['venta_bruta_u',str],           # New
-    "VENTA BRUTA($)"  :['venta_bruta_d',str],           # New
-    "IMPA OFERTA(U)"  :['impa_oferta_u',str],           # New
-    "PROVE OFERTA(U)" :['prove_oferta_u',str],          # New
-    "DESCTO PROVE(U)" :['descto_prove_u',str],          # New
-    "DESCTO PROVE(%)" :['descto_prove_p',str],          # New
-    "NOMBRE_CIA"      :["cia_name",str],                # New
-    "ANIO"            :["year",str],                    # New
-    "MES"             :["month",str],                   # New
-    "RUC"             :["ruc",str],                     # New
-    "UPC"             :["upc",str],                     # New
-    "EAN"             :["ean",str],                     # New
-    'AREA'            :['address_client',str],          # area               # New
+    'CIA'             :['cia',str],                     # New
+    'MARCA'           :['marca',str],                   # New
+    'VENDEDOR'        :['vendedor',str],                # New
+    'NBR. VENDEDOR'   :['nbr_vendedor',str],            # New
+    'VENTA NETA(U)'   :['venta_neta_u',str],            # New
+    'VENTA NETA($)'   :['venta_neta_d',str],            # New
+    'VENTA BRUTA(U)'  :['venta_bruta_u',str],           # New
+    'VENTA BRUTA($)'  :['venta_bruta_d',str],           # New
+    'IMPA OFERTA(U)'  :['impa_oferta_u',str],           # New
+    'PROVE OFERTA(U)' :['prove_oferta_u',str],          # New
+    'DESCTO PROVE(U)' :['descto_prove_u',str],          # New
+    'DESCTO PROVE(%)' :['descto_prove_p',str],          # New
+    'NOMBRE_CIA'      :['cia_name',str],                # New
+    'ANIO'            :['year',str],                    # New
+    'MES'             :['month',str],                   # New
+    'RUC'             :['ruc',str],                     # New
+    'UPC'             :['upc',str],                     # New
+    'EAN'             :['ean',str],                     # New
+    'AREA'            :['area',str],                    # area               # New
+    'SUCURSAL CLIENTE':['client_office',str],           # client_branch      # New
     'NO CLIENTE'      :['client_code',str],             # client_code        # New
     'CLIENTE'         :['client_name',str],             # client_name        # New
-    'SUCURSAL CLIENTE':['client_office',str],           # client_branch      # New
     'TIPO CLIENTE'    :['client_type',str],             # client_type        # New
     'NO ARTI IMPA'    :['external_sku',str],            # external_skuv      # New
 }
@@ -341,18 +342,18 @@ diccionario_islena={
 
 
 diccionario_diccionario={
-    "sku"                        :["internal_sku",str],
-    "codigo_sku_externo"         :["external_sku",str],             # sku
-    "distribuidor"               :["external_distributor",str],
-    "descripcion_sku_externo"    :["external_sku_description",str], # sku_description
-    "descripcion_sku"            :["internal_sku_description",str],
-    "categoria"                  :["internal_category",str],
-    "marca"                      :["internal_brand",str],
-    "tamano_ml"                  :["internal_ml_per_unit",str],
-    "empaque"                    :["internal_package",str],
-    "sabor"                      :["internal_flavor",str],
-    "unidades_caja"              :["internal_units_per_box",float],
-    "relacion"                   :["relation",float]
+    'sku'                        :['internal_sku',str],
+    'codigo_sku_externo'         :['external_sku',str],             # sku
+    'distribuidor'               :['external_distributor',str],
+    'descripcion_sku_externo'    :['external_sku_description',str], # sku_description
+    'descripcion_sku'            :['internal_sku_description',str],
+    'categoria'                  :['internal_category',str],
+    'marca'                      :['internal_brand',str],
+    'tamano_ml'                  :['internal_ml_per_unit',str],
+    'empaque'                    :['internal_package',str],
+    'sabor'                      :['internal_flavor',str],
+    'unidades_caja'              :['internal_units_per_box',float],
+    'relacion'                   :['relation',float]
 }
 
 # COMMAND ----------
@@ -866,7 +867,12 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=0
+Dias=5
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Distribuidores
 
 # COMMAND ----------
 
@@ -904,7 +910,6 @@ for file in lista:
 
 # COMMAND ----------
 
-Dias=1
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='csv')
 for file in lista:
     if ('vtaclientevendedorubicacion' in file):
@@ -913,7 +918,6 @@ for file in lista:
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="latin1")
         df_nocbc = main(file,lecture,fechaPath)
         azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
-Dias=0
 
 # COMMAND ----------
 
@@ -1059,10 +1063,10 @@ for file in lista:
 lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='xlsx',historical=True)
 for file in lista:
     print('________   ' + file+ '   ________')
-    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    lecture["company"]=lecture["distribuidor"]
-    df_nocbc = main(file,lecture)
-    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    #lecture["company"]=lecture["distribuidor"]
+    #df_nocbc = main(file,lecture)
+    #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -1131,12 +1135,54 @@ lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_N
 file = [x for x in lista if 'diccionario_clientes' in x][0]
 print('________   ' + file+ '   ________')
 diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-
 diccionarioCode = diccionarioCode.rename(columns={'Distributor':'distributor_dict','Company':'company_dict','client_code':'client_code_company'})
+
 diccionarioCode = diccionarioCode.dropna(subset=['client_code_company'])
 diccionarioCode['distributor_dict'] = diccionarioCode['distributor_dict'].str.upper()
 diccionarioCode['company_dict'] = diccionarioCode['company_dict'].str.upper()
 diccionarioCode['client_code_company'] = diccionarioCode['client_code_company'].astype(int)
+for col in diccionarioCode.columns:
+    if diccionarioCode[col].dtype == 'object':
+        diccionarioCode[col] = diccionarioCode[col].str.strip()
+print('salida shape : '+ str(diccionarioCode.shape))
+print('outputPath: '+'zona-procesados/'+ str(file))
+azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Diccionario Canales
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
+file = [x for x in lista if 'diccionario_canales' in x][0]
+print('________   ' + file+ '   ________')
+diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+diccionarioCode['external_client_code']=diccionarioCode['external_client_code'].astype(str)
+diccionarioCode['distributor'] = diccionarioCode['distributor'].str.upper()
+diccionarioCode = diccionarioCode.rename(columns={'distributor':'distributor_channel','external_client_code':'external_client_code_channel'})
+for col in diccionarioCode.columns:
+    if diccionarioCode[col].dtype == 'object':
+        diccionarioCode[col] = diccionarioCode[col].str.strip()
+diccionarioCode = diccionarioCode.drop_duplicates(subset=['distributor_channel','external_client_code_channel'], keep='first')
+print('salida shape : '+ str(diccionarioCode.shape))
+print('outputPath: '+'zona-procesados/'+ str(file))
+azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Diccionario Regiones
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
+file = [x for x in lista if 'diccionario_regiones' in x][0]
+print('________   ' + file+ '   ________')
+diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+diccionarioCode['distributor'] = diccionarioCode['distributor'].str.upper()
+diccionarioCode = diccionarioCode.rename(columns={'distributor':'distributor_region','area':'area_region','region':'address_client'})
 for col in diccionarioCode.columns:
     if diccionarioCode[col].dtype == 'object':
         diccionarioCode[col] = diccionarioCode[col].str.strip()
