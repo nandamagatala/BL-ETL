@@ -1192,4 +1192,24 @@ azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace
 
 # COMMAND ----------
 
+# MAGIC %md
+# MAGIC ### Diccionario Divisas
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
+file = [x for x in lista if 'diccionario_divisas' in x][0]
+print('________   ' + file+ '   ________')
+diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+diccionarioCode['distributor'] = diccionarioCode['distributor'].str.upper()
+diccionarioCode = diccionarioCode.rename(columns={'distributor':'distributor_currency','moneda':'currency'})
+for col in diccionarioCode.columns:
+    if diccionarioCode[col].dtype == 'object':
+        diccionarioCode[col] = diccionarioCode[col].str.strip()
+print('salida shape : '+ str(diccionarioCode.shape))
+print('outputPath: '+'zona-procesados/'+ str(file))
+azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
 GLOBALLOG.info(msg='Fin de procesamiento No CBC',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
