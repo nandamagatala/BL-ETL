@@ -42,11 +42,13 @@ class Settings():
     LOG_FILE     =  os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
-    diccionario =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
-    transmundi  =f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
-    impadoel    =f"{DIRECCION_ALMACENAMIENTO}/impadoel/"
-    feduro      =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
-    iberia      =f"{DIRECCION_ALMACENAMIENTO}/iberia/"
+    DIRECCION_ALMACENAMIENTO_INV= "no_cbc/reporte_de_inventarios"
+    diccionario         =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
+    transmundi          =f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
+    impadoel            =f"{DIRECCION_ALMACENAMIENTO}/impadoel/"
+    feduro              =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
+    iberia              =f"{DIRECCION_ALMACENAMIENTO}/iberia/"
+    kasim               =f"{DIRECCION_ALMACENAMIENTO_INV}/kasim/"
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
@@ -92,25 +94,25 @@ diccionario_feduro={
     'CODIGO'         :['external_sku',str],              # sku                 # Exist
     'DESCRIPCION'    :['external_sku_description',str],  # sku_description     # Exist
     'CBAR'           :['codigo_barras',str],             # brand               # Exist
-    'IMUMPR0'        :['categoria_producto',str],        # sales_units         # Exist
-    'CR'             :['cases',float],                   # sales               # Exist
-    'inventory_date' :['inventory_date','date'],         # sales_date          # Exist
+    'IMUMPR0'        :['categoria_producto',str],        # category_prduct     # Exist
+    'CR'             :['cases',float],                   # cases               # Exist
+    'inventory_date' :['inventory_date','date'],         # inventory_date      # Exist
     'level'          :['level',str],                     # level               # Exist
     'bodega'         :['warehouse',str],                 # warehouse           # Exist
-    'year'           :['year',int],                      # year                 # New
+    'year'           :['year',int],                      # year                # New
 }
 
 diccionario_impadoel={
-    'report_date'    :['report_date','date'],            # report_date          # New
-    'distributor'    :['distributor',str],               # distributor          # New
-    'cases'          :['cases',str],                     # cases                # Exist
-    'company'        :['company',str],                   # company              # Exist
-    'bodega'         :['warehouse',str],                 # warehouse            # Exist
-    'level'          :['level',str],                     # level                # Exist
-    'ARTICULO'       :['external_sku',str],              # sku                  # Exist
-    'DESCRIPCION.1'  :['external_sku_description',str],  # sku_description      # Exist
-    'inventory_date' :['inventory_date','date'],         # sales_date           # Exist
-    'year'           :['year',int],                      # year                 # New
+    'report_date'     :['report_date','date'],            # report_date          # New
+    'distributor'     :['distributor',str],               # distributor          # New
+    'cases'           :['cases',float],                   # cases                # Exist
+    'company'         :['company',str],                   # company              # Exist
+    'bodega'          :['warehouse',str],                 # warehouse            # Exist
+    'level'           :['level',str],                     # level                # Exist
+    'NO ARTI IMPADOEL':['external_sku',str],              # sku                  # Exist
+    'DESCRIPCION'     :['external_sku_description',str],  # sku_description      # Exist
+    'inventory_date'  :['inventory_date','date'],         # inventory_date       # Exist
+    'year'            :['year',int],                      # year                 # New
 }
 
 diccionario_transmundi={
@@ -120,8 +122,8 @@ diccionario_transmundi={
     'bodega'         :['warehouse',str],                # warehouse          # Exist
     'REFERENCIA'     :['external_sku',str],             # sku                # Exist
     'DESCRIPCION'    :['external_sku_description',str], # sku_description    # Exist
-    'cases'          :['cases',float],                  # sales_cases        # Exist
-    'inventory_date' :['inventory_date','date'],        # sales_date         # Exist
+    'cases'          :['cases',float],                  # inventory_cases    # Exist
+    'inventory_date' :['inventory_date','date'],        # inventory_date     # Exist
     'level'          :['level',str],                    # level              # Exist
     'year'           :['year',int],                     # year               # New
 }
@@ -129,14 +131,40 @@ diccionario_transmundi={
 diccionario_iberia={
     'report_date'     :['report_date','date'],           # report_date       # Exist
     'distributor'     :['distributor',str],              # distributor       # Exist
-    'Month Inventory' :['cases',float],                  # sales             # Exist
+    'Month Inventory' :['cases',float],                  # cases             # Exist
     'Company'         :['company',str],                  # company           # Exist
-    'Code'            :['external_sku',str],             # sales_units       # Exist
-    'Description'     :['external_sku_description',str], # sales_units       # Exist
-    'SalesDate'       :['inventory_date','date'],        # sales_date        # Exist
+    'Code'            :['external_sku',str],             # inventory_units   # Exist
+    'Description'     :['external_sku_description',str], # inventory_units   # Exist
+    'InventoryDate'   :['inventory_date','date'],        # inventory_date    # Exist
     'bodega'          :['warehouse',str],                # warehouse         # Exist
     'level'           :['level',str],                    # level             # Exist
     'year'            :['year',int],                     # year              # New
+}
+
+diccionario_kasim={
+    'report_date'           :['report_date','date'],           # report_date                # Exist
+    'distributor'           :['distributor',str],              # distributor                # Exist
+    'company'               :['company',str],                  # company                    # Exist
+    'warehouse'             :['warehouse',str],                # warehouse                  # Exist
+    'sku_externo'           :['external_sku',str],             # external_sku               # Exist
+    'descripción_externo'   :['external_sku_description',str], # sku_description            # Exist
+    'Cantidad en cajas'     :['cases',float],                  # inventory_cases            # Exist
+    'inventory_date'        :['inventory_date','date'],        # sales_date                 # Exist
+    'level'                 :['level',str],                    # level                      # Exist
+    'year'                  :['year',int],                     # year                       # New
+}
+
+diccionario_kasim_historico={
+    'report_date'           :['report_date','date'],           # report_date                # Exist
+    'distributor'           :['distributor',str],              # distributor                # Exist
+    'company'               :['company',str],                  # company                    # Exist
+    'warehouse'             :['warehouse',str],                # warehouse                  # Exist
+    'sku_externo'           :['external_sku',str],             # external_sku               # Exist
+    'descripción_externo'   :['external_sku_description',str], # sku_description            # Exist
+    'Cantidad en cajas'     :['cases',float],                  # inventory_cases            # Exist
+    'Fecha'                 :['inventory_date','date'],        # inventory_date             # Exist
+    'level'                 :['level',str],                    # level                      # Exist
+    'year'                  :['year',int],                     # year                       # New
 }
 
 # COMMAND ----------
@@ -248,21 +276,17 @@ def limpieza_feduro(df_feduro,filename):
     ###############################################################################
     return df_feduro
 
-def limpieza_impadoel(df_impadoel,filename):
-    fecha=filename.split('_')[-1].split('.')[0].replace('-','/')
-    fecha=fecha.replace('impadoel','')
-    fecha = pd.to_datetime(fecha, format="%d/%m/%Y")
-    df_impadoel = df_impadoel.iloc[:,4:]
+def limpieza_impadoel(df_impadoel,filename,path_date):
     df_impadoel.reset_index(drop=True,inplace=True)
-    # Rename columns "EXIST. FINAL" - "IMPA DOEL"
+    df_impadoel.drop(['UPC','EAN','ANIO','MES'], axis=1, inplace=True)
     df_impadoel = df_impadoel.rename(columns={"EXIST. FINAL":"IMPA DOEL"})
-    df_impadoel = pd.melt(df_impadoel,id_vars=['ARTICULO','DESCRIPCION.1'], var_name='bodega', value_name='cases')
+    df_impadoel = pd.melt(df_impadoel,id_vars=['NO ARTI IMPADOEL','DESCRIPCION'], var_name='bodega', value_name='cases')
     df_impadoel["level"]="WAREHOUSE"
     df_impadoel.loc[df_impadoel['bodega'].str.contains('IMPA DOEL'), 'level'] = "TOTAL"
-    df_impadoel.loc[df_impadoel['level'] == "TOTAL"]
-    df_impadoel['report_date'] = fecha
-    df_impadoel['inventory_date'] = fecha
-    df_impadoel["inventory_date"]=pd.to_datetime(df_impadoel["inventory_date"])
+    df_impadoel['cases'] = df_impadoel['cases'].str.replace(',','').astype(float)
+    df_impadoel['cases'] = df_impadoel['cases'].fillna(0)
+    df_impadoel['report_date'] = path_date
+    df_impadoel['inventory_date'] = path_date
     df_impadoel['year'] = df_impadoel['inventory_date'].dt.year
     return df_impadoel
 
@@ -294,11 +318,11 @@ def limpieza_transmundi(df_transmundi,filename):
 
 def limpieza_iberia(df_iberia):
     # DATE
-    SalesDate=df_iberia.columns.tolist()[0]
-    SalesDate=SalesDate.split("Days")[1].strip()[:10]
-    SalesDate=SalesDate.split("/")[1]+"/"+SalesDate.split("/")[0]+"/"+SalesDate.split("/")[2]
+    InventoryDate=df_iberia.columns.tolist()[0]
+    InventoryDate=InventoryDate.split("Days")[1].strip()[:10]
+    InventoryDate=InventoryDate.split("/")[1]+"/"+InventoryDate.split("/")[0]+"/"+InventoryDate.split("/")[2]
     fileProduct=df_iberia.iloc[4,0].split(":")[2].split("\\")[0]
-    salesDate=pd.to_datetime(SalesDate)
+    InventoryDate=pd.to_datetime(InventoryDate)
     df_iberia=resetNameIndex(df_iberia)
     #####################
     IY=8
@@ -328,14 +352,14 @@ def limpieza_iberia(df_iberia):
                 dfTerminado.drop(i,inplace=True)
             else:
                 dfTerminado['Product Description[COProduct]'][i]=':'+dfTerminado['Size[COProduct]'][i]
-    dfTerminado['SalesDate']=salesDate
+    dfTerminado['InventoryDate']=InventoryDate
     ################
     dfTerminado['Code']=dfTerminado['Product Description[COProduct]'].str.split(':').str[0]
     dfTerminado['Description']=dfTerminado['Product Description[COProduct]'].str.split(':').str[1]
     dfTerminado['Product Description[COProduct]']=dfTerminado['Product Description[COProduct]'].str.strip()
     dfTerminado['Code']=dfTerminado['Code'].str.strip()
     dfTerminado['Description']=dfTerminado['Description'].str.strip()
-    columns=["Company","1 Month Qty Shipped This","SalesDate","1 Month Inv Qty (On Hand) This","Month to Date Inv Qty (On Hand) This","Code","Description"]
+    columns=["Company","1 Month Qty Shipped This","InventoryDate","1 Month Inv Qty (On Hand) This","Month to Date Inv Qty (On Hand) This","Code","Description"]
     for i in columns:
         if i not in dfTerminado.columns:
             dfTerminado[i]=pd.NA
@@ -368,8 +392,45 @@ def limpieza_iberia(df_iberia):
     dfTerminado['Company']=dfTerminado['Company'].replace(np.nan,fileProduct)
     dfTerminado['level']='WAREHOUSE'
     dfTerminado['bodega']=dfTerminado['Company']
-    dfTerminado['year']=dfTerminado['SalesDate'].dt.year
+    dfTerminado['year']=dfTerminado['InventoryDate'].dt.year
     return dfTerminado
+
+def limpieza_kasim(df_kasim,filename,column):
+    fecha=filename[29:-5]
+    try:
+        fecha=datetime.strptime(fecha,'%Y%m%d')
+        fecha=fecha.strftime('%Y-%m-%d')
+    except:
+        fecha=datetime.now().strftime('%Y-%m-%d')
+    df_kasim.columns=["sku_externo", "descripción_externo", "Cantidad en cajas"]
+    df_kasim = df_kasim[df_kasim['sku_externo'].notna()]
+    df_kasim = df_kasim[df_kasim['Cantidad en cajas'].notna()]
+    df_kasim['sku_externo'] = df_kasim['sku_externo'].astype(int)
+    df_kasim['sku_externo'] = df_kasim['sku_externo'].astype(str)
+    df_kasim["report_date"]=fecha
+    df_kasim["report_date"]=pd.to_datetime(df_kasim["report_date"])
+    df_kasim["inventory_date"]=column
+    df_kasim["inventory_date"]=pd.to_datetime(df_kasim["inventory_date"],format='%Y-%m-%d')
+    df_kasim["year"]=df_kasim["report_date"].dt.year
+    return df_kasim
+
+def limpieza_kasim_historico(df_kasim,filename):
+    fecha=filename[29:-5]
+    try:
+        fecha=datetime.strptime(fecha,'%Y%m%d')
+        fecha=fecha.strftime('%Y-%m-%d')
+    except:
+        fecha=datetime.now().strftime('%Y-%m-%d')
+    del df_kasim['Código cliente']
+    del df_kasim['Mes']
+    del df_kasim['sku_interno']
+    del df_kasim['descripción_interno']
+    df_kasim['Cantidad en cajas'] = df_kasim['Cantidad en cajas'].replace(' -   ', 0)
+    df_kasim['Cantidad en cajas'] = df_kasim['Cantidad en cajas'].replace(',', '').astype(float)
+    df_kasim["report_date"]=fecha
+    df_kasim["year"]=df_kasim["Fecha"].dt.year
+    return df_kasim
+
 
 # COMMAND ----------
 
@@ -397,6 +458,7 @@ class No_CBC:
 
     def funcion_limpieza(self,dataframeO,diccionario_columnas,nombre_fuente,filename,pathDate=None):
         df_general = pd.DataFrame([])
+        column=dataframeO.columns.values[0]
         try:
             try:
                 file=dataframeO
@@ -411,24 +473,31 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'company','TRANSMUNDI')
                 if nombre_fuente=='feduro' and 'historico' not in filename:
                     filename=str(filename).lower().replace('cierre','01')
-                    file=limpieza_feduro(file,filename)
+                    file=limpieza_feduro(file,filename)                                                         
                     file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
                     file=self.agregar_columnas_especifico(file,'company','FEDURO')
                 if nombre_fuente=='impadoel' and 'historico' not in filename:
-                    file=limpieza_impadoel(file,filename)
+                    file=limpieza_impadoel(file,filename,pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','IMPA DOEL')
                     file=self.agregar_columnas_especifico(file,'company','IMPA DOEL')
+                if nombre_fuente=='kasim' and 'historico' not in filename:   
+                    file=limpieza_kasim(file,filename,column) 
+                    file=self.agregar_columnas_especifico(file,'distributor','KASIM')
+                    file=self.agregar_columnas_especifico(file,'company','KASIM')
+                    file=self.agregar_columnas_especifico(file,'warehouse','KASIM')
+                    file=self.agregar_columnas_especifico(file,'level','TOTAL')
+                elif nombre_fuente=='kasim' and 'historico' in filename:               
+                    file=limpieza_kasim_historico(file,filename)
+                    file=self.agregar_columnas_especifico(file,'distributor','KASIM')
+                    file=self.agregar_columnas_especifico(file,'company','KASIM')
+                    file=self.agregar_columnas_especifico(file,'warehouse','KASIM')
+                    file=self.agregar_columnas_especifico(file,'level','TOTAL')
                 for j in file.columns.to_list():
                     try:
                         new_name=diccionario_columnas[j][0]
                         file.rename(columns={j:new_name},inplace=True)
                         file[new_name]=self.limpieza_personalizada(file[new_name],new_name)
                         if diccionario_columnas[j][1]=='date':
-                            if nombre_fuente=='corripio' and new_name=='sales_date':
-                                try:
-                                    file[new_name]=pd.to_datetime(file[new_name],format='%d/%m/%Y')
-                                except:
-                                    file[new_name]=pd.to_datetime(file[new_name])
                             file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce')
                         else:
                             file[new_name]=file[new_name].astype(diccionario_columnas[j][1])
@@ -494,14 +563,22 @@ def main(filename,df_entrada,fechaPath=None):
             diccionario=diccionario_transmundi
     elif sourceOrigin == 'diccionario':
         diccionario=diccionario_diccionario
+    elif sourceOrigin == 'kasim':
+        print(filename)
+        if ('historico' in filename):
+            diccionario=diccionario_kasim_historico
+        elif ('historico' not in filename):
+            diccionario = diccionario_kasim
+
 
     if flagDiccionary:
         limpieza=No_CBC()
-        df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name,fechaPath)
+        #df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name,fechaPath)
+        df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,filename,fechaPath)
         print('salida shape : '+ str(df_nocbc.shape))
         print('outputPath: '+'zona-procesados/'+ str(filename))
-        if 'sales_date' in df_nocbc.columns:
-            df_nocbc['year']=df_nocbc['sales_date'].dt.year
+        if 'inventory_date' in df_nocbc.columns:
+            df_nocbc['year']=df_nocbc['inventory_date'].dt.year
             df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
         return df_nocbc
     else:
@@ -533,8 +610,9 @@ lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER
 for file in lista:
     if "inv." in file.lower():
         print('________   ' + file+ '   ________')
+        fechaPath=pd.to_datetime(file.replace(settings.feduro,'')[:10])
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-        df_nocbc = main(file,lecture)
+        df_nocbc = main(file,lecture,fechaPath)
         file=str(file.replace("Inv.","Inv").split('.')[0]).replace(' ','').replace('reporte_de_ventas/','reporte_de_inventarios/')
         azureConnection.upload_dataframe(df_nocbc,file,settings.PROCESADOS_CONTAINER_NAME)
 
@@ -545,12 +623,13 @@ for file in lista:
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='CSV')
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='csv')
 for file in lista:
-    if ('FACTVTAEXIS' in file):
+    if ('factvtaexis_conbodega_' in file):
         print('________   ' + file+ '   ________')
+        fechaPath=pd.to_datetime(file.replace(settings.impadoel,'')[:10])
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-        df_nocbc = main(file,lecture)
+        df_nocbc = main(file,lecture,fechaPath)
         file=str(file.split('.')[0]).replace(' ','').replace('reporte_de_ventas/','reporte_de_inventarios/')
         azureConnection.upload_dataframe(df_nocbc,file,settings.PROCESADOS_CONTAINER_NAME)
 
@@ -565,8 +644,9 @@ lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER
 for file in lista:
     print('________   ' + file+'   ________')
     try:
+        fechaPath=pd.to_datetime(file.replace(settings.transmundi,'')[:10])
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name="1")
-        df_nocbc = main(file,lecture)
+        df_nocbc = main(file,lecture,fechaPath)
         file=str(file.split('.')[0]).replace(' ','').replace('reporte_de_ventas/','reporte_de_inventarios/')
         azureConnection.upload_dataframe(df_nocbc,file,settings.PROCESADOS_CONTAINER_NAME)
     except:
@@ -596,6 +676,38 @@ for file in lista:
     file=file.replace(file.split('/')[-1],'allCompanies').replace('reporte_de_ventas/','reporte_de_inventarios/')
     azureConnection.upload_dataframe(allCompanies,file.replace(file.split('/')[-1],'allCompanies'),settings.PROCESADOS_CONTAINER_NAME)
     fechaA=fechaPath
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Kasim
+
+# COMMAND ----------
+
+#Kasim flujo diario
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xls')
+for file in lista:
+    print('________   ' + file+'   ________')
+    try:
+        fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        df_nocbc = main(file,lecture,fechaPath)
+        azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
+    except:
+        print("No se pudo leer la hoja Kasim")
+
+# COMMAND ----------
+
+#Kasim Histórico
+#lista =azureConnection.blobs_from(dias=20,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx',historical=True)
+#for file in lista:
+    #print('________   ' + file+'   ________')
+    #try:
+        #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name="2")
+        #df_nocbc = main(file,lecture)
+        #azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
+    #except:
+        #print("No se pudo leer la hoja Kasim")
 
 # COMMAND ----------
 

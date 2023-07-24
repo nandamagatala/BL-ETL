@@ -28,20 +28,22 @@ warnings.simplefilter("ignore")
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_CONNECTION="DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
-    DLBELIVDATA_KEY_CONNECTION="RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg=="
-    DLBELIVDATA_NAME="dlbelivdataprod"
+    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME     ="zona-crudos"
-    PROCESADOS_CONTAINER_NAME ="zona-procesados"
+    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
-    LOG_CONTAINER= "logs"
-    LOG_FILE     = "log_"
+    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
+    LOG_FILE     =  os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     china =f"{DIRECCION_ALMACENAMIENTO}/china/"
     # TABLA ALMACENAMIENTO
     CHINESE_TRANSLATION_TABLE="beliv_dev.utilities.chinese_translation"
+    # TRANSLATION
+    KEY_API_TRANSLATION = os.environ.get('KEY_API_TRANSLATION')
     
 
 settings = Settings()
@@ -153,7 +155,6 @@ def dfTranslatedToOrigin(dfTranslated,dfOriginal):
 
 # COMMAND ----------
 
-key = "044b9150ae2a405c849be88bf52e5ff0"
 endpoint = "https://api.cognitive.microsofttranslator.com"
 location = "eastus2"
 constructed_url = endpoint + '/translate'
@@ -166,7 +167,7 @@ params = {
 }
 
 headers = {
-    'Ocp-Apim-Subscription-Key': key,
+    'Ocp-Apim-Subscription-Key': settings.KEY_API_TRANSLATION,
     'Ocp-Apim-Subscription-Region': location,
     'Content-type': 'application/json',
     'X-ClientTraceId': str(uuid.uuid4())
@@ -200,15 +201,27 @@ def translateColumn(df, column,assignColumn):
 
 # COMMAND ----------
 
-def main(df_entrada):
+def main(df_entrada,file_type):
+    if "header" == file_type:
+        # dividir la columna "Payment method" en 3 columnas, el nombre de la columna se encuentra antes de ":" y el valor despues de ":", las columnas se separan por ","
+        if "支付详情" in df_entrada.columns:
+            df_entrada["支付详情"] = df_entrada["支付详情"].apply(lambda x: str(x).split("，"))
+            df_entrada["支付详情"] = df_entrada["支付详情"].apply(lambda x: [str(i).split("：") for i in x])
+            # Nuevas columnas: "Payment method","payment order number","amout"
+            df_entrada["支付方式"] = df_entrada["支付详情"].apply(lambda x: x[0][1])
+            df_entrada["支付单号"] = df_entrada["支付详情"].apply(lambda x: x[1][1])
+            df_entrada["金额"] = df_entrada["支付详情"].apply(lambda x: x[2][1])
+            df_entrada.drop(columns=["支付详情"],inplace=True)
+            df_entrada.reset_index(drop=True,inplace=True)
     # copy df_entrada
-    df_original = df_entrada.copy()
     # 1. Se estandarizan los valores nulos para dejar datos mas limpios
     df_entrada=df_entrada.replace('="null"',np.nan)
     df_entrada=df_entrada.replace('=""',np.nan)
     df_entrada=df_entrada.replace("'null",np.nan)
     df_entrada=df_entrada.replace('="','',regex=True)
     df_entrada=df_entrada.replace('"$',"",regex=True)
+    # 0.5 Copia de archivo orginal para no sobreescribir infomación que no se necesite traducir
+    df_original = df_entrada.copy()
     df_entrada=df_entrada.replace('No:',"",regex=True)
     print("1. ")
     # 2. Se convierte el dataframe a un dataframe mapeado con las columnas que tienen caracteres chinos
@@ -254,6 +267,34 @@ def main(df_entrada):
     # 12 Se convierte el dataframe mapeado a un dataframe con las columnas traducidas
     df_original=dfTranslatedToOrigin(dfTranslated,df_original)
     print("12. ")
+    if file_type == "detail":
+        df_original.rename(columns={"Master order buyer message":"Buyer message",
+                                    "Master order notes":"Order notes",
+                                    "Master order number":"Order number",
+                                    "Item Id","id"},inplace=True)
+        df_original.drop(columns=["Tracking number",
+                                  #"Master order number",
+                                  "Order creation time",
+                                  "Order payment time",
+                                  "Order status",
+                                  "Payment payable by the buyer",
+                                  "Payment tracking number",
+                                  "Logistics companies",
+                                  "Master order buyer message",
+                                  "Master order notes",
+                                  "Phased order information",
+                                  "Shipping time",
+                                  "The amount actually paid by the buyer"],inplace=True,errors='ignore')
+        df_original.columns = "item_" + df_original.columns
+    # rename all columns convert to lower
+    df_original.columns = df_original.columns.str.lower()
+    # replace space for _
+    df_original.columns = df_original.columns.str.replace(' ','_')
+    # replace: '-' for '_'
+    df_original.columns = df_original.columns.str.replace('-','_')
+    # replace : for ''
+    df_original.columns = df_original.columns.str.replace(':','')
+    # if in columns
     return df_original
     """
     limpieza=No_CBC()
@@ -275,12 +316,15 @@ def main(df_entrada):
 
 # COMMAND ----------
 
-Dias=1
+Dias=5
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.china,extension='csv')
 for file in lista:
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="gb2312")
-    df_china = main(lecture)
+    if "OrderList" in file:
+        df_china = main(lecture,"header")
+    if "OrderDetailList" in file:
+        df_china = main(lecture,"detail")
     print(str(file.split('.')[0]).replace(' ',''))
     azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
