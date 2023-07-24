@@ -98,7 +98,7 @@ class CleanProcess():
         self.file_per = ""
         self.file_prod = ""
         self.globallog = globallog
-        self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year'])
+        self.df = pd.DataFrame(columns=['hier_num', 'hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year','report_date'])
 
     def extractFile(self, base):
         try:
@@ -156,7 +156,9 @@ class CleanProcess():
             blob_data.download_to_stream(bytes_data)
             self.file_prod = bytes_data
         except Exception as e:
-            self.globallog.error(f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
+            self.globallog.error(f'Error al obtener el documento del container zona-crudos', ignore=True, optExcInfo=sys.exc_info())
+            return False
+        return True
             
     def getDate(self, per_tag):
         date = per_tag.split(" ")
@@ -220,8 +222,8 @@ class CleanProcess():
             self.file_prod = None
             print(f'size after none of file_dim {getsizeof(self.file_dim)} file_fact_data {getsizeof(self.file_fact_data)} file_fct {getsizeof(self.file_fct)} file_mkt {getsizeof(self.file_mkt)} file_per {getsizeof(self.file_per)} file_prod {getsizeof(self.file_prod)}')
 
-            fct['SHORT'] = fct['SHORT'].apply(lambda x: 'VTAS. EN VALOR (in 000 DOLAR)' if 'VTAS. EN VALOR (in 000)' == x else x)
-            fct['SHORT'] = fct['SHORT'].apply(lambda x: x.replace(' (in 1)', '') if ' (in 1)' in x else x)
+            # fct['SHORT'] = fct['SHORT'].apply(lambda x: 'VTAS. EN VALOR (in 000 DOLAR)' if 'VTAS. EN VALOR (in 000)' == x else x)
+            # fct['SHORT'] = fct['SHORT'].apply(lambda x: x.replace(' (in 1)', '') if ' (in 1)' in x else x)
 
             fact_data.rename(columns={'MKT_TAG':'mkt_code','PROD_TAG':'prod_code','PER_TAG':'per_code'}, inplace=True)
 
@@ -242,6 +244,7 @@ class CleanProcess():
                 fact_data = fact_data[fact_data['per_code'] != raw_per_tag].copy()
 
                 per_tag = per[per['TAG'] == raw_per_tag]['SHORT'].values[0]
+                report_date = per[per['TAG'] == raw_per_tag]['report_date'].values[0]
                 
                 str_period_temporal = self.getDate(per_tag)
                 period_temporal = pd.to_datetime(str_period_temporal)
@@ -268,6 +271,7 @@ class CleanProcess():
                 df['period'] = period_temporal
                 df['ingest_date'] = pd.to_datetime(self.actual_date)
                 df['year'] = period_temporal.year
+                df['report_date'] = pd.to_datetime(report_date)
 
                 for v in columnas_prod.values():
                     df[v] = df['prod_code'].map(prod.set_index('TAG')[v])
@@ -282,8 +286,6 @@ class CleanProcess():
                 
                 df["prod_tag"] = df["prod_code"].map(prod.set_index("TAG")["SHORT"])
 
-                
-
                 self.df = pd.concat([
                         self.df,
                         df,
@@ -296,7 +298,7 @@ class CleanProcess():
                 blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
                 blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + base + '/' + str_period_temporal + '/NIELSEN.parquet'))
                 blob_client.upload_blob(df_parquet, overwrite=True)
-                self.df = pd.DataFrame(columns=['hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year'])
+                self.df = pd.DataFrame(columns=['hier_num', 'hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year','report_date'])
                 end = time.time()
                 print(per_tag, 'no existía', 'cargó:', (end-start), "s")
                 
@@ -328,7 +330,8 @@ def transformData():
     start_1 = time.time()
     for base in COLUMNAS.keys():
         start_2 = time.time()
-        clean_process.extractFile(base)
+        if not clean_process.extractFile(base):
+            continue
         clean_process.processData(base)
         end_2 = time.time()
         print('base:', (end_2-start_2), "s")
