@@ -121,7 +121,6 @@ new_column_names = [
     'store_address',
     'zip_code',
     'brand',
-    'external_sku_description',
     'dollars',
     'yago_dollars',
     'pct_chg_yago_dollars',
@@ -134,7 +133,9 @@ new_column_names = [
     'pct_units_promo_any',
     'dollars_per_store_selling',
     'units_per_store_selling',
-    'avg_items_selling'
+    'avg_items_selling',
+    'size',
+    'pack_count'
 ]
 
 # COMMAND ----------
