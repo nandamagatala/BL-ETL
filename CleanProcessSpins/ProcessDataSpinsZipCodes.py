@@ -20,7 +20,7 @@ from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
 from pyspark.sql.functions import lit, year, to_date, regexp_replace, split
-from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
+from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType, IntegerType
 from librarytools import GlobalLog
 
 # COMMAND ----------
@@ -150,7 +150,6 @@ schema = StructType([
     StructField('STORE ADDRESS', StringType(), True),
     StructField('ZIP CODE', StringType(), True),
     StructField('BRAND', StringType(), True),
-    StructField('DESCRIPTION', StringType(), True),
     StructField('Dollars', FloatType(), True),
     StructField('Dollars, Yago', FloatType(), True),
     StructField('Dollars, % Chg, Yago', FloatType(), True),
@@ -164,6 +163,8 @@ schema = StructType([
     StructField('Dollars/Store Selling', FloatType(), True),
     StructField('Units/Store Selling', FloatType(), True),
     StructField('Avg Items Selling', FloatType(), True),
+    StructField('SIZE', FloatType(), True),
+    StructField('PACK COUNT', IntegerType(), True),
     StructField('_corrupt_record', StringType(), True)
 ])
 
