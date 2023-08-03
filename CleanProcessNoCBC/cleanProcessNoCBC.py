@@ -1,5 +1,6 @@
 # Databricks notebook source
 # MAGIC %pip install azure-storage-blob
+# MAGIC %pip install msoffcrypto-tool
 # MAGIC %pip install openpyxl
 # MAGIC %pip install pandas
 # MAGIC %pip install xlrd
@@ -83,7 +84,6 @@ except Exception as e:
     GLOBALLOG.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
-
 
 diccionario_refresco={
     'Report Date':['report_date','date'],                       # report_date         # Exist
@@ -867,7 +867,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=5
+Dias=2
 
 # COMMAND ----------
 

@@ -1,7 +1,8 @@
 # Databricks notebook source
 # MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
+# MAGIC %pip install msoffcrypto-tool
 # MAGIC %pip install pandas==2.0.2
+# MAGIC %pip install openpyxl
 # MAGIC %pip install xlrd
 # MAGIC %pip install msoffcrypto-tool
 
@@ -335,7 +336,7 @@ lista_csv = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTA
 lista=lista_xlsx+lista_xls+lista_csv
 
 for file in lista:
-    if  "Tmall OCA" in file:
+    if  "Tmall ZIG" in file:
         try:
             password = file.split('/')[-1].split('PW：')[1].split('.')[0]
         except:
