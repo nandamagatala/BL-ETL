@@ -289,6 +289,7 @@ def estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition):
     sheet_definition['broad_question'].replace("puede seleccionar más de una opción","",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("p uede seleccionar más de una opción","",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("puede marcar todas las que apliquen","",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("[s,S]hangri[\s-]?[l,L]a","Shangri-La",regex=True,inplace=True)
     # remplazar los valores que tengan un "? ." por "?"
     sheet_definition['broad_question']=sheet_definition['broad_question'].str.strip()
     sheet_definition['broad_question'].replace("\?\.","?",regex=True,inplace=True)
@@ -373,7 +374,7 @@ def metadata_path(str_path):
 
 # COMMAND ----------
 
-Dias = 15
+Dias = 8
 lista= azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kantar,extension='xlsx')
 
 # COMMAND ----------
@@ -395,6 +396,17 @@ for file in lista:
     df_ola['country']=df_ola['country'].apply(lambda t: 'El Salvador' if t in ['elsalvador'] else t)
     df_ola['country']=df_ola['country'].apply(lambda t: 'Guatemala' if t in ['guatemala'] else t)
     df_ola['country']=df_ola['country'].apply(lambda t: 'República Dominicana' if t in ['repúblicadominicana'] else t)
+    # Crear columna base basada en el case:
+    df_ola['base']=df_ola['country'].apply(lambda t: '1. Base Ecuador' if t in ['Ecuador'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '2. Base Guatemala' if t in ['Guatemala'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '3. Base El Salvador' if t in ['El Salvador'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '4. Base EUA' if t in ['Estados Unidos'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '5. Base Argentina' if t in ['Argentina'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '6. Base RD' if t in ['República Dominicana'] else t)
+    # Crear columna ID_Respuesta como en Kpi Tracker
+    df_ola['id_answer']=df_ola['respondentId'].astype(str)+'_'+df_ola['ola_name'].str.title().str.strip()+'_'+df_ola['base'].str.strip()
+    # Eliminar la columancreada temporalmente
+    df_ola.drop(columns=['base'],inplace=True)
     azureConnection.upload_dataframe(file_name.replace('.'+ftype,''),df_ola,outputPath,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------

@@ -44,7 +44,7 @@ class AzureConnection:
             files.extend(self.lista_blobs(container,path,extension))
         return files
 
-    def download_file_to_dataframe(self,container,path,spark=None,sheet_name=None,encoding="utf-8",password=None):
+    def download_file_to_dataframe(self,container,path,spark=None,sheet_name=None,encoding="utf-8",password=None,sep=","):
         try:
             tipo=str(path.split('.')[-1]).lower()
             if tipo == 'parquet' and spark is not None:
@@ -58,17 +58,26 @@ class AzureConnection:
                     b=downloader.readinto(f)
                     if tipo == 'excel' or tipo == 'xlsx' or tipo == 'xls':
                         if password is not None:
-                            office_file = msoffcrypto.OfficeFile(f)
-                            office_file.load_key(password=password)
-                            office_file.decrypt(f)
+                            try:
+                                office_file = msoffcrypto.OfficeFile(f)
+                                office_file.load_key(password=password)
+                                office_file.decrypt(f)
+                            except Exception as e:
+                                print("    Error de desencriptacion:",e)
                         if sheet_name is None:
-                            dataF=pd.read_excel(f,engine='openpyxl')
+                            try:
+                                dataF=pd.read_excel(f,engine='openpyxl')
+                            except:
+                                dataF=pd.read_excel(f)
                         else:
-                            dataF=pd.read_excel(f,sheet_name=sheet_name,engine='openpyxl')
+                            try:
+                                dataF=pd.read_excel(f,sheet_name=sheet_name,engine='openpyxl')
+                            except:
+                                dataF=pd.read_excel(f,sheet_name=sheet_name)
                     if tipo == 'csv':
                         try:
                             csv=f.getvalue().decode(encoding)
-                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding=encoding)
+                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding=encoding,sep=sep)
                         except:
                             csv=f.getvalue().decode('utf-16')
                             dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding=encoding,sep='\t')

@@ -44,6 +44,7 @@ class Settings():
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     DIRECCION_ALMACENAMIENTO_INV= "no_cbc/reporte_de_inventarios"
     diccionario         =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
+    merica              =f"{DIRECCION_ALMACENAMIENTO}/grupo_merica/"
     transmundi          =f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
     impadoel            =f"{DIRECCION_ALMACENAMIENTO}/impadoel/"
     feduro              =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
@@ -150,6 +151,20 @@ diccionario_kasim={
     'descripción_externo'   :['external_sku_description',str], # sku_description            # Exist
     'Cantidad en cajas'     :['cases',float],                  # inventory_cases            # Exist
     'inventory_date'        :['inventory_date','date'],        # sales_date                 # Exist
+    'level'                 :['level',str],                    # level                      # Exist
+    'year'                  :['year',int],                     # year                       # New
+}
+
+diccionario_merica={
+    'fecha_reporte'         :['report_date','date'],           # report_date                # Exist
+    #'inventory_date'        :['inventory_date','date'],        # sales_date                 # Exist
+    'distribuidor'          :['distributor',str],              # distributor                # Exist
+    'company'               :['company',str],                  # company                    # Exist
+    'warehouse'             :['warehouse',str],                # warehouse                  # Exist
+    'codigo_sku'            :['external_sku',str],             # external_sku               # Exist
+    'sku_descripcion'       :['external_sku_description',str], # sku_description            # Exist
+    #'venta_unidades'        :['venta_unidades',float],         # sales_date                 # Exist
+    'venta_cajas'           :['cases',float],                  # sales_date                 # Exist
     'level'                 :['level',str],                    # level                      # Exist
     'year'                  :['year',int],                     # year                       # New
 }
@@ -480,6 +495,14 @@ class No_CBC:
                     file=limpieza_impadoel(file,filename,pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','IMPA DOEL')
                     file=self.agregar_columnas_especifico(file,'company','IMPA DOEL')
+                if nombre_fuente=='grupo_merica':
+                    file["fecha_reporte"]=pd.to_datetime(file["fecha_reporte"],format="%d-%m-%Y")
+                    #file["venta_cajas"]=file["venta_cajas"].apply(lambda x: float(x.replace(",",".")))
+                    #file["venta_moneda_local"]=file["venta_moneda_local"].apply(lambda x: float(x.replace(",",".")))
+                    file["distribuidor"]='GRUPO MERICA'
+                    file=self.agregar_columnas_especifico(file,'company','GRUPO MERICA')
+                    file=self.agregar_columnas_especifico(file,'warehouse','GRUPO MERICA')
+                    file=self.agregar_columnas_especifico(file,'level','TOTAL')
                 if nombre_fuente=='kasim' and 'historico' not in filename:   
                     file=limpieza_kasim(file,filename,column) 
                     file=self.agregar_columnas_especifico(file,'distributor','KASIM')
@@ -680,11 +703,10 @@ for file in lista:
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ### Kasim
+# MAGIC ### Kasim flujo diario
 
 # COMMAND ----------
 
-#Kasim flujo diario
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xls')
 for file in lista:
     print('________   ' + file+'   ________')
@@ -698,7 +720,29 @@ for file in lista:
 
 # COMMAND ----------
 
-#Kasim Histórico
+# MAGIC %md
+# MAGIC ### Grupo Merica
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.merica,extension='csv')
+for file in lista:
+    print('________   ' + file+'   ________')
+    try:
+        fechaPath=pd.to_datetime(file.replace(settings.merica,'')[:10])
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        df_nocbc = main(file,lecture,fechaPath)
+        azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
+    except:
+        print("No se pudo leer la hoja merica")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Kasim Histórico
+
+# COMMAND ----------
+
 #lista =azureConnection.blobs_from(dias=20,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx',historical=True)
 #for file in lista:
     #print('________   ' + file+'   ________')

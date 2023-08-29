@@ -43,6 +43,7 @@ class Settings():
     LOG_FILE     =  os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
+    merica      =f"{DIRECCION_ALMACENAMIENTO}/grupo_merica/"
     diccionario =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
     transmundi  =f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
     refresco    =f"{DIRECCION_ALMACENAMIENTO}/refresco/"
@@ -323,7 +324,7 @@ diccionario_iberia={
     '1 Month Qty Shipped This':['sales_cases',float],       # sales_date        # Exist
     '1 Month Inv Qty (On Hand) This':['inventory',float],   # sales             # Exist
     'SalesDate':['sales_date','date'],                      # sales_date        # Exist
-    'Company':['company',str]                               # sales_date        # Exist
+    'Company':['company',str],                              # sales_date        # Exist
 }
 
 diccionario_islena={
@@ -337,9 +338,22 @@ diccionario_islena={
     'Venta Unidad':['sales_units',float],              # sales_date        # Exist
     'sales_date':['sales_date','date'],                # sales_date        # Exist
     'Nombre Cliente':['client_name',str],              # client_name       # Exist
-    'company':['company',str]                          # sales_date        # Exist
+    'company':['company',str],                         # sales_date        # Exist
 }
 
+diccionario_merica={
+    'fecha_reporte':['report_date','date'],             # report_date         # Exist
+    'distribuidor':['distributor',str],                 # distributor         # Exist
+    'codigo_cliente':['client_code',str],               # client_code         # Exist
+    'nombre_cliente':['client_name',str],               # client_name         # Exist
+    'codigo_sku':['external_sku',str],                  # sku                 # Exist
+    'sku_descripcion':['external_sku_description',str], # sku_description     # Exist
+    'venta_unidades':['sales_units',float],             # sales_units         # Exist
+    'venta_cajas':['sales_cases',float],                # sales_cases         # Exist
+    'venta_moneda_local':['sales',float],               # sales               # Exist
+    'fecha_venta':['sales_date','date'],                # sales_date          # Exist
+    'company':['company',str],                          # compay              # Exist
+}
 
 diccionario_diccionario={
     'sku'                        :['internal_sku',str],
@@ -353,7 +367,7 @@ diccionario_diccionario={
     'empaque'                    :['internal_package',str],
     'sabor'                      :['internal_flavor',str],
     'unidades_caja'              :['internal_units_per_box',float],
-    'relacion'                   :['relation',float]
+    'relacion'                   :['relation',float],
 }
 
 # COMMAND ----------
@@ -702,6 +716,13 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','CORRIPIO')
                     file=self.agregar_columnas_especifico(file,'company','CORRIPIO')
+                if nombre_fuente=='grupo_merica':
+                    file["fecha_reporte"]=pd.to_datetime(file["fecha_reporte"],format="%d-%m-%Y")
+                    file["fecha_venta"] = pd.to_datetime(file["fecha_venta"], format="%d-%m-%Y")
+                    file["venta_cajas"]=file["venta_cajas"].apply(lambda x: float(x.replace(",",".")))
+                    file["venta_moneda_local"]=file["venta_moneda_local"].apply(lambda x: float(x.replace(",",".")))
+                    file["distribuidor"]='GRUPO MERICA'
+                    file=self.agregar_columnas_especifico(file,'company','GRUPO MERICA')
                 if nombre_fuente=='kasim':
                     file=self.agregar_columnas_especifico(file,'distributor','Kasim')
                     file=self.agregar_columnas_especifico(file,'company','Kasim')
@@ -823,6 +844,8 @@ def main(filename,df_entrada,fechaPath=None):
             diccionario=diccionario_feduro
     elif sourceOrigin == 'kasim':
         diccionario=diccionario_kasim
+    elif sourceOrigin == 'grupo_merica':
+        diccionario=diccionario_merica
     elif sourceOrigin == 'iberia':
         diccionario=diccionario_iberia
     elif sourceOrigin == 'islena':
@@ -1033,6 +1056,21 @@ for file in lista:
     df_nocbc['diff'] = (df_nocbc['sales_units']/12 - df_nocbc['sales_cases']).round(0)
     print(df_nocbc[df_nocbc['diff'] != 0])
     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Grupo Merica
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.merica,extension='csv')
+for file in lista:
+    if "reporte_de_ventas_grupo_merica" in file:
+        print('________   ' + file+ '   ________')
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sep=";")
+        df_nocbc = main(file,lecture)
+        azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
