@@ -35,12 +35,6 @@ min_date = ""
 
 # COMMAND ----------
 
-sql = f'select base, segment from beliv_prd.syndicated_data.nielsen group by base, segment;'
-df_spark = spark.sql(sql)
-df_base_segment = df_spark.toPandas()
-
-# COMMAND ----------
-
 class CleanProcess():
     def __init__(self, path, connection_string, in_container, out_container, actual_date, globallog):
         self.path = path
@@ -86,7 +80,7 @@ class CleanProcess():
         return pd.to_datetime(date[1] + '/' + months[date[0]] + '/1')
 
     def processData(self):
-        global min_date, df_base_segment
+        global min_date
         try:
             self.file.seek(0)
             df = pd.read_csv(self.file,sep=',',dtype=str)
@@ -118,7 +112,7 @@ class CleanProcess():
             df['hier_num'] = 1
             df['hier_level_num'] = 9
             df['report_date'] = pd.to_datetime(dbutils.widgets.get("report_date"))
-            df['base'] = df['segment'].map(df_base_segment.set_index("segment")["base"])
+            df['base'] = "jugos_nectares"
             df['source_name'] = 'beliv'
 
             min_date = str(df['period'].min()).split(" ")[0].replace("-","/")

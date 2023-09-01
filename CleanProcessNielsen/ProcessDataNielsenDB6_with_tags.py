@@ -267,7 +267,7 @@ class CleanProcess():
                 end = time.time()
                 print("melt :", (end-start), "s")
                 df['geographical_base'] = base.split("/")[0]
-                df['base'] = base.split("/")[1]
+                df['base'] = "csd" if base.split("/")[1] == "gaseosas" else base.split("/")[1]
                 df['period'] = period_temporal
                 df['ingest_date'] = pd.to_datetime(self.actual_date)
                 df['year'] = period_temporal.year

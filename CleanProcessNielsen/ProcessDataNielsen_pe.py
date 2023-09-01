@@ -15,6 +15,7 @@ branch = os.environ.get('BRANCH')
 # COMMAND ----------
 
 from datetime import date
+import numpy as np
 import pandas as pd
 import io
 import os
@@ -114,25 +115,54 @@ class CleanProcess():
         global min_date, df_base_segment
         try:
             self.file.seek(0)
-            df = pd.read_csv(self.file,sep=',',dtype=str)
-            df = df.iloc[:,[0,1,3,4,5,6,7,11,12,13,14,15,16,17,18,19,20,21,22,23]]
+            df_raw = pd.read_csv(self.file,sep=';',dtype=str,header=[0,1])
+            df_raw = df_raw.dropna(how='all')
+
+            df_raw.columns = df_raw.columns.values
+
+            temporal_name = ''
+            for column_name_0, column_name_1 in list(df_raw.columns):
+                temporal_name = temporal_name if 'Unnamed' in column_name_0 else column_name_0
+                df_raw.rename(columns={(column_name_0, column_name_1): (temporal_name if temporal_name != '' else column_name_0, column_name_1)}, inplace=True)
+
+            df = pd.DataFrame(columns=[ ('' if 'Unnamed' in column_name_0  else column_name_0 + '|') + column_name_1 for column_name_0, column_name_1 in list(df_raw.columns) ])
+            for column_name_0, column_name_1 in list(df_raw.columns):
+                df[('' if 'Unnamed' in column_name_0  else column_name_0 + '|') + column_name_1] = df_raw[(column_name_0,column_name_1)].copy()
+
+            for column in list(df.columns):
+                if 'RY' in column:
+                    print(column)
+                    del df[column]
+                elif '|' in column:
+                    df[column] = df[column].str.replace(',','.').copy()
+                    df[column] = df[column].astype('double')
+
+            df['SDESC']=df['SDESC'].replace(np.nan,method='ffill')
+
+            columns_temp = list(df.columns)
+            df = pd.melt(df, id_vars=columns_temp[:8],value_vars=columns_temp[8:],var_name='kpi_per_tag',value_name='value')
+
+            df['kpi'] = [item.split('|')[0] for item in list(df['kpi_per_tag'])]
+            df['per_tag'] = [item.split('|')[1] for item in list(df['kpi_per_tag'])]
+
+            del df['kpi_per_tag']
+
             columns = {
-                "MERCADOS":"mkt_tag",
-                "VARIABLES":"kpi",
-                "SEGMENTO-4":"segment",
-                "FABRICANTE":"producer",
-                "MARCA":"brand",
-                "TAMANOS":"size",
+                "SDESC":"mkt_tag",
+                "LDESC":"prod_tag",
+                "NECTARES & STILL":"segment",
+                "MANUFACTURER":"producer",
+                "BRAND":"brand",
                 "ENVASE":"container",
+                "CONTENIDO":"size",
+                "REGULAR/DIET":"flavor",
             }
             df = df.rename(columns=columns)
 
-            columns_temp = list(df.columns)
-            df = pd.melt(df, id_vars=columns_temp[:7],value_vars=columns_temp[7:],var_name='per_tag',value_name='value')
             
-            df['per_tag'] = df.apply(self.formatDate, axis=1, result_type='expand').transpose().values
+            # df['per_tag'] = df.apply(self.formatDate, axis=1, result_type='expand').transpose().values
             df['period'] = df.apply(self.getDate, axis=1, result_type='expand').transpose().values
-            df['geographical_base'] = "one shot pe test"
+            df['geographical_base'] = "one shot pe"
             df['base'] = 'aguas'
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = df.apply(self.getYear, axis=1, result_type='expand').transpose().values
