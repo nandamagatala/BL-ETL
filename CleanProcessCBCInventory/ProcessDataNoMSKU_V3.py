@@ -1,9 +1,7 @@
 # Databricks notebook source
-import os
-
-token = os.environ.get('TOKEN')
-repo = os.environ.get('REPO')
-branch = os.environ.get('BRANCH')
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install pandas
 %pip install azure-storage-blob
@@ -93,20 +91,40 @@ class CleanProcess():
                 df_marc = self.getData(self.in_container, 'dlbelivdataprod', os.environ.get('BLOB_BASE_MARC_BELIV'))
                 self.setConnApex()
             
-            df_mard = pd.read_parquet(self.extractFile(path_mard_apex, self.bronze_container, self.dl_connection_apex))
-                
-            self.upload_blob(df_mard.to_parquet(index=False), 'SAP/SAP_ECC/MARD/MARD.parquet', self.in_container)
-            self.setConnBeliv()
-            df_mard = self.getData(self.in_container, 'dlbelivdataprod', 'SAP/SAP_ECC/MARD/MARD.parquet')
-            
-            #df_mard = self.getData(self.bronze_container, 'datalakecentralprd', path_mard_apex)
-            df_mchb = pd.read_parquet(self.extractFile(path_mchb_apex, self.bronze_container, self.dl_connection_apex))
-                
-            self.upload_blob(df_mchb.to_parquet(index=False), 'SAP/SAP_ECC/MCHB/MCHB.parquet', self.in_container)
-            self.setConnBeliv()
-            df_mchb = self.getData(self.in_container, 'dlbelivdataprod', 'SAP/SAP_ECC/MCHB/MCHB.parquet')
 
-            #df_mchb = self.getData(self.bronze_container, 'datalakecentralprd', path_mchb_apex)
+            #TODO
+            try:
+                df_mard = pd.read_parquet(self.extractFile(path_mard_apex, self.bronze_container, self.dl_connection_apex))
+                
+                self.upload_blob(df_mard.to_parquet(index=False), 'SAP/SAP_ECC/MARD/MARD.parquet', self.in_container)
+                self.setConnBeliv()
+                df_mard = self.getData(self.in_container, 'dlbelivdataprod', 'SAP/SAP_ECC/MARD/MARD.parquet')
+            except Exception as e:
+                exception_type, exception_object, exception_traceback = sys.exc_info()
+                if "The specified blob does not exist" not in str(exception_object):
+                    self.globallog.error(f'Error al procesar la fuente en zona-procesados de No MSKU', optExcInfo = sys.exc_info())
+                
+                self.setConnBeliv()
+                # df_mard = self.getData(self.bronze_container, 'datalakecentralprd', path_mard_apex)
+                df_mard = self.getData(self.in_container, 'dlbelivdataprod', 'SAP/SAP_ECC/MARD/MARD.parquet')
+                self.setConnApex()
+
+            #TODO
+            try:
+                df_mchb = pd.read_parquet(self.extractFile(path_mchb_apex, self.bronze_container, self.dl_connection_apex))
+                
+                self.upload_blob(df_mchb.to_parquet(index=False), 'SAP/SAP_ECC/MCHB/MCHB.parquet', self.in_container)
+                self.setConnBeliv()
+                df_mchb = self.getData(self.in_container, 'dlbelivdataprod', 'SAP/SAP_ECC/MCHB/MCHB.parquet')
+            except Exception as e:
+                exception_type, exception_object, exception_traceback = sys.exc_info()
+                if "The specified blob does not exist" not in str(exception_object):
+                    self.globallog.error(f'Error al procesar la fuente en zona-procesados de No MSKU', optExcInfo = sys.exc_info())
+                
+                self.setConnBeliv()
+                # df_mchb = self.getData(self.bronze_container, 'datalakecentralprd', path_mchb_apex)
+                df_mchb = self.getData(self.in_container, 'dlbelivdataprod', 'SAP/SAP_ECC/MCHB/MCHB.parquet')
+                self.setConnApex()
             
             df_t001w = spark.sql('select location_code, country_code from beliv_prd.catalogs.vw_location_beliv_latest;')
             df_mara = spark.sql('select sku_code, sku_subcategory_code, sku_category_code from beliv_prd.catalogs.vw_sku_beliv_latest;')
@@ -237,6 +255,7 @@ class CleanProcess():
     def mard_process(self, df_mard, df_marc_vacio, df_t001w, df_mara, df_marm):
         try:
             dataframe = df_mard.select('MANDT', 'MATNR', 'WERKS', 'LGORT', 'PSTAT', 'LVORM', 'LFGJA', 'LFMON', 'SPERR', 'LABST', 'UMLME', 'INSME', 'EINME', 'SPEME', 'RETME', 'VMLAB', 'VMUML', 'VMINS', 'VMEIN', 'VMSPE', 'VMRET', 'LMINB', 'LBSTF', 'KLABS', 'KINSM', 'KEINM', 'KSPEM', 'VKLAB', 'VKUML')
+            # dataframe = df_mard.select('sku_code','location_code')
             
             dataframe = dataframe.dropDuplicates()
             
