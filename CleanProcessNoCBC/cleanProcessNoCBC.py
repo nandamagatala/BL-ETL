@@ -163,30 +163,44 @@ diccionario_volio={
     'Días transcurridos':['days_passed',int],         # days_passed           # Exist
 }
 
+"""
 diccionario_corripio={
-    'report_date':['report_date','date'],                           # report_date         # New
+    #'report_date':['report_date','date'],                          # report_date         # New
     'distributor':['distributor',str],                              # distributor         # New
     'company':['company',str],                                      # company             # Exist
-    # Código de cliente                                             # client_code         # NotExist
-    'cliente':['client_name',str],                                  # client_name         # Exist
-    # Ubicación                                                     # address_client      # NotExist
-    'canal':['channel',str],                                        # channel             # Exist
-    # codigo_sku                                                    # sku                 # NotExist
-    'external_sku':['external_sku',str],                            # sku                 # Exist
-    'external_sku_description':['external_sku_description',str],    # sku_description     # Exist
-    # Categoria                                                     # category            # NotExist
-    # Marca                                                         # brand               # NotExist
-    # Extensión de marca                                            # brand_extension     # NotExist
-    # Tamaño (ml)                                                   # ml_per_unit         # NotExist
-    # Empaque                                                       # package             # NotExist
-    # Sabor                                                         # flavor              # NotExist
-    # Venta (unidades)                                              # sales_units         # NotExist
-    # Unidades por caja                                             # units_per_box       # NotExist
+    #'canal':['channel',str],                                       # channel             # Exist
+    #'external_sku':['external_sku',str],                           # sku                 # Exist
+    #'external_sku_description':['external_sku_description',str],   # sku_description     # Exist
     'valor':['sales_cases',float],                                  # sales_cases         # Exist
-    # Venta en moneda local                                         # sales               # NotExist
     'fecha':['sales_date','date'],                                  # sales_date          # Exist
-    # Dias hábiles                                                  # days_available      # NotExist
-    # Dias transcurridos                                            # days_passed         # NotExist
+}
+"""
+
+diccionario_corripio={
+    'fecha':['sales_date','date'],                                  # sales_date          # Exist
+    'Fecha_reporte':['report_date','date'],                         # report_date         # New         ###
+    'vendedor':['vendor_code',str],                                 # vendor_code         # New         ###
+    'nombre_vendedor':['vendor_name',str],                          # vendor_name         # Exist       ###
+    'coordinador_Sala':['room_coordinator',str],                    # coordinador_Sala    # New         ###*
+    'Supervisor_Sala':['room_supervisor',str],                      # Supervisor_Sala     # New         ###*
+    'zona_venta':['sales_zone',str],                                # zona_venta          # New         ###*
+    'categoria':['category',str],                                   # category            # New         ###*
+    'distributor':['distributor',str],                              # distributor         # New
+    'company':['company',str],                                      # company             # Exist
+    'codigo_cliente':['client_code',str],                           # client_name         # Exist       ###
+    'nombre_cliente':['client_name',str],                           # client_name         # Exist       ###
+    'codigo_sku':['external_sku',str],                              # sku                 # Exist       ###
+    'desc_articulo':['external_sku_description',str],               # sku_description     # Exist       ###
+    'marca':['brand',str],                                          # brand               # Exist       ###
+    'sabor':['flavor',str],                                         # flavor              # Exist       ###
+    'fact estadisticas':['fact_statistics',float],                  # sales_units         # Exist       ###*
+    'cantidad_unidades':['sales_units',float],                      # sales_units         # Exist       ###
+    'cantidad_cajas':['sales_cases',float],                         # sales_cases         # Exist       ###
+    'ventasMonedaLocal':['sales',float],                            # sales               # Exist       ###
+    'ventaMes':['month_sales',float],                               # sales               # Exist       ###*
+    'tipo_articulo':['sku_type',str],                               # tipo_articulo       # New         ###*
+    'desc_canal':['channel',str],                                   # desc_canal          # New         ###*
+    'valor':['sales_cases',float],                                  # sales_cases         # Exist
 }
 
 diccionario_impadoel_historico={
@@ -325,6 +339,7 @@ diccionario_iberia={
     '1 Month Inv Qty (On Hand) This':['inventory',float],   # sales             # Exist
     'SalesDate':['sales_date','date'],                      # sales_date        # Exist
     'Company':['company',str],                              # sales_date        # Exist
+    'original_company':['original_company',str],            # sales_date        # Exist
 }
 
 diccionario_islena={
@@ -353,6 +368,7 @@ diccionario_merica={
     'venta_moneda_local':['sales',float],               # sales               # Exist
     'fecha_venta':['sales_date','date'],                # sales_date          # Exist
     'company':['company',str],                          # compay              # Exist
+    'original_company':['original_company',str],        # original_company    # Exist
 }
 
 diccionario_diccionario={
@@ -514,10 +530,24 @@ def limpieza_corripio(df_general):
     columnas=list(df_tabla.iloc[:,2:])
 
     df_general=convertirATabla(valores,columnas,pd.DataFrame([]),resetNameIndex(nombres))
-    df_general.rename(columns={'C0':'canal','C1':'sku','nombre':'fecha'},inplace=True)
-    df_general['external_sku'] = df_general['sku'].str.split('-').str[0]
-    df_general['external_sku_description'] = df_general['sku'].str.split('-').str[1]
+    df_general.rename(columns={'C0':'desc_canal','C1':'sku','nombre':'fecha'},inplace=True)
+    df_general['codigo_sku'] = df_general['sku'].str.split('-').str[0]
+    df_general['desc_articulo'] = df_general['sku'].str.split('-').str[1]
     df_general.drop(['sku'], axis=1, inplace=True)
+    return df_general
+
+def limpieza_corripio_2(df_general):
+    df_general.reset_index(inplace=True)
+    df_general.columns = df_general.columns[1:].tolist() + df_general.columns[:1].tolist()
+    df_general.drop(columns=["index"],inplace=True)
+    df_general.reset_index(drop=True,inplace=True)
+    if "sales_date" not in df_general.columns:
+        df_general["fecha"]=df_general["Fecha_reporte"]
+        df_general["fecha"]=pd.to_datetime(df_general["fecha"], format="%m/%d/%Y", errors='coerce')
+        df_general["fecha"]=df_general["fecha"].dt.strftime("%d/%m/%Y")
+        df_general["fecha"]=df_general["fecha"].astype(str)
+    else:
+        df_general.rename(columns={"sales_date":"fecha"},inplace=True)
     return df_general
 
 def limpieza_feduro(df_feduro,filename):
@@ -618,6 +648,7 @@ def limpieza_iberia(df_iberia):
     dfTerminado.drop('Month to Date Inv Qty (On Hand) This',axis=1,inplace=True)
     dfTerminado["1 Month Inv Qty (On Hand) This"]=dfTerminado["1 Month Inv Qty (On Hand) This"].astype(str)
     dfTerminado["1 Month Inv Qty (On Hand) This"]=dfTerminado["1 Month Inv Qty (On Hand) This"].replace('<NA>','0')
+    dfTerminado['original_company']=dfTerminado['Company']
     dfTerminado['Company']=dfTerminado['Company'].str.split(':').str[0]
     dfTerminado['Company']=dfTerminado['Company'].str.strip()
     ############################################################################
@@ -635,6 +666,7 @@ def limpieza_iberia(df_iberia):
     dfTerminado['Company']=dfTerminado['Company'].replace('04','NORTH SHORE')
     dfTerminado['Company']=dfTerminado['Company'].replace('09','CHICAGO')
     dfTerminado['Company']=dfTerminado['Company'].replace(np.nan,fileProduct)
+    dfTerminado['original_company']=dfTerminado['original_company'].replace(np.nan,fileProduct)
     return dfTerminado
 
 # COMMAND ----------
@@ -689,11 +721,15 @@ class No_CBC:
                 # Se limpian los distribuidores con las funciones especificas para cada uno
                 file=dataframeO
                 if nombre_fuente=='corripio':
-                    file=limpieza_corripio(file)
+                    try:
+                        file=limpieza_corripio(file)
+                    except:
+                        print("Entrando al except de corripio")
+                        file=limpieza_corripio_2(file)
                 if nombre_fuente=='kasim':
                     file=limpieza_kasim(file)
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
-                if nombre_fuente=='iberia':
+                if nombre_fuente=='iberia' and 'historico' not in filename:
                     file=limpieza_iberia(file)
                     file=self.agregar_columnas_especifico(file,'distributor','IBERIA')
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
@@ -713,7 +749,7 @@ class No_CBC:
                     file['REFERENCIA'] = file['REFERENCIA'].astype(str)
                     file['REFERENCIA'] = file['REFERENCIA'].str.replace('.0', '')
                 if nombre_fuente=='corripio':
-                    file=self.agregar_columnas_especifico(file,'report_date',pathDate)
+                    file=self.agregar_columnas_especifico(file,'Fecha_reporte',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','CORRIPIO')
                     file=self.agregar_columnas_especifico(file,'company','CORRIPIO')
                 if nombre_fuente=='grupo_merica':
@@ -732,6 +768,7 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'company','VOLIO')
                 if nombre_fuente=='feduro' and 'historico' not in filename:
                     filename=str(filename).lower().replace('cierre','01')
+                    filename=str(filename).lower().replace('setiembre','septiembre')
                     file=limpieza_feduro(file,filename)
                     file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
                     file=self.agregar_columnas_especifico(file,'company','FEDURO')
@@ -774,8 +811,6 @@ class No_CBC:
                                     file[new_name]=pd.to_datetime(file[new_name],format='%d/%m/%Y')
                                 except:
                                     file[new_name]=pd.to_datetime(file[new_name])
-                            #if nombre_fuente=='impadoel' and 'historico' not in filename:
-                            #    file[new_name]=pd.to_datetime(file[new_name], format='%d/%m/%Y')
                             if nombre_fuente=='transmundi' and new_name=='report_date' and 'historico' not in filename:
                                 file[new_name]=pd.to_datetime(file[new_name], format='%d-%m-%Y')
                             file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce')
@@ -847,7 +882,10 @@ def main(filename,df_entrada,fechaPath=None):
     elif sourceOrigin == 'grupo_merica':
         diccionario=diccionario_merica
     elif sourceOrigin == 'iberia':
-        diccionario=diccionario_iberia
+        if 'historico' in file_name:
+            diccionario=diccionario_impadoel_historico
+        elif 'historico' not in file_name:
+            diccionario=diccionario_iberia
     elif sourceOrigin == 'islena':
         diccionario=diccionario_islena
     elif sourceOrigin == 'impadoel':
@@ -873,6 +911,8 @@ def main(filename,df_entrada,fechaPath=None):
         if 'sales_date' in df_nocbc.columns:
             df_nocbc['year']=df_nocbc['sales_date'].dt.year
             df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
+        if ("original_company" not in df_nocbc.columns) and ("company" in df_nocbc.columns):
+            df_nocbc["original_company"] = df_nocbc["company"]
         return df_nocbc
     else:
         print("Posiblemente la inserción de una carpeta")
@@ -904,13 +944,23 @@ Dias=2
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.corripio,extension='xlsx')
+lista_xlsx = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.corripio,extension='xlsx')
+#lista_csv = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.corripio,extension='csv')
+lista_csv=[]
+lista=lista_xlsx+lista_csv
 for file in lista:
     pathDate=pd.to_datetime(file.replace(settings.corripio,'')[:10])
     print('________   ' + file+ '   ________')
-    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    if "csv" in file:
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sep="|",skiprows=1,encoding="latin-1")
+    else:
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
     df_nocbc = main(file,lecture,pathDate)
     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+df_nocbc
 
 # COMMAND ----------
 
@@ -1129,6 +1179,21 @@ for file in lista:
 # COMMAND ----------
 
 lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.feduro,extension='xlsx',historical=True)
+for file in lista:
+    print('________   ' + file+ '   ________')
+    #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    #lecture["company"]=lecture["distribuidor"]
+    #df_nocbc = main(file,lecture)
+    #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Iberia
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.iberia,extension='xlsx',historical=True)
 for file in lista:
     print('________   ' + file+ '   ________')
     #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)

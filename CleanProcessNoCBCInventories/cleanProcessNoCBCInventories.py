@@ -714,7 +714,10 @@ for file in lista:
         fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
         df_nocbc = main(file,lecture,fechaPath)
-        azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
+        if len(df_nocbc) > 1:
+            print(len(df_nocbc))
+            print("Haciendo la inserción")
+            azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
     except:
         print("No se pudo leer la hoja Kasim")
 

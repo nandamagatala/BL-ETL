@@ -405,8 +405,6 @@ for file in lista:
     df_ola['base']=df_ola['base'].apply(lambda t: '6. Base RD' if t in ['República Dominicana'] else t)
     # Crear columna ID_Respuesta como en Kpi Tracker
     df_ola['id_answer']=df_ola['respondentId'].astype(str)+'_'+df_ola['ola_name'].str.title().str.strip()+'_'+df_ola['base'].str.strip()
-    # Eliminar la columancreada temporalmente
-    df_ola.drop(columns=['base'],inplace=True)
     azureConnection.upload_dataframe(file_name.replace('.'+ftype,''),df_ola,outputPath,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
