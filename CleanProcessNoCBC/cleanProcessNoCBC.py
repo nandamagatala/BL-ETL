@@ -267,6 +267,7 @@ diccionario_impadoel={
     'NOMBRE_CIA'      :['cia_name',str],                # New
     'ANIO'            :['year',str],                    # New
     'MES'             :['month',str],                   # New
+    'DIA'             :['day',str],                     # New
     'RUC'             :['ruc',str],                     # New
     'UPC'             :['upc',str],                     # New
     'EAN'             :['ean',str],                     # New
@@ -776,7 +777,7 @@ class No_CBC:
                     #fecha=filename.split('_')[-1].split('.')[0].replace('-','/')
                     #fecha=fecha.replace('impadoel','')
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
-                    file["sales_date"] = "01/" + file["MES"].astype(str) + "/" + file["ANIO"].astype(str)
+                    file["sales_date"] = file["DIA"].astype(str) +"/" + file["MES"].astype(str) + "/" + file["ANIO"].astype(str) 
                     file["sales_date"] = pd.to_datetime(file["sales_date"], format="%d/%m/%Y")
                     file=self.agregar_columnas_especifico(file,'distributor','IMPA DOEL')
                     file=self.agregar_columnas_especifico(file,'company','IMPA DOEL')
@@ -960,10 +961,6 @@ for file in lista:
 
 # COMMAND ----------
 
-df_nocbc
-
-# COMMAND ----------
-
 # MAGIC %md
 # MAGIC ### Refresco
 
@@ -985,7 +982,7 @@ for file in lista:
 
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='csv')
 for file in lista:
-    if ('vtaclientevendedorubicacion' in file):
+    if ('vtaclientevendedorubicacion_diasemanamesanio' in file):
         fechaPath=pd.to_datetime(file.replace(settings.impadoel,'')[:10])
         print('________   ' + file+ '   ________')
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="latin1")

@@ -109,6 +109,9 @@ schema_status = StructType([StructField('source',						StringType(), True),
 							StructField('zona-resultados_log_timestamp',StringType(), True),
 							StructField('zona-resultados_date_complete',StringType(), True),
 							StructField('zona-resultados_percentage',	FloatType(), True),
+							StructField('otros_log_timestamp',			StringType(), True),
+							StructField('otros_date_complete',			StringType(), True),
+							StructField('otros_percentage',				FloatType(), True),
 							StructField('ingest_date',					DateType(), True)
 							])
 
@@ -234,10 +237,12 @@ df_logs_resume=df_logs_resume.withColumn('date', df_logs_resume['date_complete']
 df_logs_resume_flow=df_logs_resume.withColumn('row_number', F.row_number().over(Window.partitionBy('source','zone').orderBy(F.desc('date_complete'))))
 df_logs_resume_flow=df_logs_resume_flow.filter(df_logs_resume_flow['row_number']==1)
 df_sourceFlow=df_logs_resume_flow.groupBy('source').pivot('zone').agg(F.first('log_timestamp'),F.first('date_complete'),F.first('percentage'))
-print()
-df_sourceFlow=df_sourceFlow.withColumnRenamed('zona-crudos_first(log_timestamp)'     ,'zona-crudos_log_timestamp') \
+df_sourceFlow=df_sourceFlow.withColumnRenamed('zona-crudos_first(log_timestamp)'    ,'zona-crudos_log_timestamp') \
                            .withColumnRenamed('zona-crudos_first(date_complete)'    ,'zona-crudos_date_complete') \
                            .withColumnRenamed('zona-crudos_first(percentage)'       ,'zona-crudos_percentage') \
+                           .withColumnRenamed('otros_first(log_timestamp)'          ,'otros_log_timestamp') \
+                           .withColumnRenamed('otros_first(date_complete)'          ,'otros_date_complete') \
+                           .withColumnRenamed('otros_first(percentage)'             ,'otros_percentage') \
                            .withColumnRenamed('zona-procesados_first(log_timestamp)','zona-procesados_log_timestamp') \
                            .withColumnRenamed('zona-procesados_first(date_complete)','zona-procesados_date_complete') \
                            .withColumnRenamed('zona-procesados_first(percentage)'   ,'zona-procesados_percentage') \
@@ -263,4 +268,3 @@ df_sourceFlow = df_sourceFlow.drop("null_first(log_timestamp)",
 df_sourceFlow = uniformidad_tipos(df_sourceFlow,schema_status)
 funcion_incremental_spark(df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS_PROD)
 df_sourceFlow.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_STATUS_PROD)
-#display(df_sourceFlow)
