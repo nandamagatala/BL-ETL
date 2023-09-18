@@ -76,7 +76,7 @@ class AzureConnection:
         return files
 
 
-    def download_file_to_dataframe(self,container,path,spark=None):
+    def download_file_to_dataframe(self,container,path,spark=None,sheet_name=None):
         try:
             tipo=str(path.split('.')[-1]).lower()
             if tipo == 'parquet' and spark is not None:
@@ -88,12 +88,15 @@ class AzureConnection:
                     downloader =file_client.download_blob()
                     b=downloader.readinto(f)
                     if tipo == 'excel' or tipo == 'xlsx' or tipo == 'xls':
-                        tabs = pd.ExcelFile(f).sheet_names
-                        indice_definition,indice_diccionario,indice_base = nombresDeHojas(tabs)
-                        sheet_definition=pd.read_excel(f,sheet_name=indice_definition).astype(str)
-                        sheet_dictionary=pd.read_excel(f,sheet_name=indice_diccionario).astype(str)
-                        sheet_base_o=pd.read_excel(f,sheet_name=indice_base)
-                        return sheet_definition,sheet_dictionary,sheet_base_o
+                        if sheet_name == None:
+                            tabs = pd.ExcelFile(f).sheet_names
+                            indice_definition,indice_diccionario,indice_base = nombresDeHojas(tabs)
+                            sheet_definition=pd.read_excel(f,sheet_name=indice_definition).astype(str)
+                            sheet_dictionary=pd.read_excel(f,sheet_name=indice_diccionario).astype(str)
+                            sheet_base_o=pd.read_excel(f,sheet_name=indice_base)
+                            return sheet_definition,sheet_dictionary,sheet_base_o
+                        else:
+                            dataF=pd.read_excel(f,sheet_name=sheet_name).astype(str)
                     if tipo == 'csv':
                         csv=f.getvalue().decode('utf-8')
                         dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding='utf-8')
