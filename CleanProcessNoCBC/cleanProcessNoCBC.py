@@ -268,6 +268,7 @@ diccionario_impadoel={
     'ANIO'            :['year',str],                    # New
     'MES'             :['month',str],                   # New
     'DIA'             :['day',str],                     # New
+    'SEMANA'          :['week',str],                    # New
     'RUC'             :['ruc',str],                     # New
     'UPC'             :['upc',str],                     # New
     'EAN'             :['ean',str],                     # New
@@ -754,10 +755,21 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'distributor','CORRIPIO')
                     file=self.agregar_columnas_especifico(file,'company','CORRIPIO')
                 if nombre_fuente=='grupo_merica':
+                    if "" in file.columns:
+                        file.drop('',axis=1,inplace=True)
+                    if "venta_cajas" in file.columns:
+                        file.drop('venta_cajas',axis=1,inplace=True)
+                    file.reset_index(inplace=True,drop=True)
+                    file["fecha_reporte"]=file["fecha_reporte"].astype(str).str.strip()
+                    file["fecha_venta"]=file["fecha_venta"].astype(str).str.strip()
                     file["fecha_reporte"]=pd.to_datetime(file["fecha_reporte"],format="%d-%m-%Y")
                     file["fecha_venta"] = pd.to_datetime(file["fecha_venta"], format="%d-%m-%Y")
-                    file["venta_cajas"]=file["venta_cajas"].apply(lambda x: float(x.replace(",",".")))
+                    #file["venta_cajas"]=file["venta_cajas"].astype(str).str.strip()
+                    file["venta_moneda_local"]=file["venta_moneda_local"].astype(str).str.strip()
+                    #file["venta_cajas"]=file["venta_cajas"].apply(lambda x: float(x.replace(",",".")))
                     file["venta_moneda_local"]=file["venta_moneda_local"].apply(lambda x: float(x.replace(",",".")))
+                    file["venta_unidades"]=file["venta_unidades"].apply(lambda x: float(x.replace(",",".")))
+                    file["venta_unidades"]=file["venta_unidades"].apply(lambda x: round(x))
                     file["distribuidor"]='GRUPO MERICA'
                     file=self.agregar_columnas_especifico(file,'company','GRUPO MERICA')
                 if nombre_fuente=='kasim':
@@ -773,7 +785,7 @@ class No_CBC:
                     file=limpieza_feduro(file,filename)
                     file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
                     file=self.agregar_columnas_especifico(file,'company','FEDURO')
-                if nombre_fuente=='impadoel' and 'historico' not in filename:
+                if nombre_fuente=='impadoel':
                     #fecha=filename.split('_')[-1].split('.')[0].replace('-','/')
                     #fecha=fecha.replace('impadoel','')
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
@@ -890,10 +902,7 @@ def main(filename,df_entrada,fechaPath=None):
     elif sourceOrigin == 'islena':
         diccionario=diccionario_islena
     elif sourceOrigin == 'impadoel':
-        if 'historico' in file_name:
-            diccionario=diccionario_impadoel_historico
-        elif 'historico' not in file_name:
-            diccionario=diccionario_impadoel
+        diccionario=diccionario_impadoel
     elif sourceOrigin == 'transmundi':
         if ('historico' in file_name):
             diccionario=diccionario_impadoel_historico
@@ -1145,13 +1154,13 @@ for file in lista:
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='xlsx',historical=True)
+lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='csv',historical=True)
 for file in lista:
-    print('________   ' + file+ '   ________')
-    #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    #lecture["company"]=lecture["distribuidor"]
-    #df_nocbc = main(file,lecture)
-    #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    if "vtaclientevendedorubicacion" in file:
+        print('________   ' + file+ '   ________')
+        #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="latin1")
+        #df_nocbc = main(file,lecture)
+        #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

@@ -116,6 +116,7 @@ diccionario_impadoel={
     'ANIO'            :['year',int],                      # New
     'MES'             :['month',str],                     # New
     'DIA'             :['day',str],                       # New
+    'SEMANA'          :['week',str],                      # New
 }
 
 diccionario_transmundi={
@@ -494,7 +495,7 @@ class No_CBC:
                     file=limpieza_feduro(file,filename)
                     file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
                     file=self.agregar_columnas_especifico(file,'company','FEDURO')
-                if nombre_fuente=='impadoel' and 'historico' not in filename:
+                if nombre_fuente=='impadoel':
                     file=limpieza_impadoel(file,filename,pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','IMPA DOEL')
                     file=self.agregar_columnas_especifico(file,'company','IMPA DOEL')
@@ -578,10 +579,7 @@ def main(filename,df_entrada,fechaPath=None):
     elif sourceOrigin == 'iberia':
         diccionario=diccionario_iberia
     elif sourceOrigin == 'impadoel':
-        if 'historico' in file_name:
-            diccionario=diccionario_impadoel_historico
-        elif 'historico' not in file_name:
-            diccionario=diccionario_impadoel
+        diccionario=diccionario_impadoel
     elif sourceOrigin == 'transmundi':
         if ('historico' in file_name):
             diccionario=diccionario_impadoel_historico
