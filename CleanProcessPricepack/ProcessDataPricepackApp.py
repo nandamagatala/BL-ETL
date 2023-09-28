@@ -196,6 +196,8 @@ new_column_names = [
     'suggested_ptc_per_unit', 
     'suggested_ptr_per_case', 
     'size_ad_hoc', 
+    'elasticity',
+    'price_index',
     'image_meta_data',
     'modified', 
     'editor_id'
@@ -215,6 +217,8 @@ def get_items_properties(properties):
     properties['suggested_ptc_per_unit'] = float(properties['suggested_ptc_per_unit']) if properties['suggested_ptc_per_unit'] else None
     properties['suggested_ptr_per_case'] = float(properties['suggested_ptr_per_case']) if properties['suggested_ptr_per_case'] else None
     properties['size_ad_hoc'] = float(properties['size_ad_hoc']) if properties['size_ad_hoc'] else None
+    properties['elasticity'] = float(properties['elasticity']) if properties['elasticity'] else None
+    properties['price_index'] = float(properties['price_index']) if properties['price_index'] else None
     return properties
 
 # COMMAND ----------
@@ -258,7 +262,9 @@ schema = StructType([
     StructField('EditorId', IntegerType(), True),
     StructField('OData__UIVersionString', StringType(), True), 
     StructField('Attachments', StringType(), True),
-    StructField('GUID', StringType(), True)
+    StructField('GUID', StringType(), True),
+    StructField('elasticity', DoubleType(), True ),
+    StructField('price_index', DoubleType(), True ),
 ])
 
 # COMMAND ----------
