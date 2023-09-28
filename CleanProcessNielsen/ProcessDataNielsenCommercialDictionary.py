@@ -228,7 +228,7 @@ def transformData():
     df_brand = clean_process.extractFiles(path, 'excel', schema_brand, {
         'header': True,
         'nullValue': 'null',
-        'dataAddress': "'brand'!A1"
+        'dataAddress': "'brand'!B1"
     })
 
     df_brand = clean_process.dfAddRequiredColumns(df_brand, last_updated=True)
