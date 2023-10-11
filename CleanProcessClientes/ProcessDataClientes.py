@@ -82,7 +82,7 @@ class GlobalLog:
 
 # COMMAND ----------
 
- class CleanProcess():
+class CleanProcess():
     def __init__(self, path, path_usa, connection_string, in_container, out_container, actual_date, globallog):
         self.path = path
         self.path_usa = path_usa

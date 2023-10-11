@@ -1,8 +1,7 @@
 # Databricks notebook source
-import os
-token = os.environ.get('TOKEN')
-repo = os.environ.get('REPO')
-branch = os.environ.get('BRANCH')
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install pandas
 %pip install azure-storage-blob
@@ -20,7 +19,7 @@ from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
 from pyspark.sql.functions import lit, year, to_date, regexp_replace, split
-from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
+from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType, IntegerType
 from librarytools import GlobalLog
 
 # COMMAND ----------
@@ -121,7 +120,6 @@ new_column_names = [
     'store_address',
     'zip_code',
     'brand',
-    'external_sku_description',
     'dollars',
     'yago_dollars',
     'pct_chg_yago_dollars',
@@ -134,7 +132,9 @@ new_column_names = [
     'pct_units_promo_any',
     'dollars_per_store_selling',
     'units_per_store_selling',
-    'avg_items_selling'
+    'avg_items_selling',
+    'size',
+    'pack_count'
 ]
 
 # COMMAND ----------
@@ -150,7 +150,6 @@ schema = StructType([
     StructField('STORE ADDRESS', StringType(), True),
     StructField('ZIP CODE', StringType(), True),
     StructField('BRAND', StringType(), True),
-    StructField('DESCRIPTION', StringType(), True),
     StructField('Dollars', FloatType(), True),
     StructField('Dollars, Yago', FloatType(), True),
     StructField('Dollars, % Chg, Yago', FloatType(), True),
@@ -164,6 +163,8 @@ schema = StructType([
     StructField('Dollars/Store Selling', FloatType(), True),
     StructField('Units/Store Selling', FloatType(), True),
     StructField('Avg Items Selling', FloatType(), True),
+    StructField('SIZE', FloatType(), True),
+    StructField('PACK COUNT', IntegerType(), True),
     StructField('_corrupt_record', StringType(), True)
 ])
 

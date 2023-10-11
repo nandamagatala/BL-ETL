@@ -67,12 +67,13 @@ def main(lecture):
     lecture = lecture.rename(columns={'Código de cliente principal':'client_code_principal',
                                       'Código de cliente alternativo':'client_code_alternative',
                                       'Razón de alternativa':'alternative_reason'})
-    lecture['client_code_principal'] = lecture['client_code_principal'].str.upper()
-    lecture['client_code_alternative'] = lecture['client_code_alternative'].str.upper()
+    lecture['client_code_principal'] = lecture['client_code_principal'].astype(str).str.upper()
+    lecture['client_code_alternative'] = lecture['client_code_alternative'].astype(str).str.upper()
     for col in lecture.columns:
         if lecture[col].dtype == 'object':
             lecture[col] = lecture[col].str.strip()
     lecture=lecture.fillna(pd.NaT)
+    lecture=lecture.drop_duplicates(subset=['client_code_principal','client_code_alternative'],keep='first')
     return lecture
 
 # COMMAND ----------

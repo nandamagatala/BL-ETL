@@ -1,5 +1,6 @@
 # Databricks notebook source
 # MAGIC %pip install azure-storage-blob
+# MAGIC %pip install msoffcrypto-tool
 # MAGIC %pip install openpyxl
 # MAGIC %pip install pandas
 # MAGIC %pip install xlrd

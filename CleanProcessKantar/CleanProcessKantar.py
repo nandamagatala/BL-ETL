@@ -41,6 +41,7 @@ class Settings():
     LOG_FILE     =  os.environ.get('LOG_FILE')
     # RUTA CRUDOS
     kantar='kantar/'
+    kantar_lista='kantar/lista_eliminar/'
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
@@ -272,7 +273,6 @@ def estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition):
     sheet_definition['broad_question'].replace('±','ñ',regex=True,inplace=True)
     sheet_definition['broad_question'].replace('r\?s',"r’s",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("ß","á",regex=True,inplace=True)
-    sheet_definition['broad_question'].replace("nature¦sáheart","nature´s heart",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("¿es usted\?\?","¿es usted?",regex=True,inplace=True)
     sheet_definition['broad_question'].replace(" \?","?",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("gasconoce","gas conoce",regex=True,inplace=True)
@@ -282,13 +282,30 @@ def estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition):
     sheet_definition['broad_question'].replace("4\(","4 (",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("11\(","11 (",regex=True,inplace=True)
     sheet_definition['broad_question'].replace(":e",": e",regex=True,inplace=True)
-    sheet_definition['broad_question'].replace("guitig","güitig",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("seleccione 1 respuesta","",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("puede mencionar solo una opción","",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("puede mencionar más de una opción","",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("puede seleccionar más de una opción","",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("p uede seleccionar más de una opción","",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("puede marcar todas las que apliquen","",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("[s,S]hangri[\s-]?[l,L]a","Shangri-La",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("guitig","güitig",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("nature¦sáheart","nature´s heart",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("grapette","grapete",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("7up","7 up",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("belight","be light",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("canadá dry","canada dry",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("caprisun","capri-sun",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("dr pepper","dr. pepper",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("h20","h2o",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("h2oh","h2o",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("libbys","libby's",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("jugos ya","jugo yá",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("Member’s Selection","member's selection",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("members selection", "member's selection",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("nestle","nestlé",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("salva vidas","salvavidas",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("welch´s","welch's",regex=True,inplace=True)
     # remplazar los valores que tengan un "? ." por "?"
     sheet_definition['broad_question']=sheet_definition['broad_question'].str.strip()
     sheet_definition['broad_question'].replace("\?\.","?",regex=True,inplace=True)
@@ -303,7 +320,7 @@ def estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition):
 
 # COMMAND ----------
 
-def limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,path):
+def limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,path,lista_eliminar):
     sheet_base_o,df_dictionary,sheet_definition=estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition)
 
     if 'respondent_id' in sheet_base_o.columns:
@@ -345,6 +362,12 @@ def limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,path):
     respuestas_ordenadas['weight']=respuestas_ordenadas['weight'].astype(float)
     respuestas_ordenadas['answer']=respuestas_ordenadas['answer'].astype(float)
     respuestas_ordenadas['answer']=respuestas_ordenadas['answer'].astype(int)
+    respuestas_ordenadas['broad_answer']=respuestas_ordenadas['broad_answer'].str.strip()
+
+    for i in df_lista["lista_eliminar"]:
+        print("|"+i+"|")
+        respuestas_ordenadas=respuestas_ordenadas.loc[respuestas_ordenadas['broad_answer']!=i,:]
+    print(respuestas_ordenadas.loc[(respuestas_ordenadas['question']=='p6_brand13_slice'),:].head(60))
     return respuestas_ordenadas
 
 # COMMAND ----------
@@ -373,8 +396,26 @@ def metadata_path(str_path):
 
 # COMMAND ----------
 
-Dias = 15
-lista= azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kantar,extension='xlsx')
+# MAGIC %md
+# MAGIC ### Lectura de lista de elementos que se van a eliminar
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kantar_lista,extension='xlsx')
+file = [x for x in lista if 'lista_eliminar.xlsx' in x][0]
+print('________   ' + file+ '   ________')
+df_lista = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name="Base_Diccionario_Significado")
+df_lista = df_lista.rename(columns={"Texto a eliminar":"lista_eliminar"})
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Función de limpieza
+
+# COMMAND ----------
+
+Dias = 8
+lista= azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kantar,extension='xlsx',historical=False)
 
 # COMMAND ----------
 
@@ -383,7 +424,7 @@ for file in lista:
     inputPath,outputPath,sourceOrigin,file_name,ftype,fecha=metadata_path(file)
     sheet_definition,sheet_dictionary,sheet_base_o=azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
 
-    df_ola=limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,file)
+    df_ola=limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,file,df_lista)
     df_ola['report_date']=fecha
     df_ola['report_date']=pd.to_datetime(df_ola['report_date'], format='%Y/%m/%d')
     df_ola['year']=df_ola['report_date'].dt.year
@@ -395,6 +436,15 @@ for file in lista:
     df_ola['country']=df_ola['country'].apply(lambda t: 'El Salvador' if t in ['elsalvador'] else t)
     df_ola['country']=df_ola['country'].apply(lambda t: 'Guatemala' if t in ['guatemala'] else t)
     df_ola['country']=df_ola['country'].apply(lambda t: 'República Dominicana' if t in ['repúblicadominicana'] else t)
+    # Crear columna base basada en el case:
+    df_ola['base']=df_ola['country'].apply(lambda t: '1. Base Ecuador' if t in ['Ecuador'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '2. Base Guatemala' if t in ['Guatemala'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '3. Base El Salvador' if t in ['El Salvador'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '4. Base EUA' if t in ['Estados Unidos'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '5. Base Argentina' if t in ['Argentina'] else t)
+    df_ola['base']=df_ola['base'].apply(lambda t: '6. Base RD' if t in ['República Dominicana'] else t)
+    # Crear columna ID_Respuesta como en Kpi Tracker
+    df_ola['id_answer']=df_ola['respondentId'].astype(str)+'_'+df_ola['ola_name'].str.title().str.strip()+'_'+df_ola['base'].str.strip()
     azureConnection.upload_dataframe(file_name.replace('.'+ftype,''),df_ola,outputPath,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------

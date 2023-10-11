@@ -163,7 +163,7 @@ def transformacionPopulation(df_Population):
     # Packing Volume params
     renombre_Packing_Volume=['country','original_indicator']
     indicadores_Packing_Volume=['~Value']
-    indicadores_comerciales_Packing_Volume=['population']
+    indicadores_comerciales_Packing_Volume=['POPULATION']
     df_Population_transformada=convertion_tabla(df_Population,renombre_Packing_Volume,indicadores_Packing_Volume,indicadores_comerciales_Packing_Volume)
 
     diccionario_tipos_packing_volume={'country':str,
@@ -259,8 +259,8 @@ for file in lista:
     if any(file_SoftDrinks.lower() in str(file).lower() for file_SoftDrinks in list_file_SoftDrinks):
         indicatorName='Soft_Drinks/'
         df_SoftDrinks=azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-        indicador=['~3yr CAGR (%)','~Value M US Dollars','~Volume M Liters']
-        indicador_comercial=['CAGR','DOLLARS','VOLUME']
+        indicador=['~3yr CAGR (%)','~3yr CAGR M Liters (%)','~Value M US Dollars','~Volume M Liters','~VolumeMLitres']
+        indicador_comercial=['CAGR','CAGR','DOLLARS','VOLUME','VOLUME']
         df_SoftDrinks_transformada=transformacionSoftDrinks(df_SoftDrinks,indicador,indicador_comercial)
         change_name = str(file.split('.')[0]).replace(settings.global_data,settings.global_data+indicatorName)
         print('.........   ' +change_name)

@@ -98,7 +98,7 @@ class CleanProcess():
         self.file_per = ""
         self.file_prod = ""
         self.globallog = globallog
-        self.df = pd.DataFrame(columns=['hier_num', 'hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year','report_date'])
+        self.df = pd.DataFrame(columns=['hier_num', 'hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','source_name','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year','report_date'])
 
     def extractFile(self, base):
         try:
@@ -267,11 +267,12 @@ class CleanProcess():
                 end = time.time()
                 print("melt :", (end-start), "s")
                 df['geographical_base'] = base.split("/")[0]
-                df['base'] = base.split("/")[1]
+                df['base'] = "csd" if base.split("/")[1] == "gaseosas" else base.split("/")[1]
                 df['period'] = period_temporal
                 df['ingest_date'] = pd.to_datetime(self.actual_date)
                 df['year'] = period_temporal.year
                 df['report_date'] = pd.to_datetime(report_date)
+                df['source_name'] = 'beliv'
 
                 for v in columnas_prod.values():
                     df[v] = df['prod_code'].map(prod.set_index('TAG')[v])
@@ -298,7 +299,7 @@ class CleanProcess():
                 blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
                 blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + base + '/' + str_period_temporal + '/NIELSEN.parquet'))
                 blob_client.upload_blob(df_parquet, overwrite=True)
-                self.df = pd.DataFrame(columns=['hier_num', 'hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year','report_date'])
+                self.df = pd.DataFrame(columns=['hier_num', 'hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','source_name','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year','report_date'])
                 end = time.time()
                 print(per_tag, 'no existía', 'cargó:', (end-start), "s")
                 

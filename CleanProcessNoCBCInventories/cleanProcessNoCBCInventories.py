@@ -44,6 +44,7 @@ class Settings():
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     DIRECCION_ALMACENAMIENTO_INV= "no_cbc/reporte_de_inventarios"
     diccionario         =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
+    merica              =f"{DIRECCION_ALMACENAMIENTO}/grupo_merica/"
     transmundi          =f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
     impadoel            =f"{DIRECCION_ALMACENAMIENTO}/impadoel/"
     feduro              =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
@@ -112,7 +113,10 @@ diccionario_impadoel={
     'NO ARTI IMPADOEL':['external_sku',str],              # sku                  # Exist
     'DESCRIPCION'     :['external_sku_description',str],  # sku_description      # Exist
     'inventory_date'  :['inventory_date','date'],         # inventory_date       # Exist
-    'year'            :['year',int],                      # year                 # New
+    'ANIO'            :['year',int],                      # New
+    'MES'             :['month',str],                     # New
+    'DIA'             :['day',str],                       # New
+    'SEMANA'          :['week',str],                      # New
 }
 
 diccionario_transmundi={
@@ -150,6 +154,20 @@ diccionario_kasim={
     'descripción_externo'   :['external_sku_description',str], # sku_description            # Exist
     'Cantidad en cajas'     :['cases',float],                  # inventory_cases            # Exist
     'inventory_date'        :['inventory_date','date'],        # sales_date                 # Exist
+    'level'                 :['level',str],                    # level                      # Exist
+    'year'                  :['year',int],                     # year                       # New
+}
+
+diccionario_merica={
+    'fecha_reporte'         :['report_date','date'],           # report_date                # Exist
+    #'inventory_date'        :['inventory_date','date'],        # sales_date                 # Exist
+    'distribuidor'          :['distributor',str],              # distributor                # Exist
+    'company'               :['company',str],                  # company                    # Exist
+    'warehouse'             :['warehouse',str],                # warehouse                  # Exist
+    'codigo_sku'            :['external_sku',str],             # external_sku               # Exist
+    'sku_descripcion'       :['external_sku_description',str], # sku_description            # Exist
+    #'venta_unidades'        :['venta_unidades',float],         # sales_date                 # Exist
+    'venta_cajas'           :['cases',float],                  # sales_date                 # Exist
     'level'                 :['level',str],                    # level                      # Exist
     'year'                  :['year',int],                     # year                       # New
 }
@@ -278,16 +296,16 @@ def limpieza_feduro(df_feduro,filename):
 
 def limpieza_impadoel(df_impadoel,filename,path_date):
     df_impadoel.reset_index(drop=True,inplace=True)
-    df_impadoel.drop(['UPC','EAN','ANIO','MES'], axis=1, inplace=True)
+    df_impadoel.drop(['UPC','EAN','SEMANA'], axis=1, inplace=True)
     df_impadoel = df_impadoel.rename(columns={"EXIST. FINAL":"IMPA DOEL"})
-    df_impadoel = pd.melt(df_impadoel,id_vars=['NO ARTI IMPADOEL','DESCRIPCION'], var_name='bodega', value_name='cases')
+    df_impadoel = pd.melt(df_impadoel,id_vars=['NO ARTI IMPADOEL','DESCRIPCION','DIA','MES','ANIO'], var_name='bodega', value_name='cases')
     df_impadoel["level"]="WAREHOUSE"
     df_impadoel.loc[df_impadoel['bodega'].str.contains('IMPA DOEL'), 'level'] = "TOTAL"
     df_impadoel['cases'] = df_impadoel['cases'].str.replace(',','').astype(float)
     df_impadoel['cases'] = df_impadoel['cases'].fillna(0)
     df_impadoel['report_date'] = path_date
-    df_impadoel['inventory_date'] = path_date
-    df_impadoel['year'] = df_impadoel['inventory_date'].dt.year
+    df_impadoel["inventory_date"] = df_impadoel["DIA"].astype(str) +"/" + df_impadoel["MES"].astype(str) + "/" + df_impadoel["ANIO"].astype(str) 
+    df_impadoel["inventory_date"] = pd.to_datetime(df_impadoel["inventory_date"], format="%d/%m/%Y")
     return df_impadoel
 
 def limpieza_transmundi(df_transmundi,filename):
@@ -467,26 +485,35 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','IBERIA')
                 file.columns = file.columns.str.strip()
-                if nombre_fuente=='transmundi' and 'historico' not in filename:                    
+                if nombre_fuente=='transmundi' and 'historico' not in filename:
                     file=limpieza_transmundi(file,filename)
                     file=self.agregar_columnas_especifico(file,'distributor','TRANSMUNDI')
                     file=self.agregar_columnas_especifico(file,'company','TRANSMUNDI')
                 if nombre_fuente=='feduro' and 'historico' not in filename:
                     filename=str(filename).lower().replace('cierre','01')
-                    file=limpieza_feduro(file,filename)                                                         
+                    filename=str(filename).lower().replace('setiembre','septiembre')
+                    file=limpieza_feduro(file,filename)
                     file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
                     file=self.agregar_columnas_especifico(file,'company','FEDURO')
-                if nombre_fuente=='impadoel' and 'historico' not in filename:
+                if nombre_fuente=='impadoel':
                     file=limpieza_impadoel(file,filename,pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','IMPA DOEL')
                     file=self.agregar_columnas_especifico(file,'company','IMPA DOEL')
+                if nombre_fuente=='grupo_merica':
+                    file["fecha_reporte"]=pd.to_datetime(file["fecha_reporte"],format="%d-%m-%Y")
+                    #file["venta_cajas"]=file["venta_cajas"].apply(lambda x: float(x.replace(",",".")))
+                    #file["venta_moneda_local"]=file["venta_moneda_local"].apply(lambda x: float(x.replace(",",".")))
+                    file["distribuidor"]='GRUPO MERICA'
+                    file=self.agregar_columnas_especifico(file,'company','GRUPO MERICA')
+                    file=self.agregar_columnas_especifico(file,'warehouse','GRUPO MERICA')
+                    file=self.agregar_columnas_especifico(file,'level','TOTAL')
                 if nombre_fuente=='kasim' and 'historico' not in filename:   
                     file=limpieza_kasim(file,filename,column) 
                     file=self.agregar_columnas_especifico(file,'distributor','KASIM')
                     file=self.agregar_columnas_especifico(file,'company','KASIM')
                     file=self.agregar_columnas_especifico(file,'warehouse','KASIM')
                     file=self.agregar_columnas_especifico(file,'level','TOTAL')
-                elif nombre_fuente=='kasim' and 'historico' in filename:               
+                elif nombre_fuente=='kasim' and 'historico' in filename:
                     file=limpieza_kasim_historico(file,filename)
                     file=self.agregar_columnas_especifico(file,'distributor','KASIM')
                     file=self.agregar_columnas_especifico(file,'company','KASIM')
@@ -552,10 +579,7 @@ def main(filename,df_entrada,fechaPath=None):
     elif sourceOrigin == 'iberia':
         diccionario=diccionario_iberia
     elif sourceOrigin == 'impadoel':
-        if 'historico' in file_name:
-            diccionario=diccionario_impadoel_historico
-        elif 'historico' not in file_name:
-            diccionario=diccionario_impadoel
+        diccionario=diccionario_impadoel
     elif sourceOrigin == 'transmundi':
         if ('historico' in file_name):
             diccionario=diccionario_impadoel_historico
@@ -569,7 +593,6 @@ def main(filename,df_entrada,fechaPath=None):
             diccionario=diccionario_kasim_historico
         elif ('historico' not in filename):
             diccionario = diccionario_kasim
-
 
     if flagDiccionary:
         limpieza=No_CBC()
@@ -597,7 +620,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=5
+Dias=2
 
 # COMMAND ----------
 
@@ -625,7 +648,7 @@ for file in lista:
 
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='csv')
 for file in lista:
-    if ('factvtaexis_conbodega_' in file):
+    if ('factvtaexis_conbodega_diasemanamesanio' in file):
         print('________   ' + file+ '   ________')
         fechaPath=pd.to_datetime(file.replace(settings.impadoel,'')[:10])
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
@@ -680,11 +703,10 @@ for file in lista:
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ### Kasim
+# MAGIC ### Kasim flujo diario
 
 # COMMAND ----------
 
-#Kasim flujo diario
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xls')
 for file in lista:
     print('________   ' + file+'   ________')
@@ -692,13 +714,38 @@ for file in lista:
         fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
         df_nocbc = main(file,lecture,fechaPath)
-        azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
+        if len(df_nocbc) > 1:
+            print(len(df_nocbc))
+            print("Haciendo la inserción")
+            azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
     except:
         print("No se pudo leer la hoja Kasim")
 
 # COMMAND ----------
 
-#Kasim Histórico
+# MAGIC %md
+# MAGIC ### Grupo Merica
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.merica,extension='csv')
+for file in lista:
+    print('________   ' + file+'   ________')
+    try:
+        fechaPath=pd.to_datetime(file.replace(settings.merica,'')[:10])
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        df_nocbc = main(file,lecture,fechaPath)
+        azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
+    except:
+        print("No se pudo leer la hoja merica")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Kasim Histórico
+
+# COMMAND ----------
+
 #lista =azureConnection.blobs_from(dias=20,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx',historical=True)
 #for file in lista:
     #print('________   ' + file+'   ________')

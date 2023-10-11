@@ -1,10 +1,11 @@
 from azure.storage.blob import BlobServiceClient
-import time
+from datetime import datetime, timedelta
+import msoffcrypto
 import pandas as pd
 import logging
+import time
 import sys
 import io
-from datetime import datetime, timedelta
 
 class AzureConnection:
     def __init__(self, STORAGE_DLBELIVDATA_CONNECTION):
@@ -43,29 +44,43 @@ class AzureConnection:
             files.extend(self.lista_blobs(container,path,extension))
         return files
 
-    def download_file_to_dataframe(self,container,path,spark=None,sheet_name=None,encoding="utf-8"):
+    def download_file_to_dataframe(self,container,path,spark=None,sheet_name=None,encoding="utf-8",password=None,sep=",",skiprows=0):
         try:
             tipo=str(path.split('.')[-1]).lower()
             if tipo == 'parquet' and spark is not None:
                 dataF = spark.read.format('parquet').option("inferSchema","false").load(container+'/'+path)
                 return dataF
             else:
+                print("|-> Inicio de lectura del archivo")
                 file_client = self.blob_service_client.get_blob_client(container=container, blob=path)
                 with io.BytesIO() as f:
                     downloader =file_client.download_blob()
                     b=downloader.readinto(f)
                     if tipo == 'excel' or tipo == 'xlsx' or tipo == 'xls':
+                        if password is not None:
+                            try:
+                                office_file = msoffcrypto.OfficeFile(f)
+                                office_file.load_key(password=password)
+                                office_file.decrypt(f)
+                            except Exception as e:
+                                print("    Error de desencriptacion:",e)
                         if sheet_name is None:
-                            dataF=pd.read_excel(f)
+                            try:
+                                dataF=pd.read_excel(f,engine='openpyxl')
+                            except:
+                                dataF=pd.read_excel(f)
                         else:
-                            dataF=pd.read_excel(f,sheet_name=sheet_name,engine='openpyxl')
+                            try:
+                                dataF=pd.read_excel(f,sheet_name=sheet_name,engine='openpyxl')
+                            except:
+                                dataF=pd.read_excel(f,sheet_name=sheet_name)
                     if tipo == 'csv':
                         try:
                             csv=f.getvalue().decode(encoding)
-                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding=encoding)
+                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding=encoding,sep=sep,skiprows=skiprows)
                         except:
                             csv=f.getvalue().decode('utf-16')
-                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding=encoding,sep='\t')
+                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding=encoding,sep='\t',skiprows=skiprows)
                     if tipo == 'parquet':
                         dataF=pd.read_parquet(f)
             return dataF

@@ -1,8 +1,7 @@
 # Databricks notebook source
-import os
-token = os.environ.get('TOKEN')
-repo = os.environ.get('REPO')
-branch = os.environ.get('BRANCH')
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install pandas
 %pip install azure-storage-blob
@@ -138,6 +137,7 @@ schema = StructType([
     StructField('LTL/FTL', StringType(), True),
     StructField('Lumper', StringType(), True),
     StructField('Detention', StringType(), True),
+    StructField('QTY Delivered', StringType(), True),
     StructField('Total cost', StringType(), True),
     StructField('Freight Invoice number', StringType(), True),
     StructField('Número registro', StringType(), True),
@@ -196,7 +196,7 @@ def transformData():
 
     # Se elimina la columna '_corrupt_record'
     df = df.drop('WH City', 'Date', 'Ship to', 'Product', 'Cost', 'Delivery Month ', 'Tier', 'Carrier', 'LTL/FTL', 
-                 'Lumper', 'Detention', 'Total cost', 'Freight Invoice number', 'Número registro', 'Estatus', 
+                 'Lumper', 'Detention', 'QTY Delivered', 'Total cost', 'Freight Invoice number', 'Número registro', 'Estatus', 
                  'Beliv WH', 'Address', 'Week Count', 'State Origin', 'State Destin', 'State Orig', 
                  'State Dest', 'City', 'Zipcode', 'Pallets', 'Pending out', 'Status out 2', 'Broker', 'KM', 
                  'Master Client', 'Buyer email', 'Buyer 2', 'Appts', 'Validation 1', '_corrupt_record')

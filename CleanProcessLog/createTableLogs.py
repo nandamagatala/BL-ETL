@@ -50,6 +50,9 @@ spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windo
 # MAGIC      `zona-resultados_log_timestamp` STRING,
 # MAGIC      `zona-resultados_date_complete` STRING,
 # MAGIC      `zona-resultados_percentage`    FLOAT,
+# MAGIC      `otros_log_timestamp`           STRING,
+# MAGIC      `otros_date_complete`           STRING,
+# MAGIC      `otros_percentage`              FLOAT,
 # MAGIC      ingest_date                     DATE
 # MAGIC     )
 
