@@ -37,17 +37,18 @@ class CleanProcess():
         
     def extractFile(self, path_file_in, container):
         try:
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_apex, container_name=container,  blob_name=path_file_in)
+            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=container,  blob_name=path_file_in)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
             blob_data.download_to_stream(bytes_data)
             return bytes_data
         except Exception as e:
-            self.globallog.error(f'Error al obtener el documento del container origen de Apex', optExcInfo = sys.exc_info())
+            print(container, path_file_in)
+            self.globallog.error(f'Error al obtener el documento del container origen', optExcInfo = sys.exc_info())
     
     def process_sap_tables(self, path_msku_apex, path_data):
         try:
-            df_msku = pd.read_parquet(self.extractFile(path_msku_apex, self.bronze_container))
+            df_msku = pd.read_parquet(self.extractFile(path_msku_apex, self.in_container))
             df_t001w = spark.sql('select location_code, country_code from beliv_prd.catalogs.vw_location_beliv_latest;').toPandas()
             df_mara = spark.sql('select sku_code, sku_subcategory_code, sku_category_code from beliv_prd.catalogs.vw_sku_beliv_latest;').toPandas()
             df_marm = spark.sql('select sku_code, measure_name, conversion_numerator, conversion_denominator from beliv_prd.catalogs.vw_conversion_factor_beliv_latest;').toPandas()
