@@ -766,6 +766,7 @@ class No_CBC:
                     file["fecha_venta"] = pd.to_datetime(file["fecha_venta"], format="%d-%m-%Y")
                     #file["venta_cajas"]=file["venta_cajas"].astype(str).str.strip()
                     file["venta_moneda_local"]=file["venta_moneda_local"].astype(str).str.strip()
+                    file["venta_unidades"]=file["venta_unidades"].astype(str).str.strip()
                     #file["venta_cajas"]=file["venta_cajas"].apply(lambda x: float(x.replace(",",".")))
                     file["venta_moneda_local"]=file["venta_moneda_local"].apply(lambda x: float(x.replace(",",".")))
                     file["venta_unidades"]=file["venta_unidades"].apply(lambda x: float(x.replace(",",".")))
