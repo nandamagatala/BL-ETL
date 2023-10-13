@@ -119,6 +119,7 @@ schema_region = StructType([
 # COMMAND ----------
 
 schema_brand = StructType([
+    StructField('key', StringType(), True),
     StructField('brand', StringType(), True),
     StructField('sub_brand', StringType(), True),
     StructField('brand_dict', StringType(), True),
@@ -127,20 +128,14 @@ schema_brand = StructType([
 # COMMAND ----------
 
 schema_segment = StructType([
-    StructField('base', StringType(), True),
-    StructField('country', StringType(), True),
-    StructField('segment', StringType(), True),
-    StructField('brand', StringType(), True),
-    StructField('sub_brand', StringType(), True),
-    StructField('container', StringType(), True),
-    StructField('size', StringType(), True),
-    StructField('flavor', StringType(), True),
     StructField('brand_dict', StringType(), True),
     StructField('container_dict', StringType(), True),
     StructField('size_dict', StringType(), True),
     StructField('flavor_dict', StringType(), True),
     StructField('segment_dict', StringType(), True),
     StructField('main_segment_dict', StringType(), True)
+      
+    
 ])
 
 # COMMAND ----------
