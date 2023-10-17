@@ -56,7 +56,7 @@ class AzureConnection:
                 with io.BytesIO() as f:
                     downloader =file_client.download_blob()
                     b=downloader.readinto(f)
-                    if tipo == 'excel' or tipo == 'xlsx' or tipo == 'xls':
+                    if tipo == 'excel' or tipo == 'xlsx' or tipo == 'xls' or tipo == 'xlsm':
                         if password is not None:
                             try:
                                 office_file = msoffcrypto.OfficeFile(f)

@@ -1,92 +1,58 @@
 # Databricks notebook source
-# MAGIC %pip install pandas
 # MAGIC %pip install azure-storage-blob
+# MAGIC %pip install fastparquet
 # MAGIC %pip install openpyxl
 # MAGIC %pip install pyarrow
-# MAGIC %pip install fastparquet
+# MAGIC %pip install pandas
 
 # COMMAND ----------
 
-from datetime import date
-from pandas.tseries.offsets import DateOffset
+from azure.storage.blob import BlobServiceClient
+from datetime import datetime,date
 import pandas as pd
-import io
-import os
-import sys
-import time
+import sys,io,os
+import warnings
 import logging
-import re
 import json
-
-from datetime import date
-from azure.storage.blob import BlobClient, BlobServiceClient
+# Variables
+from generales import AzureConnection
+from generales import GlobalLog
+warnings.simplefilter("ignore")
 
 # COMMAND ----------
 
-class GlobalLog:
+class Settings():
+    # STORAGE CLOUD
+    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    # CONTAINER
+    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
+    # LOG
+    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
+    LOG_FILE     =  os.environ.get('LOG_FILE')
+    # RUTA
+    bunker= "bunker/"
 
-    def __init__(self, filename, actual_date, fuente, dl_connection, log_container, log_file):
-        self.filename = filename
-        self.log = self.get_logger_debug(
-            f'Inicio de Función CleanProcess {filename}')
-        self.dl_connection = dl_connection
-        self.log_container = log_container
-        self.log_file = log_file + str(int(time.time())) + ".csv"
-        self.path = actual_date + "/" + self.log_file
-        blob_service_client = BlobServiceClient.from_connection_string(
-            self.dl_connection)
-        self.blob_client = blob_service_client.get_blob_client(
-            container=self.log_container, blob=self.path)
-        self.df = pd.DataFrame(columns=['timestamp', 'zona', 'origen', 'fuente', 'tipo',
-                               'archivo', 'codigo_fuente', 'linea', 'excepcion', 'mensaje', 'contenido'])
-        self.fuente = fuente
+settings = Settings()
+actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-    def get_logger_debug(self, msg):
-        logger = logging.getLogger(msg)
+GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,
+                    LOG_CONTAINER=settings.LOG_CONTAINER,
+                    LOG_FILE=settings.LOG_FILE,
+                    actual_date=actual_date,
+                    fuente='Bunker')
 
-        logger.setLevel(logging.INFO)
+GLOBALLOG.info(msg='Inicio de procesamiento Bunker',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
 
-        return logger
+# COMMAND ----------
 
-    def add_log(self, msg, exit, tipo, optExcInfo=None):
-        filename = None
-        line_number = None
-        exception_type = None
-        exception_object = None
-        exception_traceback = None
-        if optExcInfo:
-            exception_type, exception_object, exception_traceback = sys.exc_info()
-            filename = exception_traceback.tb_frame.f_code.co_filename
-            line_number = exception_traceback.tb_lineno
-        self.df = pd.concat([self.df, pd.DataFrame({
-            "timestamp": [str(int(time.time()))],
-            "zona": ["zona-procesados"],
-            "origen": ["Sharepoint"],
-            "fuente":[self.fuente],
-            "tipo":[tipo],
-            "archivo":[self.filename if self.filename else "N/A"],
-            "codigo_fuente": [filename if filename else "N/A"],
-            "linea":[line_number if line_number else "N/A"],
-            "excepcion": [exception_type.__name__ if exception_type else "N/A"],
-            "mensaje": [msg],
-            "contenido":[str(exception_object)[:200] if exception_object else "N/A"],
-        })], ignore_index=True)
-        self.blob_client.upload_blob(self.df.to_csv(
-            sep="|", header=True, index=False, encoding='utf-8'), overwrite=True)
-        if exit:
-            sys.exit()
-
-    def error(self, msg, ignore=False, exit=True, optExcInfo=None):
-        self.log.error(msg)
-        if ignore:
-            return
-        self.add_log(msg, exit, "error", optExcInfo)
-
-    def info(self, msg, ignore=True, optExcInfo=None):
-        self.log.info(msg)
-        if ignore:
-            return
-        self.add_log(msg, False, "info", optExcInfo)
+try:
+    azureConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
+    azureConnection.connect()
+except Exception as e:
+    GLOBALLOG.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True,zonaDestino='zona-procesados',origen='zona-crudos')
 
 # COMMAND ----------
 
@@ -95,11 +61,10 @@ BRANDS = [
     "Tropical_EC",
     "220v_EC",
     "Frutaris_EC",
-    "219_PE",
+    "220_PE",
     "PETIT_USA",
     "Ting_UK",
     "Citric_AR",
-    "Frutaris_PE",
     "Citric_CL",
     "Salutaris_GT",
     "Toma_Aqua",
@@ -109,11 +74,15 @@ BRANDS = [
     "Ting_US",
     "Old_Jamaica_UK",
     "TESALIA_CONTIGO",
-    # "Sinzú",
     "BE-LIV_COMPANY",
     "PURE_WATER_EC",
-    "Citric_UY"
-    ]
+    "Citric_UY",
+    "Mi_Naranjada",
+    "Grapette",
+    "Big_Easy",
+    "Quintuplesec"
+]
+
 PLATFORMS = [
     "facebookads",
     "instagramads",
@@ -124,92 +93,181 @@ PLATFORMS = [
     "twitterads",
     "crossnetworkgoogle"
 ]
-DATE = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-df = pd.DataFrame(columns=['brand','platform','metric', 'label', 'value', 'period', 'ingest_date', 'year'])
+
+STATS_PLATFORMS = [
+    #"facebook",
+    #"youtube"
+]
+
+BUSSINESS_PLATFORMS = [
+    "facebook_business",
+    #"instagramads"
+]
+
+# COMMAND ----------
+
+def try_convert_float(value):
+    try:
+        return float(value)
+    except:
+        return 0
 
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, path, connection_string, in_container, out_container, actual_date, globallog):
-        self.path = path
-        self.dl_connection = connection_string
-        self.in_container = in_container
-        self.out_container = out_container
-        self.actual_date = actual_date
-        self.file = ""
-        self.globallog = globallog
-        self.df = pd.DataFrame(columns=['brand','platform','metric', 'label', 'value', 'period', 'ingest_date', 'year'])
-
-    def extractFile(self, path_file):
-        try:
-            path_file = path_file.replace((self.in_container + '/'), '')
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=self.in_container,  blob_name=path_file)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            self.file = bytes_data
-        except Exception as e:
-            self.globallog.error(f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
+    def __init__(self, jsonBrand):
+        self.jsonBrand = jsonBrand
 
     def processData(self):
         try:
-            bunker = json.loads(self.file.getvalue().decode())
+            bunker = self.jsonBrand
             available_media = bunker['available_media']
+
+            list_days = bunker["sentiment"]["public_comments"]["evolution"]["graph"]["xAxis"]["categories"][0]
+            period = pd.to_datetime(list_days, format='%d/%m/%Y')
+
+            df_availableMedia = pd.DataFrame({})
             for key in available_media.keys():
                 if type(available_media[key]) is dict and key in PLATFORMS:
                     number = list(available_media[key].keys())[0]
                     metrics = available_media[key][number]['ads']['totals']['metrics']
                     for metric in metrics:
-                        self.df = pd.concat([
-                            self.df,
-                            pd.DataFrame({
-                                'brand': [bunker['brand']['name']],
-                                'platform': [key],
-                                'metric': [metrics[metric]['metric']],
-                                'label': [metrics[metric]['label']],
-                                'value': [metrics[metric]['value']],
-                                'period': [pd.to_datetime(self.actual_date) - DateOffset(months=1)],
-                                'ingest_date': [pd.to_datetime(DATE)],
-                                'year': [pd.to_datetime(self.actual_date).year]
-                            })
-                        ], ignore_index=True)
+                        df_availableMedia = pd.concat([
+                                            df_availableMedia,
+                                            pd.DataFrame({
+                                                'brand': [bunker['brand']['name']],
+                                                'platform': [key],
+                                                'metric': [metrics[metric]['metric']],
+                                                'label': [metrics[metric]['label']],
+                                                'value': [metrics[metric]['value']],
+                                                'period': [period],
+                                                'ingest_date': [datetime.today().strftime('%Y-%m-%d')],
+                                                'year': [period.year]
+                                            })
+                                        ], ignore_index=True)
 
-            
+            df_adsMetrics = pd.DataFrame({})
+            for key in available_media.keys():
+                if type(available_media[key]) is dict and key in STATS_PLATFORMS:
+                    posts = available_media[key]['posts']['ads_by_post']['data']['rows']
+                    for post in posts:
+                        ads_by_post = post["ads"]
+                        for ad in ads_by_post:
+                            base_metric = pd.DataFrame({'brand': [bunker['brand']['name']],
+                                                        'platform': [key],
+                                                        'idAd': [ad['dimension']['id']],
+                                                        'adNameId': [ad['dimension']['name']],
+                                                        'campaignName': [ad['dimension']['campaign_name']],
+                                                        'adDescription': [ad['dimension']['description']],
+                                                        'permalinkUrl': [ad['dimension']['permalink_url']],
+                                                        'type': [ad['dimension']['type']],
+                                                        'videoUrl': [ad['dimension']['video_url'] if 'video_url' in ad['dimension'] else ""],
+                                                        'image_url': [ad['dimension']['image_url'] if 'image_url' in ad['dimension'] else ""],
+                                                        'period': [period],
+                                                        'ingest_date': [datetime.today().strftime('%Y-%m-%d')],
+                                                        'year': [period.year]
+                                                        })
+                            for metricAd in ad["metrics"]:
+                                temp_metric = base_metric.copy()
+                                temp_metric['metric'] = ad["metrics"][metricAd]['metric']
+                                temp_metric['label'] = ad["metrics"][metricAd]['label']
+                                temp_metric['value'] = ad["metrics"][metricAd]['value']
+                                temp_metric['valueMap'] = ad["metrics"][metricAd]['value_map']
+                                df_adsMetrics = pd.concat([df_adsMetrics, temp_metric], ignore_index=True)
+
+            for key in available_media.keys():
+                if type(available_media[key]) is dict and key in BUSSINESS_PLATFORMS:
+                    number = list(available_media[key].keys())[0]
+                    ads = available_media[key][number]['ads']["rows"]
+                    for ad in ads:
+                        base_metric = pd.DataFrame({'brand': [bunker['brand']['name']],
+                                                    'platform': [key],
+                                                    'idAd': [ad['dimension']['id']],
+                                                    'adNameId': [ad['dimension']['name']],
+                                                    'campaignName': [ad['dimension']['campaign_name']],
+                                                    'adDescription': [ad['dimension']['description'] if 'description' in ad['dimension'] else ""],
+                                                    'permalinkUrl': [ad['dimension']['permalink_url']],
+                                                    'type': [ad['dimension']['type']],
+                                                    'videoUrl': [ad['dimension']['video_url'] if 'video_url' in ad['dimension'] else ""],
+                                                    'image_url': [ad['dimension']['image_url'] if 'image_url' in ad['dimension'] else ""],
+                                                    'period': [period],
+                                                    'ingest_date': [datetime.today().strftime('%Y-%m-%d')],
+                                                    'year': [period.year]
+                                                    })
+                        for metricAd in ad["metrics"]:
+                            temp_metric = base_metric.copy()
+                            temp_metric['metric'] = ad["metrics"][metricAd]['metric']
+                            temp_metric['label'] = ad["metrics"][metricAd]['label']
+                            temp_metric['value'] = ad["metrics"][metricAd]['value']
+                            temp_metric['valueMap'] = ad["metrics"][metricAd]['value_map']
+                            df_adsMetrics = pd.concat([df_adsMetrics, temp_metric], ignore_index=True)
+                        # VTR = video_p100_watched / impressions
+                        if 'video_p100_watched' in ad["metrics"] and 'impressions' in ad["metrics"]:
+                            temp_metric = base_metric.copy()
+                            temp_metric['metric'] = 'VTR_calc'
+                            temp_metric['label'] = 'VTR Calc'
+                            temp_metric['value'] = ad["metrics"]['video_p100_watched']['value'] / ad["metrics"]['impressions']['value']
+                            temp_metric['valueMap'] = temp_metric['value'].apply(lambda x: '{:,}'.format(x))
+                            df_adsMetrics = pd.concat([df_adsMetrics, temp_metric], ignore_index=True)
+
+            df_adsMetricsTotals = pd.DataFrame({})
+            for key in available_media.keys():
+                if type(available_media[key]) is dict and key in BUSSINESS_PLATFORMS:
+                    number = list(available_media[key].keys())[0]
+                    totalMetrics = available_media[key][number]['ads']["totals"]
+                    base_metric = pd.DataFrame({'brand': [bunker['brand']['name']],
+                                                'platform': [key],
+                                                'period': [period],
+                                                'ingest_date': [datetime.today().strftime('%Y-%m-%d')],
+                                                'year': [period.year]
+                                                })
+                    for totalM in totalMetrics["metrics"]:
+                        temp_metric = base_metric.copy()
+                        temp_metric['metric'] = totalMetrics["metrics"][totalM]['metric']
+                        temp_metric['label'] = totalMetrics["metrics"][totalM]['label']
+                        temp_metric['value'] = totalMetrics["metrics"][totalM]['value']
+                        temp_metric['valueMap'] = totalMetrics["metrics"][totalM]['value_map']
+                        df_adsMetricsTotals = pd.concat([df_adsMetricsTotals, temp_metric], ignore_index=True)
+                    # VTR = video_p100_watched / impressions
+                    if 'video_p100_watched' in totalMetrics["metrics"] and 'impressions' in totalMetrics["metrics"]:
+                        temp_metric = base_metric.copy()
+                        temp_metric['metric'] = 'VTR_calc'
+                        temp_metric['label'] = 'VTR Calc'
+                        temp_metric['value'] = totalMetrics["metrics"]['video_p100_watched']['value'] / totalMetrics["metrics"]['impressions']['value']
+                        temp_metric['valueMap'] = temp_metric['value'].apply(lambda x: '{:,}'.format(x))
+                        df_adsMetricsTotals = pd.concat([df_adsMetricsTotals, temp_metric], ignore_index=True)
+
+            df_adsMetrics["adName"]= df_adsMetrics["adNameId"].str.split(" - ").str[1]
+            df_adsMetrics['value'] = df_adsMetrics['value'].apply(lambda x: try_convert_float(x))
+            df_availableMedia['value'] = df_availableMedia['value'].apply(lambda x: try_convert_float(x))
+            df_adsMetricsTotals['value'] = df_adsMetricsTotals['value'].apply(lambda x: try_convert_float(x))
+            return df_availableMedia, df_adsMetrics, df_adsMetricsTotals
         except Exception as e:
-            self.globallog.error(
-                f'Error al procesar Bunker', optExcInfo=sys.exc_info())
+            print(ad["metrics"][metricAd]['metric'])
+            print(ad["metrics"][metricAd]['label'])
+            print(ad["dimension"])
 
 # COMMAND ----------
 
-def transformData():
-    path = os.environ.get('BLOB_BASE_BUNKER_BELIV')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    log_container = os.environ.get('LOG_CONTAINER')
-    log_file = os.environ.get('LOG_FILE')
-    actual_date = DATE
-    log = GlobalLog('Bunker', actual_date, 'Bunker', dl_connection, log_container, log_file)
-    
-    log.info('Inicio de Procesamiento', ignore=False)
-    clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
-    for brand in BRANDS:
-        file_name = brand + ".json"
-        path_file = in_container + '/' + path + actual_date + '/' + file_name
-        print(path_file)
-        clean_process.extractFile(path_file)
-        clean_process.processData()  
-    clean_process.df['value'] = clean_process.df['value'].astype(str)
+Dias=14
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.bunker,extension='json')
 
-    # Process to save data in zona-procesados
-    df_parquet = clean_process.df.to_parquet(index=False)
+df_adsMetricsBrands,df_availableMediaBrands,df_adsMetricsTotalsBrands = pd.DataFrame({}),pd.DataFrame({}),pd.DataFrame({})
+for file in lista:
+    if "Guitig_EC" not in file:
+        continue
+    print('________   ' + file+ '   ________')
+    jsonBrand = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    cleanBunker = CleanProcess(jsonBrand)
+    df_availableMedia,df_adsMetrics,df_adsMetricsTotals = cleanBunker.processData()
+    df_adsMetricsBrands = pd.concat([df_adsMetricsBrands, df_adsMetrics], ignore_index=True)
+    df_availableMediaBrands = pd.concat([df_availableMediaBrands, df_availableMedia], ignore_index=True)
+    df_adsMetricsTotalsBrands = pd.concat([df_adsMetricsTotalsBrands, df_adsMetricsTotals], ignore_index=True)
 
-    blob_service_client = BlobServiceClient.from_connection_string(clean_process.dl_connection)
-    blob_client = blob_service_client.get_blob_client(container=clean_process.out_container, blob=(clean_process.path + clean_process.actual_date + '/BUNKER.parquet'))
-    blob_client.upload_blob(df_parquet, overwrite=True)
-
-    log.info('Fin de Procesamiento', ignore=False)
+#azureConnection.upload_dataframe(df_adsMetricsBrands,"availableMedia",settings.PROCESADOS_CONTAINER_NAME)
+#azureConnection.upload_dataframe(df_availableMediaBrands,"adsMetrics",settings.PROCESADOS_CONTAINER_NAME)
+#azureConnection.upload_dataframe(df_adsMetricsTotalsBrands,"adsMetricsTotals",settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-transformData()
+GLOBALLOG.info(msg='Fin de procesamiento Bunker',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
