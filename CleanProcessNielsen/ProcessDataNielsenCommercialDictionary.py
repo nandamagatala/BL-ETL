@@ -223,7 +223,7 @@ def transformData():
     df_brand = clean_process.extractFiles(path, 'excel', schema_brand, {
         'header': True,
         'nullValue': 'null',
-        'dataAddress': "'brand'!B1"
+        'dataAddress': "'brand'!A1"
     })
 
     df_brand = clean_process.dfAddRequiredColumns(df_brand, last_updated=True)
@@ -237,7 +237,7 @@ def transformData():
         'dataAddress': "'segment'!A1"
     })
 
-    df_segment = df_segment.drop('brand_dict', 'container_dict', 'size_dict', 'flavor_dict')
+    #df_segment = df_segment.drop('brand_dict', 'container_dict', 'size_dict', 'flavor_dict')
 
     df_segment = clean_process.dfAddRequiredColumns(df_segment, last_updated=True)
     
@@ -283,7 +283,7 @@ def transformData():
         'dataAddress': "'size_range'!A1"
     })
 
-    df_size_range = df_size_range.drop('key')
+    #df_size_range = df_size_range.drop('key')
     
     df_size_range = clean_process.dfAddRequiredColumns(df_size_range, last_updated=True)
     
