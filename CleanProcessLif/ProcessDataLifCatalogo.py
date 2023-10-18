@@ -1,8 +1,7 @@
 # Databricks notebook source
-import os
-token = os.environ.get('TOKEN')
-repo = os.environ.get('REPO')
-branch = os.environ.get('BRANCH')
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install pandas
 %pip install azure-storage-blob
@@ -100,7 +99,7 @@ class CleanProcess():
 
 def transformData():
     path = os.environ.get('BLOB_BASE_LIF_CATALOGO_BELIV')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')

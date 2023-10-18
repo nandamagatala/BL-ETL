@@ -23,6 +23,12 @@ from office365.sharepoint.files.file import File
 
 # COMMAND ----------
 
+sql = f'select lock_status_code, lock_status_description from beliv_prd.catalogs_private.lock_status;'
+df_spark = spark.sql(sql)
+df_lock_status = df_spark.toPandas()
+
+# COMMAND ----------
+
 class GlobalLog:
 
     def __init__(self, filename, actual_date, fuente, dl_connection, log_container, log_file):
@@ -161,6 +167,7 @@ class CleanProcess():
                 f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
 
     def processData(self, file_mara, file_t023t, file_zmm_skus, file_brand_ext, file_content, file_zskus, file_makt, file_twewt, file_t179t, file_int_classification):
+        global df_lock_status
         try:
             # Lectura de Parquets 
             df_mara = pd.read_parquet(file_mara)
@@ -184,7 +191,7 @@ class CleanProcess():
             
             # Filtrado de campos necesarios para el catálogo
             df_mara = df_mara[['MATNR', 'MTART', 'MATKL', 'EXTWG', 'PRDHA', 'MEINS', 'NTGEW', 'GEWEI', 'VOLUM', 'VOLEH', 'ERSDA'
-                            #    , 'LVORM', 'MSTAE'
+                               , 'LVORM', 'MSTAE'
                                ]]
             df_t023t = df_t023t[['MATKL', 'WGBEZ']]
             df_zmm_skus = df_zmm_skus[['COD_MAT', 'COD_EMPAQ', 'COD_SABOR', 'COD_SEG', 'COD_CATFRAN', 'COD_CATBELIV', 'COD_EXT', 'COD_VOLUMEN', 'COD_ADIC1', 'COD_COMBOS']]
@@ -195,7 +202,7 @@ class CleanProcess():
             df_twewt = df_twewt[['EXTWG', 'EWBEZ']]
             df_t179t = df_t179t[['PRODH', 'VTEXT']]
 
-            # df_mara['LVORM'] = ["true" if str(item).lower() == "x" else "false" for item in list(df_mara['LVORM'])]
+            df_mara['LVORM'] = ["true" if str(item).lower() == "x" else "false" for item in list(df_mara['LVORM'])]
             
             # Traer los registros con la fecha máxima de ingreso(Eliminación de duplicados)
             df_makt = df_makt.drop_duplicates(subset=['MATNR'], keep='last')
@@ -211,6 +218,8 @@ class CleanProcess():
             df_material_catalog = self.fusionTables(df_mara, df_t023t, df_zmm_skus, df_brand_ext, df_content, df_zskus, df_makt, df_twewt, df_t179t, df_int_classification) 
             # Ajuste de los nombres en las columnas
             df_material_catalog = self.columnsRename(df_material_catalog)
+
+            df_material_catalog['lock_status_description'] = df_material_catalog['lock_status_code'].map(df_lock_status.set_index("lock_status_code")["lock_status_description"])
             
             # Columnas para partición y manejo de fechas
             df_material_catalog['ingest_date'] = pd.to_datetime(self.actual_date)
@@ -251,7 +260,7 @@ class CleanProcess():
             df_fusion = df_fusion.merge(df_t179t, how='left', left_on=['PRDHA'], right_on=['PRODH'])
             
             df_fusion = df_fusion[['MATNR', 'MATNR_CUSTOM', 'MAKTX', 'Clasificación interna', 'MTART', 'MATKL', 'WGBEZ', 'EXTWG','EWBEZ', 'PRDHA', 'VTEXT', 'MEINS', 'NTGEW', 'GEWEI', 'VOLUM', 'VOLEH', 'COD_ADIC1', 'COD_CATBELIV', 'COD_CATFRAN', 'COD_EXT', 'DES_EXT', 'COD_SABOR', 'COD_VOLUMEN', 'DES_VOLUMEN', 'COD_EMPAQ', 'COD_SEG', 'COD_COMBOS', 'CONV_A_BOTELLAS'
-                                #    ,'MSTAE','LVORM'
+                                   ,'MSTAE','LVORM'
                                    ]]
             
             return df_fusion
@@ -290,8 +299,8 @@ class CleanProcess():
                 "COD_SEG":"sku_segment_code",
                 "COD_COMBOS":"sku_combo_code",
                 "CONV_A_BOTELLAS":"sku_conversion_bottles",
-                # "MSTAE":"sku_status_code",
-                # "LVORM":"deletion_flag",
+                "MSTAE":"lock_status_code",
+                "LVORM":"deletion_flag",
             }
             
             dataframe = dataframe.rename(columns=columns)

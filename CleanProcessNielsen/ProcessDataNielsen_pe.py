@@ -94,7 +94,7 @@ class CleanProcess():
     
     def formatDate(self, row_raw):
         per_tag = row_raw['per_tag']
-        date = per_tag.split('-')
+        date = per_tag.split('.')[0].split('-')
         months = {
             "ene":"ENERO",
             "feb":"FEBRERO",
@@ -115,52 +115,47 @@ class CleanProcess():
         global min_date, df_base_segment
         try:
             self.file.seek(0)
-            df_raw = pd.read_csv(self.file,sep=';',dtype=str,header=[0,1])
-            df_raw = df_raw.dropna(how='all')
+            df_raw = pd.read_csv(self.file,sep=";", encoding='ISO-8859-3',dtype=str)
 
-            df_raw.columns = df_raw.columns.values
+            del df_raw['jun-21']
+            del df_raw['jun-22']
+            del df_raw['jun-23']
 
-            temporal_name = ''
-            for column_name_0, column_name_1 in list(df_raw.columns):
-                temporal_name = temporal_name if 'Unnamed' in column_name_0 else column_name_0
-                df_raw.rename(columns={(column_name_0, column_name_1): (temporal_name if temporal_name != '' else column_name_0, column_name_1)}, inplace=True)
-
-            df = pd.DataFrame(columns=[ ('' if 'Unnamed' in column_name_0  else column_name_0 + '|') + column_name_1 for column_name_0, column_name_1 in list(df_raw.columns) ])
-            for column_name_0, column_name_1 in list(df_raw.columns):
-                df[('' if 'Unnamed' in column_name_0  else column_name_0 + '|') + column_name_1] = df_raw[(column_name_0,column_name_1)].copy()
-
-            for column in list(df.columns):
-                if 'RY' in column:
+            for column in list(df_raw.columns):
+                if '-22' in column or '-23' in column:
                     print(column)
-                    del df[column]
-                elif '|' in column:
-                    df[column] = df[column].str.replace(',','.').copy()
-                    df[column] = df[column].astype('double')
+                    df_raw[column] = df_raw[column].str.replace(',','').copy()
+                    df_raw[column] = df_raw[column].str.replace('$','').copy()
+                    df_raw[column] = [float(str(value).replace('%',''))/100 if '%' in str(value) else value for value in df_raw[column]]
+                    df_raw[column] = df_raw[column].astype('double')
 
-            df['SDESC']=df['SDESC'].replace(np.nan,method='ffill')
-
-            columns_temp = list(df.columns)
-            df = pd.melt(df, id_vars=columns_temp[:8],value_vars=columns_temp[8:],var_name='kpi_per_tag',value_name='value')
-
-            df['kpi'] = [item.split('|')[0] for item in list(df['kpi_per_tag'])]
-            df['per_tag'] = [item.split('|')[1] for item in list(df['kpi_per_tag'])]
-
-            del df['kpi_per_tag']
+            columns_temp = list(df_raw.columns)
+            df = pd.melt(df_raw, id_vars=columns_temp[:9],value_vars=columns_temp[9:],var_name='per_tag',value_name='value')
 
             columns = {
-                "SDESC":"mkt_tag",
-                "LDESC":"prod_tag",
+                "MERCADO":"mkt_tag",
+                "DESCRIPCIÓN":"prod_tag",
                 "NECTARES & STILL":"segment",
                 "MANUFACTURER":"producer",
                 "BRAND":"brand",
                 "ENVASE":"container",
                 "CONTENIDO":"size",
                 "REGULAR/DIET":"flavor",
+                "VARIABLE":"kpi"
             }
             df = df.rename(columns=columns)
 
+            d = {
+                'P L':'PLASTICO',
+                'V I': 'VIDRIO',
+                'T B': 'TETRABRICK',
+                'S H': 'SACHET',
+                'L T': 'L T',
+            }
+            df['container'] = df['container'].map(d)
+
             
-            # df['per_tag'] = df.apply(self.formatDate, axis=1, result_type='expand').transpose().values
+            df['per_tag'] = df.apply(self.formatDate, axis=1, result_type='expand').transpose().values
             df['period'] = df.apply(self.getDate, axis=1, result_type='expand').transpose().values
             df['geographical_base'] = "one shot pe"
             df['base'] = 'aguas'

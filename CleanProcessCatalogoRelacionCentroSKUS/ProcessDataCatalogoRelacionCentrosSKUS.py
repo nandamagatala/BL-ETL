@@ -25,6 +25,12 @@ from librarytools import GlobalLog
 
 # COMMAND ----------
 
+sql = f'select lock_status_code, lock_status_description from beliv_prd.catalogs_private.lock_status;'
+df_spark = spark.sql(sql)
+df_lock_status = df_spark.toPandas()
+
+# COMMAND ----------
+
 class CleanProcess():
     def __init__(self, path_apex, path_data, connection_string_apex, connection_string_data, in_container, out_container, actual_date, globallog):
         self.path_apex = path_apex
@@ -51,6 +57,7 @@ class CleanProcess():
                 f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
 
     def processData(self):
+        global df_lock_status
         try:
             df_raw = pd.read_parquet(self.file)
             df = df_raw[["MATNR", "WERKS", "EISBE", "BSTMI", "BSTMA", "BSTFE", "BSTRF", "UMLMC", "TRAME", "VKUMC", "VKTRW", "EISLO", "XCHAR", "MMSTA", "LVORM"]]
@@ -71,11 +78,13 @@ class CleanProcess():
                 "VKTRW":"transit_value_sales_price", 
                 "EISLO":"minimum_safety_stock", 
                 "XCHAR":"batch_management_indicator_internal",
-                "MMSTA":"sku_status_code",
+                "MMSTA":"lock_status_code",
                 "LVORM":"flag_deletion",
             }
             
             df = df.rename(columns=columns)
+
+            df['lock_status_description'] = df['lock_status_code'].map(df_lock_status.set_index("lock_status_code")["lock_status_description"])
 
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
