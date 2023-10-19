@@ -128,6 +128,14 @@ schema_brand = StructType([
 # COMMAND ----------
 
 schema_segment = StructType([
+    StructField('base', StringType(), True),
+    StructField('country', StringType(), True),
+    StructField('segment', StringType(), True),
+    StructField('brand', StringType(), True),
+    StructField('sub_brand', StringType(), True),
+    StructField('container', StringType(), True),
+    StructField('size', StringType(), True),
+    StructField('flavor', StringType(), True),
     StructField('brand_dict', StringType(), True),
     StructField('container_dict', StringType(), True),
     StructField('size_dict', StringType(), True),
@@ -197,8 +205,16 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     
-    actual_date = datetime.today().strftime('%Y/%m/%d')
+    print(path)
+    print(dl_connection)
+    print(in_container)
+    print(out_container)
+    print(log_container)
+    print(log_container)
 
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    print(actual_date)
+    print('******************')
     log = GlobalLog('Nielsen.xlsx', 'Nielsen Commercial 2021 Dictionary', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
@@ -207,7 +223,7 @@ def transformData():
     
     #Se configura spark
     clean_process.configureSpark()
-
+    print(path)
     #Se extrae, procesa y guarda region
     df_region = clean_process.extractFiles(path, 'excel', schema_region, {
         'header': True,
@@ -236,8 +252,8 @@ def transformData():
         'nullValue': 'null',
         'dataAddress': "'segment'!A1"
     })
-
-    #df_segment = df_segment.drop('brand_dict', 'container_dict', 'size_dict', 'flavor_dict')
+    print(list(df_segment.columns))
+    df_segment = df_segment.drop('base','country','brand', 'sub_brand', 'container','size' , 'flavor')
 
     df_segment = clean_process.dfAddRequiredColumns(df_segment, last_updated=True)
     
