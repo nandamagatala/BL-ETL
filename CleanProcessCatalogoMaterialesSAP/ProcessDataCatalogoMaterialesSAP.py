@@ -336,15 +336,15 @@ def transformData():
     path_data = os.environ.get('BLOB_BASE_CATALOGO_MATERIALES_SAP_BELIV')
     
     # Variables de entorno para almacenamiento de configuraciones
-    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
-    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection_apex = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVAPEX-CONNECTION')
+    dl_connection_data = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    url = os.environ.get('URL_SHAREPOINT_BELIV_DATA')
-    client_id = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_ID')
-    client_secret = os.environ.get('SHAREPOINT_BELIV_DATA_CLIENT_SECRET')
+    url = dbutils.secrets.get(scope='kvBelivDataProd', key='SHAREPOINT-BELIV-DATA-URL')
+    client_id = dbutils.secrets.get(scope='kvBelivDataProd', key='SHAREPOINT-BELIV-DATA-CLIENT-ID')
+    client_secret = dbutils.secrets.get(scope='kvBelivDataProd', key='SHAREPOINT-BELIV-DATA-CLIENT-SECRET')
     file_internal_classification_url = os.environ.get('ClASSIFICATION_URL_SHAREPOINT_SUPPLY')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     

@@ -156,6 +156,7 @@ class CleanProcess():
                 "Ab.Cliente":"abr_client",
                 "Código":"code",
                 "Company":"company",
+                "C. Unico P":"unique_code_p",
                 "FM":"fm",
                 "Región":"region",
                 "Continente":"continent",
@@ -170,6 +171,8 @@ class CleanProcess():
             
             df['unique_code'] = df['unique_code'].astype(str)
             df["client_code"]=df["client_code"].astype(str)
+            df["unique_code_p"]=df["unique_code_p"].astype(str)
+            df["code"]=df["code"].astype(str)
             df_usa["client_code_custom"]=df_usa["client_code_custom"].astype(str)
     
 

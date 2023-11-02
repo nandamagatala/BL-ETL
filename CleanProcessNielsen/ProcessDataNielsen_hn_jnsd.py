@@ -35,6 +35,18 @@ min_date = ""
 
 # COMMAND ----------
 
+sql = f'select mkt_tag, mkt_code from beliv_prd.syndicated_data.nielsen group by mkt_tag, mkt_code;'
+df_spark = spark.sql(sql)
+df_mkt_tag_code = df_spark.toPandas()
+
+# COMMAND ----------
+
+sql = f'select per_tag, per_code from beliv_prd.syndicated_data.nielsen group by per_tag, per_code;'
+df_spark = spark.sql(sql)
+df_per_tag_code = df_spark.toPandas()
+
+# COMMAND ----------
+
 class CleanProcess():
     def __init__(self, path, connection_string, in_container, out_container, actual_date, globallog):
         self.path = path
@@ -87,8 +99,8 @@ class CleanProcess():
             df = df.iloc[:,[0,1,2,3,4,5,6,7,8,10,15,16,17,18,19,20,21,22,23,24,25,26,27]]
             columns = {
                 "MERCADOS":"mkt_tag",
-                "VARIABLES":"kpi",
-                "_CATEGORY VIEW":"base",
+                "VARIABLES ":"kpi",
+                "CATEGORY VIEW":"base",
                 "SEGMENTO-6":"segment",
                 "FABRICANTE":"producer",
                 "MARCA":"brand",
@@ -114,6 +126,8 @@ class CleanProcess():
             df['report_date'] = pd.to_datetime(dbutils.widgets.get("report_date"))
             df['base'] = "jugos_nectares"
             df['source_name'] = 'beliv'
+            df['mkt_code'] = df['mkt_tag'].map(df_mkt_tag_code.set_index("mkt_tag")["mkt_code"])
+            df['per_code'] = df['per_tag'].map(df_per_tag_code.set_index("per_tag")["per_code"])
 
             min_date = str(df['period'].min()).split(" ")[0].replace("-","/")
 
