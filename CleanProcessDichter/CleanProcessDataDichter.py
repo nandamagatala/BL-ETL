@@ -19,6 +19,7 @@ import os
 from generales import AzureConnection
 from generales import GlobalLog
 warnings.simplefilter("ignore")
+pd.set_option('display.max_columns', None)
 
 # COMMAND ----------
 
@@ -97,29 +98,73 @@ diccionario_dichter={
     "dólares_wm":               ['dollars_wm',float]
 }
 
+diccionario_dichter2={
+    "año":                      ['year',int],
+    "trimestre":                ['quarter',str],
+    "mes":                      ['month_name',str],
+    "número mes":               ['month',int],
+    "supercategoría":           ['super_category',str],
+    "supercategoría 2":         ['super_category_2',str],
+    "categoría":                ['category',str],
+    "categoría 2":              ['category_2',str],
+    "subcategoría":             ['sub_category',str],
+    "subcategoría 2":           ['sub_category_2',str],
+    "segmento":                 ['segment',str],
+    "segmento 2":               ['segment_2',str],
+    "segmento precio":          ['segment_price',str],
+    "empaque":                  ['packaging',str],
+    "empaque 2":                ['packaging_2',str],
+    "presentación":             ['presentation',str],
+    "presentación 2":           ['presentation_2',str],
+    "variedad":                 ['variety',str],
+    "variedad 2":               ['variety_2',str],
+    "aroma sabor":              ['aroma_flavor',str],
+    "contenido":                ['content',str],
+    "rangos":                   ['ranges',str],
+    "skuh":                     ['sku_description_h',str],
+    "upch":                     ['upch',str],
+    "fabricante":               ['manufacturer',str],
+    "distribuidor":             ['distributor',str],
+    "marca":                    ['brand',str],
+    "submarca":                 ['sub_brand',str],
+    "cadena":                   ['chain',str],
+    "cadena 2":                 ['chain_2',str],
+    "país":                     ['country',str],
+    "holding":                  ['holding',str],
+    "zona unificada":           ['unified_zone',str],
+    "provincia / departamento": ['province_department',str],
+    "punto de venta":           ['point_of_sale',str],
+    "dólares":                  ['dollars',float],
+    "moneda local":             ['local_currency',float],
+    "un. estándar":             ['standard_units',float],
+    "un. originales":           ['original_units',float],
+    "hectolitros":              ['hectoliters',float]
+}
+
 # COMMAND ----------
 
 def main(df_iteractive):
     df_iteractive.columns=df_iteractive.columns.str.lower().str.strip().str.replace('\xa0',' ')
     # convertir a str para poder reemplazar
-    df_iteractive['conversión']=df_iteractive['conversión'].astype(str)
-    df_iteractive['conversión']=df_iteractive['conversión'].str.replace(',','.')
+    if "conversión" in df_iteractive.columns.to_list():
+        df_iteractive['conversión']=df_iteractive['conversión'].astype(str)
+        df_iteractive['conversión']=df_iteractive['conversión'].str.replace(',','.')
     # reemplazar , por . para poder convertir a float
-    df_iteractive['unidades originales']=df_iteractive['unidades originales'].astype(str)
-    df_iteractive["unidades originales"]=df_iteractive["unidades originales"].str.replace(',','.')
-    df_iteractive['dólares']=df_iteractive['dólares'].astype(str)
-    df_iteractive["dólares"]=df_iteractive["dólares"].str.replace(',','.')
-    df_iteractive['moneda local']=df_iteractive['moneda local'].astype(str)
-    df_iteractive["moneda local"]=df_iteractive["moneda local"].str.replace(',','.')
-    df_iteractive['unidades estándar']=df_iteractive['unidades estándar'].astype(str)
-    df_iteractive["unidades estándar"]=df_iteractive["unidades estándar"].str.replace(',','.')
-    df_iteractive['dólares_wm']=df_iteractive['dólares_wm'].astype(str)
-    df_iteractive["dólares_wm"]=df_iteractive["dólares_wm"].str.replace(',','.')
+    #df_iteractive['unidades originales']=df_iteractive['unidades originales'].astype(str)
+    #df_iteractive["unidades originales"]=df_iteractive["unidades originales"].str.replace(',','.')
+    #df_iteractive['dólares']=df_iteractive['dólares'].astype(str)
+    #df_iteractive["dólares"]=df_iteractive["dólares"].str.replace(',','.')
+    #df_iteractive['moneda local']=df_iteractive['moneda local'].astype(str)
+    #df_iteractive["moneda local"]=df_iteractive["moneda local"].str.replace(',','.')
+    #df_iteractive['unidades estándar']=df_iteractive['unidades estándar'].astype(str)
+    #df_iteractive["unidades estándar"]=df_iteractive["unidades estándar"].str.replace(',','.')
+    #df_iteractive['dólares_wm']=df_iteractive['dólares_wm'].astype(str)
+    #df_iteractive["dólares_wm"]=df_iteractive["dólares_wm"].str.replace(',','.')
     for j in df_iteractive.columns.to_list():
         try:
-            new_name=diccionario_dichter[j][0]
+            new_name=diccionario_dichter2[j][0]
             df_iteractive.rename(columns={j:new_name},inplace=True)
-            df_iteractive[new_name]=df_iteractive[new_name].astype(diccionario_dichter[j][1])
+            df_iteractive[new_name]=df_iteractive[new_name].astype(diccionario_dichter2[j][1])
         except Exception as e:
             print(f"Error en limpieza de columna {j} descripción de error: {e}")
     df_iteractive['month']=df_iteractive['month'].replace('.','',regex=True)
@@ -132,15 +177,15 @@ def main(df_iteractive):
 
 # COMMAND ----------
 
-nombre_mes={1:'Enero',
-            2:'Febrero',
-            3:'Marzo',
-            4:'Abril',
-            5:'Mayo',
-            6:'Junio',
-            7:'Julio',
-            8:'Agosto',
-            9:'Septiembre',
+nombre_mes={1: 'Enero',
+            2: 'Febrero',
+            3: 'Marzo',
+            4: 'Abril',
+            5: 'Mayo',
+            6: 'Junio',
+            7: 'Julio',
+            8: 'Agosto',
+            9: 'Septiembre',
             10:'Octubre',
             11:'Noviembre',
             12:'Diciembre'
@@ -164,17 +209,12 @@ def CalculosDichter(df_iterative):
     na_values=df_iterative[df_iterative.lts.isnull()]
 
     # valor ml
-    df_iterative['ml']=(df_iterative['lts']/df_iterative['original_units']/df_iterative['factor'])*1000
-
+    #df_iterative['ml']=(df_iterative['lts']/df_iterative['original_units']/df_iterative['factor'])*1000
     # Calculo de fechas
-    df_iterative['date']=df_iterative['date'].astype(int)*100
-    df_iterative['date']=df_iterative['date']+1
-    df_iterative['date']=pd.to_datetime(df_iterative['date'], format='%Y%m%d')
+    df_iterative['date'] = df_iterative['year'].astype(str) + "-" + df_iterative['month'].apply(lambda x: '{0:0>2}'.format(x)) + "-01"
+    df_iterative['date'] = pd.to_datetime(lecture['date'], format='%Y-%m-%d')
     df_iterative['year']=df_iterative['date'].dt.year
     df_iterative['month']=df_iterative['date'].dt.month
-    df_iterative['month_name']=df_iterative['date']
-    for i in nombre_mes:
-        df_iterative['month_name']=df_iterative['month_name'].replace(i,nombre_mes[i])
     return df_iterative
 
 # COMMAND ----------
@@ -184,6 +224,22 @@ lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER
 for file in lista:
     print('_________   ' + file+ '   __________')
     lecture = main(azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file))
+    # drop month_name
+    lecture.drop(columns=['chain_2'],inplace=True)
+    lecture.drop(columns=['category_2'],inplace=True)
+    lecture.drop(columns=['packaging_2'],inplace=True)
+    #lecture.drop(columns=['hectoliters'],inplace=True)
+    lecture.drop(columns=['month_name'],inplace=True)
+    lecture.drop(columns=['presentation_2'],inplace=True)
+    #lecture.drop(columns=['point_of_sale'],inplace=True)
+    lecture.drop(columns=['ranges'],inplace=True)
+    lecture.drop(columns=['segment_2'],inplace=True)
+    #lecture.drop(columns=['segment_price'],inplace=True)
+    lecture.drop(columns=['sub_category_2'],inplace=True)
+    lecture.drop(columns=['super_category_2'],inplace=True)
+    lecture.drop(columns=['quarter'],inplace=True)
+    lecture.drop(columns=['variety_2'],inplace=True)
+    
     df_process=CalculosDichter(lecture)
     azureConnection.upload_dataframe(df_process,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
 

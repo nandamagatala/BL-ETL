@@ -204,9 +204,9 @@ class CleanProcess():
                         # VTR = video_p100_watched / impressions
                         if 'video_p100_watched' in ad["metrics"] and 'impressions' in ad["metrics"]:
                             temp_metric = base_metric.copy()
-                            temp_metric['metric'] = 'VTR_calc'
-                            temp_metric['label'] = 'VTR Calc'
-                            temp_metric['value'] = ad["metrics"]['video_p100_watched']['value'] / ad["metrics"]['impressions']['value']
+                            temp_metric['metric'] = 'Calc_VTR'
+                            temp_metric['label'] = 'Calc VTR'
+                            temp_metric['value'] = (ad["metrics"]['video_p100_watched']['value'] / ad["metrics"]['impressions']['value']) * 100
                             temp_metric['valueMap'] = temp_metric['value'].apply(lambda x: '{:,}'.format(x))
                             df_adsMetrics = pd.concat([df_adsMetrics, temp_metric], ignore_index=True)
 
@@ -231,9 +231,17 @@ class CleanProcess():
                     # VTR = video_p100_watched / impressions
                     if 'video_p100_watched' in totalMetrics["metrics"] and 'impressions' in totalMetrics["metrics"]:
                         temp_metric = base_metric.copy()
-                        temp_metric['metric'] = 'VTR_calc'
-                        temp_metric['label'] = 'VTR Calc'
-                        temp_metric['value'] = totalMetrics["metrics"]['video_p100_watched']['value'] / totalMetrics["metrics"]['impressions']['value']
+                        temp_metric['metric'] = 'Calc_VTR'
+                        temp_metric['label'] = 'Calc VTR'
+                        temp_metric['value'] = (totalMetrics["metrics"]['video_p100_watched']['value'] / totalMetrics["metrics"]['impressions']['value']) * 100
+                        temp_metric['valueMap'] = temp_metric['value'].apply(lambda x: '{:,}'.format(x))
+                        df_adsMetricsTotals = pd.concat([df_adsMetricsTotals, temp_metric], ignore_index=True)
+                    # Engagement Rate = Actions post engagement / Reach
+                    if 'actions.post_engagement' in ad["metrics"] and 'reach' in ad["metrics"]:
+                        temp_metric = base_metric.copy()
+                        temp_metric['metric'] = 'Calc_Engagement_Rate'
+                        temp_metric['label'] = 'Calc Engagement Rate'
+                        temp_metric['value'] = (ad["metrics"]['actions.post_engagement']['value'] / ad["metrics"]['reach']['value']) * 100
                         temp_metric['valueMap'] = temp_metric['value'].apply(lambda x: '{:,}'.format(x))
                         df_adsMetricsTotals = pd.concat([df_adsMetricsTotals, temp_metric], ignore_index=True)
 
@@ -249,7 +257,7 @@ class CleanProcess():
 
 # COMMAND ----------
 
-Dias=14
+Dias=15
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.bunker,extension='json')
 
 df_adsMetricsBrands,df_availableMediaBrands,df_adsMetricsTotalsBrands = pd.DataFrame({}),pd.DataFrame({}),pd.DataFrame({})

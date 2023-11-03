@@ -306,6 +306,14 @@ def estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition):
     sheet_definition['broad_question'].replace("nestle","nestlé",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("salva vidas","salvavidas",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("welch´s","welch's",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("quintuples","quintuple",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("quintuple","quintuples",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("familia c3. ¿en qué","familia: c3. ¿en qué",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("para sustento cuando","ara sustento cuando",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("ara sustento cuando","para sustento cuando",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("física / deporte: codes","física / deporte:",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("física / deportes:","física / deporte:",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("sentir orgulloso de","sentir orgullo de",regex=True,inplace=True)
     # remplazar los valores que tengan un "? ." por "?"
     sheet_definition['broad_question']=sheet_definition['broad_question'].str.strip()
     sheet_definition['broad_question'].replace("\?\.","?",regex=True,inplace=True)
@@ -425,10 +433,6 @@ for file in lista:
     sheet_definition,sheet_dictionary,sheet_base_o=azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
 
     df_ola=limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,file,df_lista)
-    df_ola['report_date']=fecha
-    df_ola['report_date']=pd.to_datetime(df_ola['report_date'], format='%Y/%m/%d')
-    df_ola['year']=df_ola['report_date'].dt.year
-    df_ola['month']=df_ola['report_date'].dt.month
     # Si la columna Pais es EUA o USA, cambiar a Estados Unidos
     df_ola['country']=df_ola['country'].apply(lambda t: 'Argentina' if t in ['argentina'] else t)
     df_ola['country']=df_ola['country'].apply(lambda t: 'Estados Unidos' if t in ['eua','usa'] else t)
@@ -445,6 +449,27 @@ for file in lista:
     df_ola['base']=df_ola['base'].apply(lambda t: '6. Base RD' if t in ['República Dominicana'] else t)
     # Crear columna ID_Respuesta como en Kpi Tracker
     df_ola['id_answer']=df_ola['respondentId'].astype(str)+'_'+df_ola['ola_name'].str.title().str.strip()+'_'+df_ola['base'].str.strip()
+    # Crear columna report_date
+    df_ola['report_date']=np.nan
+    df_ola.loc[df_ola['ola_name']=='ola1','report_date']='2021/03/01'
+    df_ola.loc[df_ola['ola_name']=='ola2','report_date']='2021/05/01'
+    df_ola.loc[df_ola['ola_name']=='ola3','report_date']='2021/06/01'
+    df_ola.loc[df_ola['ola_name']=='ola4','report_date']='2021/07/01'
+    df_ola.loc[df_ola['ola_name']=='ola5','report_date']='2021/08/01'
+    df_ola.loc[df_ola['ola_name']=='ola6','report_date']='2021/09/01'
+    df_ola.loc[df_ola['ola_name']=='ola7','report_date']='2021/10/01'
+    df_ola.loc[df_ola['ola_name']=='ola8','report_date']='2021/11/01'
+    df_ola.loc[df_ola['ola_name']=='ola9','report_date']='2021/12/01'
+    df_ola.loc[df_ola['ola_name']=='ola10','report_date']='2022/06/01'
+    df_ola.loc[df_ola['ola_name']=='ola11','report_date']='2022/07/01'
+    df_ola.loc[df_ola['ola_name']=='ola12','report_date']='2022/10/01'
+    df_ola.loc[df_ola['ola_name']=='ola13','report_date']='2023/05/05'
+    df_ola.loc[df_ola['ola_name']=='ola14','report_date']='2023/09/01'
+    # NaN values assign Fecha
+    df_ola['report_date']=df_ola['report_date'].fillna(fecha)
+    df_ola['report_date']=pd.to_datetime(df_ola['report_date'], format='%Y/%m/%d')
+    df_ola['year']=df_ola['report_date'].dt.year
+    df_ola['month']=df_ola['report_date'].dt.month
     azureConnection.upload_dataframe(file_name.replace('.'+ftype,''),df_ola,outputPath,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
