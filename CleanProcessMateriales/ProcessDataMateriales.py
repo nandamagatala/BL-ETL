@@ -89,6 +89,7 @@ class CleanProcess():
                 "Categoría":"category",
                 "Abr. Categoría":"abr_category",
                 "Sub-Categoría":"sub_category",
+                "SKU_SCAT":"sku_scat",
                 "Cluster 3X":"cluster_3x",
                 "Frentes":"fronts",
                 "Marca":"brand",
@@ -149,6 +150,7 @@ class CleanProcess():
             df["category"] = df["category"].astype(str)
             df["abr_category"] = df["abr_category"].astype(str)
             df["sub_category"] = df["sub_category"].astype(str)
+            df["sku_scat"] = df["sku_scat"].astype(str)
             df["cluster_3x"] = df["cluster_3x"].astype(str)
             df["fronts"] = df["fronts"].astype(str)
             df["brand"] = df["brand"].astype(str)
