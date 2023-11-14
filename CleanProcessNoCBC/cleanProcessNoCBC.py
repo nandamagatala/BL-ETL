@@ -1059,7 +1059,10 @@ def cleanDays(df_nocbc,df_days):
     df_kasim = pd.merge(df_nocbc,dataDays,how='left',left_on='sales_date',right_on='sales_date')
     return df_kasim
 
-lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
+lista_xlsx = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
+lista_xlsm = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsm')
+lista=lista_xlsx+lista_xlsm
+
 for file in lista:
     fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
     print('________   ' + file+ '   ________')

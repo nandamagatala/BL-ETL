@@ -112,10 +112,13 @@ def convertToDfMaped(df):
     df=df.astype(str)
     df_mapeado=pd.DataFrame(columns=['chinese_text','indice','tipo'])
     # primero, se crea un dataframe con los nombres de las columnas del df
+    print(df.columns)
     for col in range(len(df.columns)):
+        print("1. ", col)
         df_columnas = pd.DataFrame({'chinese_text':df.columns[col],'indice':col,'tipo':'columna'},index=[col])
         df_mapeado=pd.concat([df_mapeado,df_columnas])
         notTranslate = False
+        print("2. ", col)
         try:
             df[df.columns[col]].astype(float)
             notTranslate = True
@@ -126,8 +129,10 @@ def convertToDfMaped(df):
             except Exception as e:
                 pass
             pass
+        print("3. ", col)
         if notTranslate:
             continue
+        print("4. ", col)
         for row in range(len(df)):
             df_celdas = pd.DataFrame({'chinese_text':df.iloc[row,col],'indice':str(row)+','+str(col),'tipo':'celda'},index=[col])
             df_mapeado=pd.concat([df_mapeado,df_celdas])
@@ -327,7 +332,7 @@ def main(df_entrada,file_type,language):
 
 # COMMAND ----------
 
-Dias=25
+Dias=10
 lista_xlsx = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.china,extension='xlsx')
 lista_xls = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.china,extension='xls')
 lista_csv = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.china,extension='csv')
@@ -335,35 +340,38 @@ lista_csv = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTA
 lista=lista_xlsx+lista_xls+lista_csv
 
 for file in lista:
-    #if  "Tmall ZIG" in file #and "ExportOrderList202210241002" in file:
-    if  "Tmall ZIG" in file and (("202307" in file)):
+    if ("Tmall OCA" not in file):
+        continue
+    try:
+        password = file.split('/')[-1].split('PW：')[1].split('.')[0]
+    except:
         try:
-            password = file.split('/')[-1].split('PW：')[1].split('.')[0]
+            password = file.split('/')[-1].split('pwd ')[1].split(').')[0]
         except:
-            try:
-                password = file.split('/')[-1].split('pwd ')[1].split(').')[0]
-            except:
-                password=None
-        print('________   ' + file+ '   ________')
-        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="gb18030",password=password)
-        if lecture is None:
-            print("Archivo omitido")
-            continue
-        if "OrderList" in file:
-            df_china = main(lecture,"header",language="english")
-            #df_china = main(lecture,"header",language="spanish")
-        elif "OrderDetailList" in file:
-            df_china = main(lecture,"detail",language="english")
-            #df_china = main(lecture,"detail",language="spanish")
-        else:
-            df_china = main(lecture,"another",language="english")
-            #df_china = main(lecture,"another",language="spanish")
-        print(str(file.split('.')[0]).replace(' ',''))
-        if 'item_amount_of_refund' in df_china.columns:
-            df_china['item_amount_of_refund'] = df_china['item_amount_of_refund'].replace('No refund requests',np.nan)
-            df_china['item_amount_of_refund'] = df_china['item_amount_of_refund'].astype(float)
-        azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+            password=None
+    print('________   ' + file+ '   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="gb18030",password=password)
+    #lecture = lecture.head(5)
+    if lecture is None:
+        print("Archivo omitido")
+        continue
+    if "OrderList" in file:
+        df_china = main(lecture,"header",language="english")
+        #df_china = main(lecture,"header",language="spanish")
+    elif "OrderDetailList" in file:
+        df_china = main(lecture,"detail",language="english")
+        #df_china = main(lecture,"detail",language="spanish")
+    else:
+        df_china = main(lecture,"another",language="english")
+        #df_china = main(lecture,"another",language="spanish")
+    print(str(file.split('.')[0]).replace(' ',''))
+    if 'item_amount_of_refund' in df_china.columns:
+        df_china['item_amount_of_refund'] = df_china['item_amount_of_refund'].replace('No refund requests',np.nan)
+        df_china['item_amount_of_refund'] = df_china['item_amount_of_refund'].astype(float)
+    if "talent_id" in df_china.columns:
+        df_china['talent_id'] = df_china['talent_id'].astype(str)
+    azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-df_china
+lecture
