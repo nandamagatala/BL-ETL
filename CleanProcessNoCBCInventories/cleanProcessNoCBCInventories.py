@@ -708,7 +708,9 @@ for file in lista:
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xls')
+lista_xls = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xls')
+lista_xlsx = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
+lista=lista_xls+lista_xlsx
 for file in lista:
     print('________   ' + file+'   ________')
     try:
@@ -716,16 +718,16 @@ for file in lista:
         try:
             fechaPath=pd.to_datetime(lecture.columns[1])
         except:
-            fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
+            try:
+                fechaPath=pd.to_datetime(lecture.columns[0])
+            except:
+                fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
+        print(fechaPath)
         df_nocbc = main(file,lecture,fechaPath)
         if len(df_nocbc) > 1:
             azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
     except:
         print("No se pudo leer la hoja Kasim")
-
-# COMMAND ----------
-
-df_nocbc
 
 # COMMAND ----------
 
