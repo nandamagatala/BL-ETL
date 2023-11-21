@@ -1,5 +1,6 @@
 # Databricks notebook source
 # MAGIC %pip install azure-storage-blob
+# MAGIC %pip install msoffcrypto-tool
 # MAGIC %pip install fastparquet
 # MAGIC %pip install openpyxl
 # MAGIC %pip install pyarrow
@@ -13,6 +14,7 @@ import logging,warnings
 import pandas as pd
 import sys,io,os
 import json
+
 # Variables
 from generales import AzureConnection
 from generales import GlobalLog
@@ -80,7 +82,7 @@ diccionario_adsets_dimension = {
     'account_external_id': ["account_external_id",str],
     'brand': ["brand",str],
     'platform': ["platform",str],
-    'period': ["period",str],
+    'report_date': ["report_date",str],
     'year': ["year",int],
 }
 
@@ -120,7 +122,7 @@ diccionario_ads_dimension = {
     #'account_external_id': ["account_external_id",str],
     'brand': ["brand",str],
     'platform': ["platform",str],
-    'period': ["period",str],
+    'report_date': ["report_date",str],
     'year': ["year",int],
 }
 
@@ -135,14 +137,14 @@ diccionario_ads_metrics = {
     'name': ["mediaId",str],
     'brand': ["brand",str],
     'platform': ["platform",str],
-    'period': ["period",str],
+    'report_date': ["report_date",str],
     'year': ["year",int],
 }
 
 diccionario_ads_metrics_total = {
     'brand': ["brand",str],
     'metric': ["metric",str],
-    'period': ["period",str],
+    'report_date': ["report_date",str],
     'value': ["value",float],
     'value_map': ["valueMap",str],
     'label': ["label",str],
@@ -164,7 +166,7 @@ diccionario_yt_videos_metrics = {
     #'investment_fee': ["investment_fee",float],
     'brand': ["brand",str],
     'platform': ["platform",str],
-    'period': ["period",str],
+    'report_date': ["report_date",str],
     "externalMediaId": ["mediaId",str],
     "title": ["title",str],
     'year': ["year",int],
@@ -180,7 +182,7 @@ diccionario_yt_videos_metrics_totals = {
     #'investment_fee': ["investment_fee",float],
     'brand': ["brand",str],
     'platform': ["platform",str],
-    'period': ["period",str],
+    'report_date': ["report_date",str],
     'year': ["year",int],
 }
 
@@ -206,7 +208,7 @@ diccionario_yt_videos_media = {
     #'account.link': ["account.link",str],
     'brand': ["brand",str],
     'platform': ["platform",str],
-    'period': ["period",str],
+    'report_date': ["report_date",str],
     'year': ["year",int],
 }
 
@@ -570,20 +572,19 @@ lista=azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_N
 
 e_df = pd.DataFrame([])
 df_media_data,df_ads_metrics,df_ads_metrics_totals = e_df.copy(),e_df.copy(),e_df.copy()
-df_fb_ad_data,df_fb_ad_metrics,df_fb_ad_metrics_totals = e_df.copy(),e_df.copy(),e_df.copy()
-df_yt_videos_metrics,df_yt_videos_metrics_totals,df_yt_videos_media = e_df.copy(),e_df.copy(),e_df.copy()
 fechaA=None
 for file in lista:
+    df_fb_ad_data,df_fb_ad_metrics,df_fb_ad_metrics_totals = e_df.copy(),e_df.copy(),e_df.copy()
+    df_yt_videos_metrics,df_yt_videos_metrics_totals,df_yt_videos_media = e_df.copy(),e_df.copy(),e_df.copy() 
     fechaPath=pd.to_datetime(file.replace(settings.bunker,'')[:10])
-    if "Guitig_EC" not in file:
-        continue
     print('________   ' + file+ '   ________')
     jsonBrand = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
 
     try:
         list_days = jsonBrand["sentiment"]["public_comments"]["evolution"]["graph"]["xAxis"]["categories"][0]
-        period = pd.to_datetime(list_days, format='%d/%m/%Y')
+        report_date = pd.to_datetime(list_days, format='%d/%m/%Y')
     except:
+        print("Report date no encontrada")
         continue
 
     brandName = jsonBrand['brand']['name']
@@ -595,8 +596,8 @@ for file in lista:
         print("        ->Facebook Business")
         key = list(jsonFb.keys())[0]
         fb_bd,fb_ac_r_d,fb_ac_r_m,fb_ca_r_d,fb_ca_r_m,fb_ca_t,fb_ads_r_d,fb_ads_r_m,fb_ads_t,fb_ad_r_d,fb_ad_r_m,fb_ad_t = cleanFacebookBusiness(jsonFb[f"{key}"],
-                                                                                                                                                 ["brand","platform","period","year"],
-                                                                                                                                                 [brandName,"Facebook Business",period,period.year])
+                                                                                                                                                 ["brand","platform","report_date","year"],
+                                                                                                                                                 [brandName,"Facebook Business",report_date,report_date.year])
         # Ads Dimension
         if fb_ads_r_d.shape[0] > 0:
             df_fb_ad_r_d = select_and_convert(fb_ad_r_d, diccionario_ads_dimension)
@@ -620,8 +621,8 @@ for file in lista:
     if jsonYoutube != False:
         print("        ->Youtube")
         yt_is,yt_d,yt_d_dt,yt_d_st,yt_d_pl,yt_d_vt10,yt_vi_bv_d_r_d,yt_vi_bv_d_r_m,yt_vi_bv_d_t,yt_g_fw,yt_g_v,yt_g_e = cleanYoutube(jsonYoutube,
-                                                                                                                                     ["brand","platform","period","year"],
-                                                                                                                                     [brandName,"Youtube",period,period.year])
+                                                                                                                                     ["brand","platform","report_date","year"],
+                                                                                                                                     [brandName,"Youtube",report_date,report_date.year])
         # Youtube Videos Rows Metrics
         if yt_vi_bv_d_r_m.shape[0] > 0:
             df_yt_vi_bv_d_r_m = select_and_convert(yt_vi_bv_d_r_m, diccionario_yt_videos_metrics)
@@ -644,12 +645,15 @@ for file in lista:
     fechaA=fechaPath
 
     filePath = file[:-len(file.split('/')[-1])]
-    df_yt_videos_media
-    df_media_data = pd.concat([df_fb_ad_data,df_yt_videos_media],axis=0)
+    df_media_data_iteration = pd.concat([df_fb_ad_data,df_yt_videos_media],axis=0)
+    df_media_data = pd.concat([df_media_data,df_media_data_iteration],axis=0)
+    print(df_media_data.shape)
     azureConnection.upload_dataframe(df_media_data,filePath+"mediaDetails",settings.PROCESADOS_CONTAINER_NAME)
-    df_ads_metrics = pd.concat([df_fb_ad_metrics,df_yt_videos_metrics],axis=0)
+    df_ads_metrics_iteration = pd.concat([df_fb_ad_metrics,df_yt_videos_metrics],axis=0)
+    df_ads_metrics = pd.concat([df_ads_metrics,df_ads_metrics_iteration],axis=0)
     azureConnection.upload_dataframe(df_ads_metrics,filePath+"metricsTotalsMedia",settings.PROCESADOS_CONTAINER_NAME)
-    df_ads_metrics_totals = pd.concat([df_fb_ad_metrics_totals,df_yt_videos_metrics_totals],axis=0)
+    df_ads_metrics_totals_iteration = pd.concat([df_fb_ad_metrics_totals,df_yt_videos_metrics_totals],axis=0)
+    df_ads_metrics_totals = pd.concat([df_ads_metrics_totals,df_ads_metrics_totals_iteration],axis=0)
     azureConnection.upload_dataframe(df_ads_metrics_totals,filePath+"metricsTotals",settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------

@@ -4,6 +4,7 @@ import msoffcrypto
 import pandas as pd
 import logging
 import time
+import json
 import sys
 import io
 
@@ -25,7 +26,7 @@ class AzureConnection:
             return ['']
         days_before = datetime.today() - timedelta(days=days)
         date_list = [days_before + timedelta(days=x+1) for x in range(0, (datetime.today() - days_before).days)]
-        date_str = [x.strftime("%Y/%m/%d/").replace("/0", "/") for x in date_list]
+        date_str = [x.strftime("%Y/%m/%d/").replace('/0','/') for x in date_list]
         if historical:
             date_str.append('historico/')
         return date_str
@@ -83,6 +84,8 @@ class AzureConnection:
                             dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding=encoding,sep='\t',skiprows=skiprows)
                     if tipo == 'parquet':
                         dataF=pd.read_parquet(f)
+                    if tipo == 'json':
+                        dataF=json.loads(f.getvalue().decode())
             return dataF
         except Exception as e:
             print('Error de Exception: '+str(e))
