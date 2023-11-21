@@ -417,10 +417,11 @@ def limpieza_iberia(df_iberia):
 
 def limpieza_kasim(df_kasim,filename,column,fechaPath):
     try:
-        fecha=datetime.strptime(fechaPath,'%Y/%m/%d')
         fecha=fechaPath.strftime('%Y-%m-%d')
     except:
+        print("1.1")
         fecha=datetime.now().strftime('%Y-%m-%d')
+        print(fecha)
     df_kasim.columns=["sku_externo", "descripción_externo", "Cantidad en cajas"]
     df_kasim = df_kasim[df_kasim['sku_externo'].notna()]
     df_kasim = df_kasim[df_kasim['Cantidad en cajas'].notna()]
@@ -711,13 +712,20 @@ lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER
 for file in lista:
     print('________   ' + file+'   ________')
     try:
-        fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        try:
+            fechaPath=pd.to_datetime(lecture.columns[1])
+        except:
+            fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
         df_nocbc = main(file,lecture,fechaPath)
         if len(df_nocbc) > 1:
             azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
     except:
         print("No se pudo leer la hoja Kasim")
+
+# COMMAND ----------
+
+df_nocbc
 
 # COMMAND ----------
 
