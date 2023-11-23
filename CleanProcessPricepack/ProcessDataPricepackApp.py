@@ -195,12 +195,13 @@ new_column_names = [
     'units_per_case', 
     'suggested_ptc_per_unit', 
     'suggested_ptr_per_case', 
-    'size_ad_hoc', 
-    'elasticity',
-    'price_index',
-    'image_meta_data',
+    'size_ad_hoc',
+    'image_meta_data', 
     'modified', 
-    'editor_id'
+    'editor_id',
+    'elasticity',
+    'price_index'
+    
 ]
 
 # COMMAND ----------
