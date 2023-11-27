@@ -137,6 +137,7 @@ new_column_names = [
     'payment_model',
     'sourcing',
     'client_description',
+    'models',
     'client_type',
     'sku_front',
     'sku_category',
@@ -178,6 +179,7 @@ schema = StructType([
     StructField('Cobro Model', StringType(), True),
     StructField('Sourcing', StringType(), True),
     StructField('Cliente', StringType(), True),
+    StructField('Models', StringType(), True),
     StructField('Tipo', StringType(), True),
     StructField('Frente', StringType(), True),
     StructField('Categoría', StringType(), True),
@@ -229,3 +231,7 @@ def transformData():
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
