@@ -116,8 +116,8 @@ new_column_names = [
     'soc_beliv',
     'soc_gl_sale',
     'soc_gl_cost',
-    'acc_vol',
-    'acc_vol8',
+    'acc_vol_cjf',
+    'acc_vol_8onz',
     'acc_sale',
     'acc_cost',
     'return',
@@ -127,12 +127,11 @@ new_column_names = [
     'business_model',
     'is_kit',
     'floor_days',
-    'operator_model',
     'percentage_cost',
     'percentage_price',
-    'code_receivable',
-    'code_to_pay',
-    'client_sap_code',
+    'client_code',
+    'vendor_code',
+    'client_code_custom',
     'sku_code',
     'payment_model',
     'sourcing',
@@ -144,10 +143,7 @@ new_column_names = [
     'sku_brand',
     'id_bpc',
     'sku_description',
-    'sku_packaging',
-    'atlas',
-    'code',
-    'payment_operation'
+    'sku_packaging'
 ]
 
 # COMMAND ----------
@@ -169,7 +165,6 @@ schema = StructType([
     StructField('M. Negocio', StringType(), True),
     StructField('Kit?', StringType(), True),
     StructField('Días Piso', StringType(), True),
-    StructField('Modelo Operador2', StringType(), True),
     StructField('% Costo', StringType(), True),
     StructField('% Precio', StringType(), True),
     StructField('Código por cobrar', StringType(), True),
@@ -186,10 +181,7 @@ schema = StructType([
     StructField('Marca', StringType(), True),
     StructField('IDBPC', StringType(), True),
     StructField('Descripción', StringType(), True),
-    StructField('Empaque', StringType(), True),
-    StructField('ATLAS', StringType(), True),
-    StructField('Código', StringType(), True),
-    StructField('Cob ope', StringType(), True)
+    StructField('Empaque', StringType(), True)
 ])
 
 # COMMAND ----------
@@ -225,6 +217,8 @@ def transformData():
     df = clean_process.dfAddRequiredColumns(df, last_updated=True)
     
     clean_process.saveFile(df, path)
+
+    #display(df)
 
     log.info('Fin de Procesamiento Modelos Finanzas', ignore=False)
 
