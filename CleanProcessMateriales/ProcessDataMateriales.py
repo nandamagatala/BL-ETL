@@ -51,7 +51,7 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False)
+            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z")
 
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
