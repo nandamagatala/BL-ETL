@@ -135,7 +135,6 @@ class CleanProcess():
 
 selected_columns = [
     'IDMODELO',
-    'IDMODELO2',
     'SOC_BELIV',
     'Soc_GL_VENTA',
     'Soc_GL_COSTO',
@@ -158,22 +157,13 @@ selected_columns = [
     'Código Sap',
     'SKU',
     'Cobro Model',
-    'Sourcing',
-    'Cliente',
-    'Models',
-    'Tipo',
-    'Frente',
-    'Categoría',
-    'Marca',
-    'Descripción',
-    'Empaque'
+    'Sourcing'    
 ]
 
 # COMMAND ----------
 
 new_column_names = [
     'id_model',
-    'id_model_2',
     'soc_beliv',
     'soc_gl_sale',
     'soc_gl_cost',
@@ -188,23 +178,15 @@ new_column_names = [
     'business_model',
     'is_kit',
     'id_bpc',
-    'floor_days',
+    'stock_days',
     'percentage_cost',
     'percentage_price',
-    'client_code',
+    'unique_code_financial',
     'vendor_code',
     'client_code_custom',
     'sku_code',
     'payment_model',
-    'sourcing',
-    'client_description',
-    'models',
-    'client_type',
-    'sku_front',
-    'sku_category',
-    'sku_brand',
-    'sku_description',
-    'sku_packaging'
+    'sourcing'
 ]
 
 # COMMAND ----------
