@@ -45,7 +45,7 @@ class Settings():
     CHINESE_TRANSLATION_TABLE="beliv_dev.utilities.chinese_translation"
     # TRANSLATION
     KEY_API_TRANSLATION = os.environ.get('KEY_API_TRANSLATION')
-    
+    DICCIONARIO = "no_cbc/reporte_de_ventas/diccionario/"
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
@@ -114,11 +114,11 @@ def convertToDfMaped(df):
     # primero, se crea un dataframe con los nombres de las columnas del df
     print(df.columns)
     for col in range(len(df.columns)):
-        print("1. ", col)
+        #print("1. ", col)
         df_columnas = pd.DataFrame({'chinese_text':df.columns[col],'indice':col,'tipo':'columna'},index=[col])
         df_mapeado=pd.concat([df_mapeado,df_columnas])
         notTranslate = False
-        print("2. ", col)
+        #print("2. ", col)
         try:
             df[df.columns[col]].astype(float)
             notTranslate = True
@@ -129,10 +129,10 @@ def convertToDfMaped(df):
             except Exception as e:
                 pass
             pass
-        print("3. ", col)
+        #print("3. ", col)
         if notTranslate:
             continue
-        print("4. ", col)
+        #print("4. ", col)
         for row in range(len(df)):
             df_celdas = pd.DataFrame({'chinese_text':df.iloc[row,col],'indice':str(row)+','+str(col),'tipo':'celda'},index=[col])
             df_mapeado=pd.concat([df_mapeado,df_celdas])
@@ -332,7 +332,7 @@ def main(df_entrada,file_type,language):
 
 # COMMAND ----------
 
-Dias=10
+Dias=3
 lista_xlsx = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.china,extension='xlsx')
 lista_xls = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.china,extension='xls')
 lista_csv = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.china,extension='csv')
@@ -340,8 +340,6 @@ lista_csv = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTA
 lista=lista_xlsx+lista_xls+lista_csv
 
 for file in lista:
-    if ("Tmall OCA" not in file):
-        continue
     try:
         password = file.split('/')[-1].split('PW：')[1].split('.')[0]
     except:
@@ -350,8 +348,9 @@ for file in lista:
         except:
             password=None
     print('________   ' + file+ '   ________')
+    print(password)
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="gb18030",password=password)
-    #lecture = lecture.head(5)
+    print(lecture.shape)
     if lecture is None:
         print("Archivo omitido")
         continue
@@ -370,8 +369,28 @@ for file in lista:
         df_china['item_amount_of_refund'] = df_china['item_amount_of_refund'].astype(float)
     if "talent_id" in df_china.columns:
         df_china['talent_id'] = df_china['talent_id'].astype(str)
+    if "item_external_system_number" in df_china.columns:
+        df_china['item_external_system_number'] = df_china['item_external_system_number'].astype(str)
     azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-lecture
+lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.DICCIONARIO,extension='xlsx')
+file = [x for x in lista if 'diccionario_china' in x][0]
+print('________   ' + file+ '   ________')
+lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+diccionario = lecture
+diccionario = diccionario.rename(columns={'First item_product_attributes':'item_product_attributes','Quantity':'quantity','Combo name':'combo_name'})
+diccionario['item_product_attributes'] = diccionario['item_product_attributes'].str.upper().str.strip()
+diccionario['quantity'] = diccionario['quantity'].astype(int)
+diccionario['combo_name'] = diccionario['combo_name'].str.upper().str.strip()
+azureConnection.upload_dataframe(diccionario,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+
+# COMMAND ----------
+
+df_china
+
+# COMMAND ----------
+
+

@@ -291,7 +291,7 @@ def estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition):
     sheet_definition['broad_question'].replace("[s,S]hangri[\s-]?[l,L]a","Shangri-La",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("guitig","güitig",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("nature¦sáheart","nature´s heart",regex=True,inplace=True)
-    sheet_definition['broad_question'].replace("grapette","grapete",regex=True,inplace=True)
+    sheet_definition['broad_question'].replace("grapete","grapette",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("7up","7 up",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("belight","be light",regex=True,inplace=True)
     sheet_definition['broad_question'].replace("canadá dry","canada dry",regex=True,inplace=True)
