@@ -105,8 +105,13 @@ class CleanProcess():
             df = df.astype({'shipped_order': 'string'})
             df = df.astype({'upc': 'string'})
             df = df.astype({'gtin': 'string'})
+            df = df.astype({'division': 'string'})
+            df = df.astype({'channel': 'string'})
+            df = df.astype({'national_group': 'string'})
+            df = df.astype({'group_to': 'string'})
+            df = df.astype({'draft_posted': 'string'})
             df = df.reset_index(drop=True)
-            
+            print(df.dtypes)
             
             
             df['year'] = [pd.to_datetime(x).year for x in list(df['dates'])]
@@ -200,6 +205,7 @@ def transformData():
         out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
         log_container = os.environ.get('LOG_CONTAINER')
         log_file = os.environ.get('LOG_FILE')
+        
         actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
         path_file =   in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Product_attributes.xlsm'
         log = GlobalLog(path_file, actual_date, 'Daily Sales', dl_connection, log_container, log_file)
