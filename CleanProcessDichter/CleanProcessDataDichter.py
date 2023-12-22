@@ -62,7 +62,7 @@ except Exception as e:
 diccionario_dichter={
     "año":                      ['year',int],
     "mes":                      ['month',str],
-    "año_mes":                  ['date',str],
+    "añomes":                   ['date',str],
     "sku":                      ['sku_description',str],
     "skuh":                     ['sku_description_h',str],
     "upc":                      ['upc',str],
@@ -100,8 +100,9 @@ diccionario_dichter={
 
 diccionario_dichter2={
     "año":                      ['year',int],
-    "trimestre":                ['quarter',str],
     "mes":                      ['month_name',str],
+    "añomes":                   ['date',str],
+    "trimestre":                ['quarter',str],
     "número mes":               ['month',int],
     "supercategoría":           ['super_category',str],
     "supercategoría 2":         ['super_category_2',str],
@@ -119,13 +120,18 @@ diccionario_dichter2={
     "variedad":                 ['variety',str],
     "variedad 2":               ['variety_2',str],
     "aroma sabor":              ['aroma_flavor',str],
+    "aroma sabor 2":            ['aroma_flavor_2',str],
     "contenido":                ['content',str],
     "rangos":                   ['ranges',str],
+    "sku":                      ['sku_description',str],
     "skuh":                     ['sku_description_h',str],
+    "upc":                      ['upc',str],
     "upch":                     ['upch',str],
     "fabricante":               ['manufacturer',str],
+    "fabricante 2":             ['manufacturer_2',str],
     "distribuidor":             ['distributor',str],
     "marca":                    ['brand',str],
+    "marca 2":                  ['brand_2',str],
     "submarca":                 ['sub_brand',str],
     "cadena":                   ['chain',str],
     "cadena 2":                 ['chain_2',str],
@@ -133,11 +139,14 @@ diccionario_dichter2={
     "holding":                  ['holding',str],
     "zona unificada":           ['unified_zone',str],
     "provincia / departamento": ['province_department',str],
+    "formato":                  ['format',str],
     "punto de venta":           ['point_of_sale',str],
     "dólares":                  ['dollars',float],
     "moneda local":             ['local_currency',float],
+    "factor":                   ['factor',int],
     "un. estándar":             ['standard_units',float],
     "un. originales":           ['original_units',float],
+    "tipo venta":               ['sales_type',str],
     "hectolitros":              ['hectoliters',float]
 }
 
@@ -211,8 +220,8 @@ def CalculosDichter(df_iterative):
     # valor ml
     #df_iterative['ml']=(df_iterative['lts']/df_iterative['original_units']/df_iterative['factor'])*1000
     # Calculo de fechas
-    df_iterative['date'] = df_iterative['year'].astype(str) + "-" + df_iterative['month'].apply(lambda x: '{0:0>2}'.format(x)) + "-01"
-    df_iterative['date'] = pd.to_datetime(lecture['date'], format='%Y-%m-%d')
+    #df_iterative['date'] = df_iterative['year'].astype(str) + "-" + df_iterative['month'].apply(lambda x: '{0:0>2}'.format(x)) + "-01"
+    df_iterative['date'] = pd.to_datetime(lecture['date'], format='%Y%m', errors='coerce')
     df_iterative['year']=df_iterative['date'].dt.year
     df_iterative['month']=df_iterative['date'].dt.month
     return df_iterative
@@ -225,21 +234,24 @@ for file in lista:
     print('_________   ' + file+ '   __________')
     lecture = main(azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file))
     # drop month_name
-    lecture.drop(columns=['chain_2'],inplace=True)
-    lecture.drop(columns=['category_2'],inplace=True)
-    lecture.drop(columns=['packaging_2'],inplace=True)
+    lecture.drop(columns=['chain_2'],inplace=True,errors='ignore')
+    lecture.drop(columns=['category_2'],inplace=True,errors='ignore')
+    lecture.drop(columns=['packaging_2'],inplace=True,errors='ignore')
     #lecture.drop(columns=['hectoliters'],inplace=True)
-    lecture.drop(columns=['month_name'],inplace=True)
-    lecture.drop(columns=['presentation_2'],inplace=True)
+    lecture.drop(columns=['month_name'],inplace=True,errors='ignore')
+    lecture.drop(columns=['presentation_2'],inplace=True,errors='ignore')
     #lecture.drop(columns=['point_of_sale'],inplace=True)
-    lecture.drop(columns=['ranges'],inplace=True)
-    lecture.drop(columns=['segment_2'],inplace=True)
+    lecture.drop(columns=['ranges'],inplace=True,errors='ignore')
+    lecture.drop(columns=['segment_2'],inplace=True,errors='ignore')
     #lecture.drop(columns=['segment_price'],inplace=True)
-    lecture.drop(columns=['sub_category_2'],inplace=True)
-    lecture.drop(columns=['super_category_2'],inplace=True)
-    lecture.drop(columns=['quarter'],inplace=True)
-    lecture.drop(columns=['variety_2'],inplace=True)
-    
+    lecture.drop(columns=['aroma_flavor_2'],inplace=True,errors='ignore')
+    lecture.drop(columns=['sub_category_2'],inplace=True,errors='ignore')
+    lecture.drop(columns=['super_category_2'],inplace=True,errors='ignore')
+    lecture.drop(columns=['manufacturer_2'],inplace=True,errors='ignore')
+    lecture.drop(columns=['brand_2'],inplace=True,errors='ignore')
+    lecture.drop(columns=['quarter'],inplace=True,errors='ignore')
+    lecture.drop(columns=['variety_2'],inplace=True,errors='ignore')
+
     df_process=CalculosDichter(lecture)
     azureConnection.upload_dataframe(df_process,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
 
