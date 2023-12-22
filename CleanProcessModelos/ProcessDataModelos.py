@@ -18,7 +18,7 @@ import sys
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, when
+from pyspark.sql.functions import lit, year, to_date, when, col, lower, regexp_replace, translate
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType, ByteType
 from librarytools import GlobalLog
 
@@ -44,10 +44,33 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
             
-    def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
+    def extractFiles(self, path: str, file_type: str, selected_columns: List[str], opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
-            return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
+            df = spark.read.options(**opts).load(file_path, format=file_type)
+            # Obtener los nombres de las columnas del DataFrame resultante
+            original_columns = df.columns
+
+            # Transformar los nombres de las columnas
+            transformed_columns = [
+                col.lower().replace(" ", "").replace(".", "").replace("%", "")
+                for col in original_columns
+            ]
+
+            # Transformar los nombres de las columnas de selected
+            transformed_columns_selected = [
+                col.lower().replace(" ", "").replace(".", "").replace("%", "")
+                for col in selected_columns
+            ]
+         
+
+            # Renombrar las columnas en el DataFrame
+            df_transformed = df.toDF(*transformed_columns).select(transformed_columns_selected)
+
+            # Puedes devolver el DataFrame con las columnas transformadas
+            return df_transformed
+
+            
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
@@ -110,14 +133,42 @@ class CleanProcess():
 
 # COMMAND ----------
 
+selected_columns = [
+    'IDMODELO',
+    'SOC_BELIV',
+    'Soc_GL_VENTA',
+    'Soc_GL_COSTO',
+    'CTA_VOL',
+    'CTA_VOL8',
+    'CTA_VENTA',
+    'CTA_COSTO',
+    'REGRESA',
+    'TIPOPRODUCTO',
+    'MODELO',
+    'M. Operativo',
+    'M. Negocio',
+    'Kit?',
+    'IDBPC',
+    'Días Piso',
+    '% Costo',
+    '% Precio',
+    'Código por cobrar',
+    'Código por pagar',
+    'Código Sap',
+    'SKU',
+    'Cobro Model',
+    'Sourcing'    
+]
+
+# COMMAND ----------
+
 new_column_names = [
     'id_model',
-    'id_model_2',
     'soc_beliv',
     'soc_gl_sale',
     'soc_gl_cost',
-    'acc_vol',
-    'acc_vol8',
+    'acc_vol_cjf',
+    'acc_vol_8onz',
     'acc_sale',
     'acc_cost',
     'return',
@@ -126,27 +177,16 @@ new_column_names = [
     'operating_model',
     'business_model',
     'is_kit',
-    'floor_days',
-    'operator_model',
+    'id_bpc',
+    'stock_days',
     'percentage_cost',
     'percentage_price',
-    'code_receivable',
-    'code_to_pay',
-    'client_sap_code',
+    'unique_code_financial',
+    'vendor_code',
+    'client_code_custom',
     'sku_code',
     'payment_model',
-    'sourcing',
-    'client_description',
-    'client_type',
-    'sku_front',
-    'sku_category',
-    'sku_brand',
-    'id_bpc',
-    'sku_description',
-    'sku_packaging',
-    'atlas',
-    'code',
-    'payment_operation'
+    'sourcing'
 ]
 
 # COMMAND ----------
@@ -167,8 +207,8 @@ schema = StructType([
     StructField('M. Operativo', StringType(), True),
     StructField('M. Negocio', StringType(), True),
     StructField('Kit?', StringType(), True),
+    StructField('IDBPC', StringType(), True),
     StructField('Días Piso', StringType(), True),
-    StructField('Modelo Operador2', StringType(), True),
     StructField('% Costo', StringType(), True),
     StructField('% Precio', StringType(), True),
     StructField('Código por cobrar', StringType(), True),
@@ -178,16 +218,13 @@ schema = StructType([
     StructField('Cobro Model', StringType(), True),
     StructField('Sourcing', StringType(), True),
     StructField('Cliente', StringType(), True),
+    StructField('Models', StringType(), True),
     StructField('Tipo', StringType(), True),
     StructField('Frente', StringType(), True),
     StructField('Categoría', StringType(), True),
     StructField('Marca', StringType(), True),
-    StructField('IDBPC', StringType(), True),
     StructField('Descripción', StringType(), True),
-    StructField('Empaque', StringType(), True),
-    StructField('ATLAS', StringType(), True),
-    StructField('Código', StringType(), True),
-    StructField('Cob ope', StringType(), True)
+    StructField('Empaque', StringType(), True)
 ])
 
 # COMMAND ----------
@@ -201,7 +238,7 @@ def transformData():
     log_file = os.environ.get('LOG_FILE')
     
     actual_date = '{dt.year}/{dt.month}/{dt.day}'.format(dt = datetime.now())
-
+    
     log = GlobalLog('MODELOS.xlsx', 'Modelos Finanzas', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
@@ -212,7 +249,7 @@ def transformData():
     clean_process.configureSpark()
 
     #Se extrae, procesa y guarda Modelos Finanzas
-    df = clean_process.extractFiles(path, 'excel', schema, {
+    df = clean_process.extractFiles(path, 'excel', selected_columns, {
         'header': True,
         'dataAddress': "'DATA'!A1"
     })
@@ -224,8 +261,14 @@ def transformData():
     
     clean_process.saveFile(df, path)
 
+    #display(df)
+
     log.info('Fin de Procesamiento Modelos Finanzas', ignore=False)
 
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+

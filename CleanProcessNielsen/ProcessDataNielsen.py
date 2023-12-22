@@ -110,6 +110,7 @@ class CleanProcess():
     def extractFile(self, sku):
         try:
             path_file = self.in_container + '/' + self.path + sku  + '/dim/' + self.actual_date + '/dim.csv'
+            print(path_file)
             path_file = path_file.replace((self.in_container + '/'), '')
             blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=self.in_container,  blob_name=path_file)
             blob_data = blob_client.download_blob()
@@ -199,22 +200,20 @@ class CleanProcess():
 
 def transformData():
     path = os.environ.get('BLOB_BASE_NIELSEN_BELIV')
-    dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    path ="nielsen/"
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = "zona-crudos"#os.environ.get('IN_CONTAINER')
+    out_container = "zona-procesados"#os.environ.get('OUT_CONTAINER')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    actual_date = "2022/10/11"
-    
+    #actual_date = "2022/10/11"
     log = GlobalLog('Nielsen', actual_date, 'Nielsen', dl_connection, log_container, log_file)
-    
     log.info('Inicio de Procesamiento', ignore=False)
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
     for sku in SKUS:
         clean_process.extractFile(sku)
         clean_process.processData(sku.split("/")[0])
-    
     # Process to save data in zona-procesados
     df_parquet = clean_process.df.to_parquet(index=False)
 

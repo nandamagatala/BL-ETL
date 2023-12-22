@@ -111,58 +111,96 @@ class CleanProcess():
         }
         return f'{months[date[0]]} 20{date[1]}'
 
+    def replaceLevel(self, row_raw):
+        level = row_raw['level']
+        if level == 'SUB BRAND':
+            return 1
+        if level == 'GASIF/NO GASIF.':
+            return 2
+        if level == 'SABOR':
+            return 3
+        if level == 'SS/MS':
+            return 4
+        if level == 'SIZE':
+            return 5
+        if level == 'ENVASE':
+            return 6
+        return 9
+    
+    def replaceSegment(self, row_raw):
+        segment = row_raw['segment']
+        if segment == 'S G':
+            return 'BEBIDAS REFRESCANTES'
+        return segment
+
     def processData(self):
         global min_date, df_base_segment
         try:
             self.file.seek(0)
-            df_raw = pd.read_csv(self.file,sep=";", encoding='ISO-8859-3',dtype=str)
+            df_raw = pd.read_csv(self.file,sep=",", encoding='ISO-8859-3',dtype=str)
 
-            del df_raw['jun-21']
-            del df_raw['jun-22']
-            del df_raw['jun-23']
+            # del df_raw['jun-21']
+            # del df_raw['jun-22']
+            # del df_raw['jun-23']
+            del df_raw['RY Ending Sep21SEPTIEMBRE 2021']
+            del df_raw['RY Ending Sep22SEPTIEMBRE 2022']
+            del df_raw['RY Ending Sep23SEPTIEMBRE 2023']
+            del df_raw['AGUAS level 0']
+            del df_raw['TIPO']
+            del df_raw['SS/MS']
 
+            # for column in list(df_raw.columns):
+            #     if '-22' in column or '-23' in column:
+            #         print(column)
+            #         df_raw[column] = df_raw[column].str.replace(',','').copy()
+            #         df_raw[column] = df_raw[column].str.replace('$','').copy()
+            #         df_raw[column] = [float(str(value).replace('%',''))/100 if '%' in str(value) else value for value in df_raw[column]]
+            #         df_raw[column] = df_raw[column].astype('double')
             for column in list(df_raw.columns):
-                if '-22' in column or '-23' in column:
+                if '2022' in column or '2023' in column:
                     print(column)
                     df_raw[column] = df_raw[column].str.replace(',','').copy()
-                    df_raw[column] = df_raw[column].str.replace('$','').copy()
-                    df_raw[column] = [float(str(value).replace('%',''))/100 if '%' in str(value) else value for value in df_raw[column]]
                     df_raw[column] = df_raw[column].astype('double')
 
             columns_temp = list(df_raw.columns)
-            df = pd.melt(df_raw, id_vars=columns_temp[:9],value_vars=columns_temp[9:],var_name='per_tag',value_name='value')
+            df = pd.melt(df_raw, id_vars=columns_temp[:10],value_vars=columns_temp[10:],var_name='per_tag',value_name='value')
 
             columns = {
                 "MERCADO":"mkt_tag",
-                "DESCRIPCIÓN":"prod_tag",
-                "NECTARES & STILL":"segment",
+                "VARIABLE":"kpi",
+                "LEVEL":"level",
+                "LDSC":"prod_tag",
                 "MANUFACTURER":"producer",
-                "BRAND":"brand",
+                "SUB BRAND":"sub_brand",
+                "GASIF/NO GASIF.":"segment",
+                "SABOR":"flavor",
+                "SIZE":"size",
                 "ENVASE":"container",
-                "CONTENIDO":"size",
-                "REGULAR/DIET":"flavor",
-                "VARIABLE":"kpi"
             }
             df = df.rename(columns=columns)
 
-            d = {
-                'P L':'PLASTICO',
-                'V I': 'VIDRIO',
-                'T B': 'TETRABRICK',
-                'S H': 'SACHET',
-                'L T': 'L T',
-            }
-            df['container'] = df['container'].map(d)
+            # d = {
+            #     'P L':'PLASTICO',
+            #     'V I': 'VIDRIO',
+            #     'T B': 'TETRABRICK',
+            #     'S H': 'SACHET',
+            #     'L T': 'L T',
+            # }
+            # df['container'] = df['container'].map(d)
 
             
-            df['per_tag'] = df.apply(self.formatDate, axis=1, result_type='expand').transpose().values
+            # df['per_tag'] = df.apply(self.formatDate, axis=1, result_type='expand').transpose().values
             df['period'] = df.apply(self.getDate, axis=1, result_type='expand').transpose().values
             df['geographical_base'] = "one shot pe"
             df['base'] = 'aguas'
+            df['brand'] = df['sub_brand']
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = df.apply(self.getYear, axis=1, result_type='expand').transpose().values
             df['hier_num'] = 1
-            df['hier_level_num'] = 9
+            # df['hier_level_num'] = 9
+            df['hier_level_num'] = df.apply(self.replaceLevel, axis=1, result_type='expand').transpose().values
+            del df['level']
+            df['segment'] = df.apply(self.replaceSegment, axis=1, result_type='expand').transpose().values
             df['report_date'] = pd.to_datetime(dbutils.widgets.get("report_date"))
             df['mkt_code'] = df['mkt_tag'].map(df_mkt_tag_code.set_index("mkt_tag")["mkt_code"])
             df['per_code'] = df['per_tag'].map(df_per_tag_code.set_index("per_tag")["per_code"])

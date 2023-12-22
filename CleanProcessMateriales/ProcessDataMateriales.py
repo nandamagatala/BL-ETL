@@ -1,8 +1,7 @@
 # Databricks notebook source
-import os
-token = os.environ.get('TOKEN')
-repo = os.environ.get('REPO')
-branch = os.environ.get('BRANCH')
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install pandas
 %pip install azure-storage-blob
@@ -51,7 +50,7 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False)
+            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z")
 
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
@@ -89,6 +88,7 @@ class CleanProcess():
                 "Categoría":"category",
                 "Abr. Categoría":"abr_category",
                 "Sub-Categoría":"sub_category",
+                "SKU_SCAT":"sku_scat",
                 "Cluster 3X":"cluster_3x",
                 "Frentes":"fronts",
                 "Marca":"brand",
@@ -149,6 +149,7 @@ class CleanProcess():
             df["category"] = df["category"].astype(str)
             df["abr_category"] = df["abr_category"].astype(str)
             df["sub_category"] = df["sub_category"].astype(str)
+            df["sku_scat"] = df["sku_scat"].astype(str)
             df["cluster_3x"] = df["cluster_3x"].astype(str)
             df["fronts"] = df["fronts"].astype(str)
             df["brand"] = df["brand"].astype(str)

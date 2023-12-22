@@ -391,6 +391,7 @@ def limpieza_iberia(df_iberia):
     dfTerminado["1 Month Inv Qty (On Hand) This"]=dfTerminado["1 Month Inv Qty (On Hand) This"].replace('<NA>','0')
     dfTerminado.rename(columns={"1 Month Inv Qty (On Hand) This":"Month Inventory"},inplace=True)
     dfTerminado.drop('1 Month Qty Shipped This',axis=1,inplace=True)
+    dfTerminado['Company']=dfTerminado['Company'].astype(str)
     dfTerminado['Company']=dfTerminado['Company'].str.split(':').str[0]
     dfTerminado['Company']=dfTerminado['Company'].str.strip()
     ############################################################################
@@ -407,19 +408,20 @@ def limpieza_iberia(df_iberia):
     dfTerminado['Company']=dfTerminado['Company'].replace('07','New England')
     dfTerminado['Company']=dfTerminado['Company'].replace('04','NORTH SHORE')
     dfTerminado['Company']=dfTerminado['Company'].replace('09','CHICAGO')
+    dfTerminado['Company']=dfTerminado['Company'].replace('<NA>',np.nan)
     dfTerminado['Company']=dfTerminado['Company'].replace(np.nan,fileProduct)
     dfTerminado['level']='WAREHOUSE'
     dfTerminado['bodega']=dfTerminado['Company']
     dfTerminado['year']=dfTerminado['InventoryDate'].dt.year
     return dfTerminado
 
-def limpieza_kasim(df_kasim,filename,column):
-    fecha=filename[29:-5]
+def limpieza_kasim(df_kasim,filename,column,fechaPath):
     try:
-        fecha=datetime.strptime(fecha,'%Y%m%d')
-        fecha=fecha.strftime('%Y-%m-%d')
+        fecha=fechaPath.strftime('%Y-%m-%d')
     except:
+        print("1.1")
         fecha=datetime.now().strftime('%Y-%m-%d')
+        print(fecha)
     df_kasim.columns=["sku_externo", "descripción_externo", "Cantidad en cajas"]
     df_kasim = df_kasim[df_kasim['sku_externo'].notna()]
     df_kasim = df_kasim[df_kasim['Cantidad en cajas'].notna()]
@@ -428,12 +430,15 @@ def limpieza_kasim(df_kasim,filename,column):
     df_kasim["report_date"]=fecha
     df_kasim["report_date"]=pd.to_datetime(df_kasim["report_date"])
     df_kasim["inventory_date"]=column
-    df_kasim["inventory_date"]=pd.to_datetime(df_kasim["inventory_date"],format='%Y-%m-%d')
+    try:
+        df_kasim["inventory_date"]=pd.to_datetime(df_kasim["inventory_date"],format='%Y-%m-%d')
+    except:
+        df_kasim["inventory_date"]=fecha
     df_kasim["year"]=df_kasim["report_date"].dt.year
     return df_kasim
 
 def limpieza_kasim_historico(df_kasim,filename):
-    fecha=filename[29:-5]
+    fecha = "/".join(filename.split('/')[-4:-1])
     try:
         fecha=datetime.strptime(fecha,'%Y%m%d')
         fecha=fecha.strftime('%Y-%m-%d')
@@ -448,7 +453,6 @@ def limpieza_kasim_historico(df_kasim,filename):
     df_kasim["report_date"]=fecha
     df_kasim["year"]=df_kasim["Fecha"].dt.year
     return df_kasim
-
 
 # COMMAND ----------
 
@@ -501,14 +505,12 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'company','IMPA DOEL')
                 if nombre_fuente=='grupo_merica':
                     file["fecha_reporte"]=pd.to_datetime(file["fecha_reporte"],format="%d-%m-%Y")
-                    #file["venta_cajas"]=file["venta_cajas"].apply(lambda x: float(x.replace(",",".")))
-                    #file["venta_moneda_local"]=file["venta_moneda_local"].apply(lambda x: float(x.replace(",",".")))
                     file["distribuidor"]='GRUPO MERICA'
                     file=self.agregar_columnas_especifico(file,'company','GRUPO MERICA')
                     file=self.agregar_columnas_especifico(file,'warehouse','GRUPO MERICA')
                     file=self.agregar_columnas_especifico(file,'level','TOTAL')
-                if nombre_fuente=='kasim' and 'historico' not in filename:   
-                    file=limpieza_kasim(file,filename,column) 
+                if nombre_fuente=='kasim' and 'historico' not in filename:
+                    file=limpieza_kasim(file,filename,column,pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','KASIM')
                     file=self.agregar_columnas_especifico(file,'company','KASIM')
                     file=self.agregar_columnas_especifico(file,'warehouse','KASIM')
@@ -569,7 +571,6 @@ def main(filename,df_entrada,fechaPath=None):
         print('Entrada shape: '+ str(df_entrada.shape))
     except:
         return None,pd.DataFrame([]),None
-
     flagDiccionary=True
     if sourceOrigin == 'feduro':
         if 'historico' in file_name:
@@ -588,15 +589,15 @@ def main(filename,df_entrada,fechaPath=None):
     elif sourceOrigin == 'diccionario':
         diccionario=diccionario_diccionario
     elif sourceOrigin == 'kasim':
-        print(filename)
         if ('historico' in filename):
             diccionario=diccionario_kasim_historico
         elif ('historico' not in filename):
             diccionario = diccionario_kasim
+    elif sourceOrigin == 'grupo_merica':
+        diccionario=diccionario_merica
 
     if flagDiccionary:
         limpieza=No_CBC()
-        #df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name,fechaPath)
         df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,filename,fechaPath)
         print('salida shape : '+ str(df_nocbc.shape))
         print('outputPath: '+'zona-procesados/'+ str(filename))
@@ -707,16 +708,23 @@ for file in lista:
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xls')
+lista_xls = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xls')
+lista_xlsx = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
+lista=lista_xls+lista_xlsx
 for file in lista:
     print('________   ' + file+'   ________')
     try:
-        fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        try:
+            fechaPath=pd.to_datetime(lecture.columns[1])
+        except:
+            try:
+                fechaPath=pd.to_datetime(lecture.columns[0])
+            except:
+                fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
+        print(fechaPath)
         df_nocbc = main(file,lecture,fechaPath)
         if len(df_nocbc) > 1:
-            print(len(df_nocbc))
-            print("Haciendo la inserción")
             azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
     except:
         print("No se pudo leer la hoja Kasim")
@@ -730,14 +738,15 @@ for file in lista:
 
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.merica,extension='csv')
 for file in lista:
-    print('________   ' + file+'   ________')
-    try:
-        fechaPath=pd.to_datetime(file.replace(settings.merica,'')[:10])
-        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-        df_nocbc = main(file,lecture,fechaPath)
-        azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
-    except:
-        print("No se pudo leer la hoja merica")
+    if ('dlk-inventarios' in file):
+        print('________   ' + file+'   ________')
+        try:
+            fechaPath=pd.to_datetime(file.replace(settings.merica,'')[:10])
+            lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sep=";",encoding="utf-16")
+            df_nocbc = main(file,lecture,fechaPath)
+            #azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
+        except:
+            print("No se pudo leer la hoja merica")
 
 # COMMAND ----------
 

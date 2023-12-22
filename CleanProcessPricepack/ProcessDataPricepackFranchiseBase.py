@@ -18,7 +18,7 @@ import sys
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, when, concat_ws, col, base64, split, element_at, regexp_replace
+from pyspark.sql.functions import lit, year, to_date, when, concat_ws, col, base64, split, element_at, regexp_replace, upper
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, DoubleType, LongType, ByteType
 from librarytools import GlobalLog
 
@@ -51,29 +51,38 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
-    
-    def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None, last_updated: bool = False) -> DataFrame:
+            
+    def extractFilesWithoutDate(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = {}) -> DataFrame:
         try:
-            calculatedColumns = [
-                # ingest_date
-                to_date(lit(self.actual_date), 'y/M/d').alias('ingest_date'),
-                # year
-                lit(year(df[year_column])).cast(LongType()).alias('year') 
-                if year_column else 
-                year(to_date(lit(self.actual_date), 'y/M/d')).cast(LongType()).alias('year'),
-                # last_updated                
-                lit(1).cast(ByteType()).alias('last_updated') 
-                if last_updated else 
-                None,
-            ]
-            df = df.select(
-                *[c for c in df.columns],
-                *[c for c in calculatedColumns if c is not None],
-            )
-            return df
+            #{self.actual_date}
+            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/'
+            return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
             self.globallog.error(
-                f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
+                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
+            
+    def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None, last_updated: bool = False) -> DataFrame:
+        #try:
+        calculatedColumns = [
+            # ingest_date
+            to_date(lit(self.actual_date), 'y/M/d').alias('ingest_date'),
+            # year
+            lit(year(df[year_column])).cast(LongType()).alias('year') 
+            if year_column else 
+            year(to_date(lit(self.actual_date), 'y/M/d')).cast(LongType()).alias('year'),
+            # last_updated                
+            lit(1).cast(ByteType()).alias('last_updated') 
+            if last_updated else 
+            None,
+        ]
+        df = df.select(
+            *[c for c in df.columns],
+            *[c for c in calculatedColumns if c is not None],
+        )
+        return df
+        #except Exception as e:
+        #    self.globallog.error(
+        #        f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
     
     def dfChangeColumnNames(self, df: DataFrame, new_column_names: List[str]) -> DataFrame:
         try:
@@ -212,15 +221,10 @@ def transformData():
     )
     
     #Mapeo de imagenes de pricepack
-    df_images = clean_process.extractFiles(path_images, 'binaryFile')
-
+    df_images = clean_process.extractFilesWithoutDate(path_images, 'binaryFile')
     df_images = df_images.select(
         element_at(split(element_at(split(col('path'), '/'), -1).cast('string'), '[.]'), 1).alias('title_image'), 
-        concat_ws(
-            ',', 
-            lit('data:image/jpeg;base64'), 
-            base64(col('content'))
-        ).alias('image_meta_data')
+        col('content').alias('image_meta_data')
     )
 
     # Se unen las imagenes con los el df de franchise
@@ -229,8 +233,32 @@ def transformData():
         df.title_image ==  df_images.title_image, 
         'left'
     )
+    
 
     df = df.drop('title_image')
+
+    #Homologación
+    df_catalogs = spark.sql(f'''
+                        SELECT --segment,
+                        brand_dict,container_dict,size_dict,flavor_dict,segment_dict,main_segment_dict 
+                        FROM beliv_prd.catalogs.nielsen_commercial_2021_dic_segment 
+                        WHERE last_updated = 1 ''')
+    df = df\
+        .withColumn('country_dict',upper(df["country"]))\
+        .withColumn('channel',upper(df["channel"]))\
+        .withColumn('brand',upper(df["brand"]))\
+        .withColumn('main_segment',upper(df["category"]))\
+        .withColumn('container',upper(df["packaging"]))
+    df = df.join(
+        df_catalogs,
+        (df.brand == df_catalogs.brand_dict) & 
+        (df.main_segment == df_catalogs.main_segment_dict) & 
+        (df.size_in_ml == df_catalogs.size_dict) &
+        (df.container == df_catalogs.container_dict),
+        'left'
+    )
+
+    df.display()
 
     df = clean_process.dfAddRequiredColumns(df, last_updated=True)
     
