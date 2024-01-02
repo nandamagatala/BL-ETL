@@ -3,7 +3,6 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -16,23 +15,30 @@ import os
 import sys
 
 from typing import Dict, Any, Optional, List
-from datetime import datetime
+from datetime import datetime, timedelta
 from pyspark.sql.dataframe import DataFrame
 from pyspark.sql.functions import lit, year, to_date, regexp_replace
 from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
 from librarytools import GlobalLog
+from azure.storage.blob import BlobServiceClient
 
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, dl_connection: str, in_container: str, out_container: str, actual_date: str, globallog: GlobalLog):
+    def __init__(self, dl_connection: str, in_container: str, out_container: str, actual_date: str, identifier:str, globallog: GlobalLog):
         dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in dl_connection.split(';')) }
+        self.storage_dlbelivdata_connection = dl_connection
         self.storage_account_name = dl_connection_dict['AccountName']
         self.storage_account_access_key = dl_connection_dict['AccountKey']
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
+        self.identifier = identifier
         self.globallog = globallog
+
+    def connect(self):
+        print("---connection stablish")
+        self.blob_service_client=BlobServiceClient.from_connection_string(self.storage_dlbelivdata_connection)
     
     def configureSpark(self):
         try:
@@ -47,7 +53,7 @@ class CleanProcess():
 
     def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
-            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/GLAD_Q'
+            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/GLAD_Q'
             # file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/2023/12/22/GLAD_Q3_Estatus_V-E.csv'
             sufix = '_Estatus_V-E.csv'
             paths = []
@@ -82,21 +88,48 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info())
     
-    def dfAddRequiredColumns(self, df: DataFrame, year_column: str) -> DataFrame:
+    def dfAddRequiredColumns(self, df: DataFrame, year_column: str, report_date_str:str) -> DataFrame:
         try:
             df = df.select(
                 *[c for c in df.columns],
+                lit(self.identifier.capitalize()).alias("business_name"),
                 to_date(lit(self.actual_date), 'yyyy/MM/dd').alias('ingest_date'),
-                lit(year(df[year_column])).cast(LongType()).alias('year')
+                lit(year(df[year_column])).cast(LongType()).alias('year'),
+                to_date(lit(report_date_str), 'yyyy/MM/dd').alias("report_date")
             )
             return df
         except Exception as e:
             self.globallog.error(
                 f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
     
-    def saveFile(self, df: DataFrame, path: str):
+    def days_loader(self,days):
+        if days == -1:
+            return ['']
+        days_before = datetime.today() - timedelta(days=days)
+        date_list = [days_before + timedelta(days=x+1) for x in range(0, (datetime.today() - days_before).days)]
+        date_str = [x.strftime("%Y/%m/%d") for x in date_list]        
+        return date_str
+
+    def lista_blobs(self,container,basePath, datePath,extension):
+        container_client=self.blob_service_client.get_container_client(container)
+        full_path = f"{basePath}{datePath}"
+        blob_list = container_client.list_blobs(name_starts_with=full_path)
+        for blb in blob_list:
+            if self.identifier in blb.name and blb.name.endswith(extension):
+                return datePath
+    
+    def blobs_from(self,dias=30,container=None,basePath=None,extension='csv'):
+        list_days=self.days_loader(dias)
+        files=[]
+        for path in list_days:
+            result = self.lista_blobs(container,basePath, path, extension)
+            if result is not None:
+                files.append(result)
+        return files
+
+    def saveFile(self, df: DataFrame, path: str, file_date:str):
         try:
-            file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
+            file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{file_date}/{self.identifier}'
             df.write.parquet(file_path, mode='overwrite')
             print("parquet saved")
         except Exception as e:
@@ -246,29 +279,34 @@ def transformData():
 
     log = GlobalLog('LIF.csv', 'Lif ventas_entrega', dl_connection, log_container, log_file, out_container, in_container)
 
-    clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, 'GLAD', log)
 
     log.info('Inicio de Procesamiento lif', ignore=False)
-
+    clean_process.connect()
     clean_process.configureSpark()
 
-    df = clean_process.extractFiles(path, 'csv', schema, {
-        'delimiter': '|',
-        'encoding': 'UTF-16',
-        'multiline': True,
-        'header': True,
-        'nullValue': 'NULL'
-    })
+    path_lista = clean_process.blobs_from(dias=2,container=in_container,basePath=path,extension='csv')
+    for day_path in path_lista:
+        # lif/status_venta_entrega_lif/2023/12/29/
+        print(day_path)
 
-    df = df.filter(df.Fecha_Documento.isNotNull())
+        df = clean_process.extractFiles(f'{path}{day_path}', 'csv', schema, {
+            'delimiter': '|',
+            'encoding': 'UTF-16',
+            'multiline': True,
+            'header': True,
+            'nullValue': 'NULL'
+        })
 
-    df = clean_process.deleteRepeatedColumns(df, columns_to_delete)
-     
-    df = clean_process.changeNames(df, change_name)
+        df = df.filter(df.Fecha_Documento.isNotNull())
 
-    df = clean_process.dfAddRequiredColumns(df, 'fecha_entrega')
+        df = clean_process.deleteRepeatedColumns(df, columns_to_delete)
+        
+        df = clean_process.changeNames(df, change_name)
 
-    clean_process.saveFile(df, path)
+        df = clean_process.dfAddRequiredColumns(df, 'fecha_entrega', day_path)
+
+        clean_process.saveFile(df, path, day_path)
 
     log.info('Fin de Procesamiento lif', ignore=False)
 
