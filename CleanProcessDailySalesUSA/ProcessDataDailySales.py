@@ -110,18 +110,21 @@ class CleanProcess():
             df = df.astype({'national_group': 'string'})
             df = df.astype({'group_to': 'string'})
             df = df.astype({'draft_posted': 'string'})
+            df = df.astype({'customer': 'string'})
+            df = df.astype({'business_unit': 'string'})
+            df = df.astype({'brand': 'string'})
             df = df.reset_index(drop=True)
-            print(df.dtypes)
-            
-            
+                               
             df['year'] = [pd.to_datetime(x).year for x in list(df['dates'])]
             df['ingest_date'] = pd.to_datetime(self.actual_date)
+            df = df.astype({'year': 'int64'})
+
+            print(df.dtypes)
             
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
             # Process to save data in zona-procesados
             
             df_parquet = df.to_parquet(index=False)
-            
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'daily_sales/' + str(date.today().year) +'/' + 'DailySales_' + str(date.today().month) + '.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
             
@@ -209,7 +212,7 @@ def transformData():
         actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
         path_file =   in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Product_attributes.xlsm'
         log = GlobalLog(path_file, actual_date, 'Daily Sales', dl_connection, log_container, log_file)
-        
+           
         process_data = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
         process_data.extractFileSharepoint(path_file)
         process_data.processDailySales()
