@@ -176,7 +176,6 @@ def main(df_iteractive):
             df_iteractive[new_name]=df_iteractive[new_name].astype(diccionario_dichter2[j][1])
         except Exception as e:
             print(f"Error en limpieza de columna {j} descripción de error: {e}")
-    df_iteractive['month']=df_iteractive['month'].replace('.','',regex=True)
     return df_iteractive
 
 # COMMAND ----------

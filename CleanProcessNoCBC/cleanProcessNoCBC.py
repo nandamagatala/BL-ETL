@@ -1061,37 +1061,50 @@ for file in lista:
 
 # COMMAND ----------
 
-def cleanDays(df_nocbc,df_days):
-    dataDays = df_days.iloc[0,:3]
-    dataDays = pd.DataFrame(dataDays).T
-    dataDays["Days elapsed"] = dataDays["Days elapsed"].astype(float)
-    dataDays["Business Days"] = dataDays["Business Days"].astype(float)
-    dataDays.rename(columns={'Month':'sales_date'},inplace=True)
-    dataDays['sales_date']=pd.to_datetime(dataDays['sales_date']+' '+str(df_nocbc['year'][0]), format='%B %Y')
-    df_kasim = pd.merge(df_nocbc,dataDays,how='left',left_on='sales_date',right_on='sales_date')
-    return df_kasim
+def incremental_kasim(kasimToDate,newKasim):
+    kasimHistorical=kasimToDate.copy()
+    if kasimToDate.shape[0]==0:
+        return newKasim
+    # crear una nueva columna con el mes y el año
+    kasimToDate['year_month'] = kasimToDate['sales_date'].dt.strftime('%Y%m')
+    kasimToDate['year_month'] = kasimToDate['year_month'].astype(int)
+    newKasim['year_month'] = newKasim['sales_date'].dt.strftime('%Y%m')
+    newKasim['year_month'] = newKasim['year_month'].astype(int)
+    # Agrupar por external_sku,external_sku_description,  year_month y sumar las ventas
+    kasimMonth = kasimToDate.groupby(['external_sku','external_sku_description','year_month']).agg({'sales_cases':'sum'}).reset_index()
+    kasimMonth.rename(columns={'sales_cases':'sales_cases_month'},inplace=True)
+    # hacer join entre el mensual y el nuevo reporte
+    newKasim = newKasim.merge(kasimMonth, on=['external_sku','external_sku_description','year_month'], how='left')
+    newKasim['sales_cases_month'] = newKasim['sales_cases_month'].fillna(0)
+    # restar las ventas del mes a las ventas del dia si las ventas 
+    newKasim['sales_cases'] = newKasim['sales_cases'] - newKasim['sales_cases_month']
+    newKasim = newKasim[newKasim['sales_cases']!=0]
+    newKasim.drop(['sales_cases_month','year_month'],axis=1,inplace=True)
+    newKasim = pd.concat([kasimHistorical,newKasim])
+    return newKasim
 
-Dias=365
+# Calcular los dias de diferencia desde el primer dia del año hasta la fecha actual
+firstDay = datetime.now().replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+DiasKasim=((datetime.now()-(firstDay)).days)+5
 
-lista_xlsx = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
-lista_xlsm = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsm')
+
+lista_xlsx = azureConnection.blobs_from(dias=DiasKasim,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
+lista_xlsm = azureConnection.blobs_from(dias=DiasKasim,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsm')
 lista=lista_xlsx+lista_xlsm
 
+kasimToDate=pd.DataFrame([])
 for file in lista:
-    if "/2023/04/" not in file:
-        continue
     fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
     print('________   ' + file+ '   ________')
     print('|->',fechaPath)
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=0)
-    df_days = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=2)
     df_nocbc = main(file,lecture,fechaPath)
     df_nocbc = df_nocbc[df_nocbc['sales_cases']!=0]
-    df_nocbc = df_nocbc[df_nocbc['sales_cases'].notna()]
-    df_kasim = cleanDays(df_nocbc,df_days)
+    df_kasim = df_nocbc[df_nocbc['sales_cases'].notna()]
+    kasimToDate = incremental_kasim(kasimToDate,df_kasim)
+    print('Agrupacion: '+ str(df_kasim.shape))
     file = file.replace('/kasim/','/kasim/kasim/')
-    azureConnection.upload_dataframe(df_kasim,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
-Dias=2
+    azureConnection.upload_dataframe(kasimToDate,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
