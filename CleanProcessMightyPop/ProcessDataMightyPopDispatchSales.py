@@ -170,7 +170,7 @@ schema = StructType([
 # COMMAND ----------
 
 def transformData():
-    path = 'creado_interno/daily_sales_mp_dispatch_sales/'
+    path = os.environ.get('BLOB_BASE_MP_DISPATCH_SALES')    
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
