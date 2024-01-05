@@ -37,7 +37,6 @@ class CleanProcess():
         self.globallog = globallog
 
     def connect(self):
-        print("---connection stablish")
         self.blob_service_client=BlobServiceClient.from_connection_string(self.storage_dlbelivdata_connection)
     
     def configureSpark(self):
@@ -46,7 +45,6 @@ class CleanProcess():
                 f'fs.azure.account.key.{self.storage_account_name}.dfs.core.windows.net',
                 self.storage_account_access_key
             )
-            print('----Spark configured exit 0')
         except Exception as e:
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
@@ -54,15 +52,13 @@ class CleanProcess():
     def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/GLAD_Q'
-            # file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/2023/12/22/GLAD_Q3_Estatus_V-E.csv'
             sufix = '_Estatus_V-E.csv'
             paths = []
             for i in range(1,5):
                 paths.append(f'{file_path}{i}{sufix}')
             
-            df = spark.read.options(**opts).load(paths, format=file_type, schema=schema)
-            print("----- df exitoso")
-            return df
+            return spark.read.options(**opts).load(paths, format=file_type, schema=schema)
+            
         except Exception as e:
             print(e)
             self.globallog.error(
@@ -71,7 +67,6 @@ class CleanProcess():
     def deleteRepeatedColumns(self,df: DataFrame, columns: List[str]) -> DataFrame:
         try:
             df = df.drop(*columns)
-            print(columns)
             return df
         except:
             self.globallog.error(
@@ -82,7 +77,6 @@ class CleanProcess():
             for names in change_name:
                 old_name, new_name = names
                 df = df.withColumnRenamed(old_name, new_name)
-            print(change_name)
             return df
         except:
             self.globallog.error(
@@ -118,7 +112,7 @@ class CleanProcess():
             if self.identifier in blb.name and blb.name.endswith(extension):
                 return datePath
     
-    def blobs_from(self,dias=30,container=None,basePath=None,extension='csv'):
+    def blobs_from(self,dias=1,container=None,basePath=None,extension='csv'):
         list_days=self.days_loader(dias)
         files=[]
         for path in list_days:
@@ -131,7 +125,6 @@ class CleanProcess():
         try:
             file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{file_date}/{self.identifier}'
             df.write.parquet(file_path, mode='overwrite')
-            print("parquet saved")
         except Exception as e:
             self.globallog.error(
                 f'Error al guardar {path}', optExcInfo=sys.exc_info())
@@ -275,6 +268,8 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     
+    dias_procesar = int(os.environ.get('DIAS_A_PROCESAR')) if os.environ.get('DIAS_A_PROCESAR') is not None else 1 
+    print(f"dias a procesar {dias_procesar}")
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
     log = GlobalLog('LIF.csv', 'Lif ventas_entrega', dl_connection, log_container, log_file, out_container, in_container)
@@ -285,11 +280,9 @@ def transformData():
     clean_process.connect()
     clean_process.configureSpark()
 
-    path_lista = clean_process.blobs_from(dias=2,container=in_container,basePath=path,extension='csv')
+    path_lista = clean_process.blobs_from(dias=dias_procesar,container=in_container,basePath=path,extension='csv')
     for day_path in path_lista:
-        # lif/status_venta_entrega_lif/2023/12/29/
-        print(day_path)
-
+        
         df = clean_process.extractFiles(f'{path}{day_path}', 'csv', schema, {
             'delimiter': '|',
             'encoding': 'UTF-16',
