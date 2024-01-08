@@ -49,13 +49,12 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
 
-    def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
+    def extractFiles(self, files: List, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
-            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/GLAD_Q'
-            sufix = '_Estatus_V-E.csv'
+            base_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/'
             paths = []
-            for i in range(1,5):
-                paths.append(f'{file_path}{i}{sufix}')
+            for file in files:
+                paths.append(f'{base_path}{file}')
             
             return spark.read.options(**opts).load(paths, format=file_type, schema=schema)
             
@@ -108,18 +107,17 @@ class CleanProcess():
         container_client=self.blob_service_client.get_container_client(container)
         full_path = f"{basePath}{datePath}"
         blob_list = container_client.list_blobs(name_starts_with=full_path)
-        for blb in blob_list:
-            if self.identifier in blb.name and blb.name.endswith(extension):
-                return datePath
+        files = [blob.name for blob in blob_list if self.identifier in blob.name and blob.name.endswith(extension)]
+        return files
     
     def blobs_from(self,dias=1,container=None,basePath=None,extension='csv'):
         list_days=self.days_loader(dias)
-        files=[]
+        files_days=[]
         for path in list_days:
             result = self.lista_blobs(container,basePath, path, extension)
-            if result is not None:
-                files.append(result)
-        return files
+            if result:
+                files_days.append([result, path])
+        return files_days
 
     def saveFile(self, df: DataFrame, path: str, file_date:str):
         try:
@@ -280,10 +278,11 @@ def transformData():
     clean_process.connect()
     clean_process.configureSpark()
 
-    path_lista = clean_process.blobs_from(dias=dias_procesar,container=in_container,basePath=path,extension='csv')
-    for day_path in path_lista:
-        
-        df = clean_process.extractFiles(f'{path}{day_path}', 'csv', schema, {
+    path_days = clean_process.blobs_from(dias=dias_procesar,container=in_container,basePath=path,extension='csv')
+    for file_day in path_days:
+        file_path, day = file_day
+
+        df = clean_process.extractFiles(file_path, 'csv', schema, {
             'delimiter': '|',
             'encoding': 'UTF-16',
             'multiline': True,
@@ -297,9 +296,9 @@ def transformData():
         
         df = clean_process.changeNames(df, change_name)
 
-        df = clean_process.dfAddRequiredColumns(df, 'fecha_entrega', day_path)
+        df = clean_process.dfAddRequiredColumns(df, 'fecha_entrega', day)
 
-        clean_process.saveFile(df, path, day_path)
+        clean_process.saveFile(df, path, day)
 
     log.info('Fin de Procesamiento lif', ignore=False)
 
