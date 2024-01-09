@@ -109,18 +109,7 @@ class CleanProcess():
 
 # COMMAND ----------
 
-new_column_names_sku = [
-    'sku_code',
-    'external_sku_description',
-    'business_unit',
-    'business_segment',
-    'brand',
-    'product_brand',
-    'product_family',
-    'pack_group',
-    'upc',
-    'gtin'
-]
+
 
 new_column_names_customers = [
     'external_customer_description',
@@ -132,19 +121,6 @@ new_column_names_customers = [
 
 # COMMAND ----------
 
-schema_sku = StructType([
-    StructField('Sku Code', StringType(), True),
-    StructField('Sku Description', StringType(), True),
-    StructField('Business Unit', StringType(), True),
-    StructField('Business Segment', StringType(), True),
-    StructField('Brand', StringType(), True),
-    StructField('Product Brand', StringType(), True),
-    StructField('Product Family', StringType(), True),
-    StructField('Pack Group', StringType(), True),
-    StructField('UPC', StringType(), True),
-    StructField('GTIN', StringType(), True),
-    StructField('_corrupt_record', StringType(), True)
-])
 
 schema_customers = StructType([
     StructField('Code', StringType(), True),
@@ -160,7 +136,6 @@ schema_customers = StructType([
 
 def transformData():
     path = os.environ.get('BLOB_BASE_DAILY_SALES_USA_DICTIONARY') + os.environ.get('DIRECTORY_MP')
-    sku_directory = os.environ.get('DIRECTORY_SKU')
     customers_directory = os.environ.get('DIRECTORY_CUSTOMERS')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
@@ -179,29 +154,6 @@ def transformData():
     #Se configura spark
     clean_process.configureSpark()
     
-    #Se extrae, procesa y guardan los SKU de OCA
-    df = clean_process.extractFiles(path + sku_directory, 'csv', schema_sku, {
-        'header': True
-    })
-
-    df = df.filter(df._corrupt_record.isNull() & df['Sku Code'].isNotNull()) 
-
-    # Se elimina la columna '_corrupt_record'
-    df = df.drop('_corrupt_record')
-
-    df = clean_process.dfChangeColumnNames(df, new_column_names_sku)   
-
-    df = clean_process.dfAddRequiredColumns(df)
-
-    df = df.select(
-        *[c for c in df.columns],
-        lit('dic_mp').alias('source_name')
-    )
-
-    print(df)
-    
-    clean_process.saveFile(df, path + sku_directory)
-
     #Se extrae, procesa y guardan los Customers de OCA
     df = clean_process.extractFiles(path + customers_directory, 'csv', schema_customers, {
         'header': True

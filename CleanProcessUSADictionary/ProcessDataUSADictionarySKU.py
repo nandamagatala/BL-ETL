@@ -139,16 +139,16 @@ new_column_names_sku = [
     'status',
     'external_sku_description',
     'sku_code',
-    'company',
+    'vendor',
     'category',
     'business_segment',
     'format',
-    'pack_group',
+    'product_group',
     'unit',
     'packaging',
-    'selling_unit',
+    'individual_selling_unit',
     'unit_measure',
-    'units_per_case',
+    'selling_units_per_case',
     'description',
     'item_flavor',
     'upc',
@@ -185,13 +185,16 @@ def transformData():
 
     df = df.filter(df["status"].isin(["Active", "Inactive"]))
 
-    df = df.filter(df['sku_code'].isNotNull()) 
+    df = df.filter(col('sku_code').isNotNull() & (col('sku_code') != 'Pending'))
 
-    df = df.withColumn('brand', when(col('company') == 'Global Flavors', 'OCA')
-                                .when(col('company') == 'Beliv LLC', 'Mighty Pop')
-                                .when(col('company') == 'Big Easy Bucha', 'Big Easy')
-                                .when(col('company') == 'High Brew', 'High Brew')
+    df = df.withColumn('brand', when(col('vendor') == 'Global Flavors', 'OCA')
+                                .when(col('vendor') == 'Beliv LLC', 'Mighty Pop')
+                                .when(col('vendor') == 'Big Easy Bucha', 'Big Easy')
+                                .when(col('vendor') == 'High Brew', 'High Brew')
                                 .otherwise(None))
+
+    
+    
     df = df.filter(df['brand'].isNotNull()) 
     df = clean_process.dfAddRequiredColumns(df)
 
