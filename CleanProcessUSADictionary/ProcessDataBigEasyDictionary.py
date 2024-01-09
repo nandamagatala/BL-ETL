@@ -46,7 +46,7 @@ class CleanProcess():
             
     def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
-            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
+            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/dic_bigeasy.csv'
             return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
             self.globallog.error(
@@ -134,8 +134,8 @@ schema_customers = StructType([
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_DAILY_SALES_USA_DICTIONARY') + os.environ.get('DIRECTORY_BIGEASY')
-    customers_directory = os.environ.get('DIRECTORY_CUSTOMERS')
+    path = os.environ.get('BLOB_BASE_DAILY_SALES_USA_DICTIONARY_CUSTOMER')
+    bigeasy_dir = os.environ.get('DIRECTORY_BIGEASY')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -154,7 +154,7 @@ def transformData():
     clean_process.configureSpark()
   
     #Se extrae, procesa y guardan los Customers de Big Easy
-    df = clean_process.extractFiles(path + customers_directory, 'csv', schema_customers, {
+    df = clean_process.extractFiles(path, 'csv', schema_customers, {
         'header': True
     })
 
@@ -172,10 +172,14 @@ def transformData():
         lit('dic_bigeasy').alias('source_name')
     )
 
-    clean_process.saveFile(df, path + customers_directory)
+    clean_process.saveFile(df, path + bigeasy_dir)
 
     log.info('Fin de Procesamiento Daily Sales USA Dictionary - Big Easy', ignore=False)
 
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
