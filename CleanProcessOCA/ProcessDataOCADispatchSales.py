@@ -115,7 +115,10 @@ new_column_names = [
     'cases', # Quantity
     'invoice_date', # Delivery Date
     'status', # Status
-    'external_customer_description' # Distributor
+    'external_customer_description', # Distributor
+    'address',
+    'city',
+    'zipcode'
 ]
 
 # COMMAND ----------
@@ -135,6 +138,7 @@ schema = StructType([
     StructField('Tier', StringType(), True),
     StructField('Carrier', StringType(), True),
     StructField('LTL/FTL', StringType(), True),
+    StructField('Act Deliv', StringType(), True),  # Agregado
     StructField('Lumper', StringType(), True),
     StructField('Detention', StringType(), True),
     StructField('QTY Delivered', StringType(), True),
@@ -195,11 +199,13 @@ def transformData():
     df = df.filter((df._corrupt_record.isNull()) & (df.Date.isNotNull()) & (df.Tier == '3')) 
 
     # Se elimina la columna '_corrupt_record'
-    df = df.drop('WH City', 'Date', 'Ship to', 'Product', 'Cost', 'Delivery Month ', 'Tier', 'Carrier', 'LTL/FTL', 
+    df = df.drop('WH City', 'Date', 'Ship to', 'Product', 'Cost', 'Delivery Month ', 'Tier', 'Carrier', 'LTL/FTL', 'Act Deliv',
                  'Lumper', 'Detention', 'QTY Delivered', 'Total cost', 'Freight Invoice number', 'Número registro', 'Estatus', 
-                 'Beliv WH', 'Address', 'Week Count', 'State Origin', 'State Destin', 'State Orig', 
-                 'State Dest', 'City', 'Zipcode', 'Pallets', 'Pending out', 'Status out 2', 'Broker', 'KM', 
+                 'Beliv WH', 'Week Count', 'State Origin', 'State Destin', 'State Orig', 
+                 'State Dest', 'Pallets', 'Pending out', 'Status out 2', 'Broker', 'KM', 
                  'Master Client', 'Buyer email', 'Buyer 2', 'Appts', 'Validation 1', '_corrupt_record')
+
+    display(df)
 
     df = clean_process.dfChangeColumnNames(df, new_column_names)   
 
@@ -212,3 +218,7 @@ def transformData():
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
