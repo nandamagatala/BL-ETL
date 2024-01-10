@@ -192,6 +192,12 @@ def transformData():
                                 .when(col('vendor') == 'Big Easy Bucha', 'Big Easy')
                                 .when(col('vendor') == 'High Brew', 'High Brew')
                                 .otherwise(None))
+    
+    df = df.withColumn('source_name', when(col('vendor') == 'Global Flavors', 'dic_oca')
+                                .when(col('vendor') == 'Beliv LLC', 'dic_mp')
+                                .when(col('vendor') == 'Big Easy Bucha', 'dic_bigeasy')
+                                .when(col('vendor') == 'High Brew', 'dic_hb')
+                                .otherwise(None))
 
     
     
