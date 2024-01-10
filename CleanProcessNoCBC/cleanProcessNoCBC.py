@@ -371,6 +371,7 @@ diccionario_merica={
     'fecha_venta':['sales_date','date'],                # sales_date          # Exist
     'company':['company',str],                          # compay              # Exist
     'original_company':['original_company',str],        # original_company    # Exist
+    'DELEGACION':["delegacion", str]                    # delegacion          # Exist
 }
 
 diccionario_diccionario={
@@ -782,6 +783,7 @@ class No_CBC:
                     file["venta_moneda_local"]=file["venta_moneda_local"].apply(lambda x: float(x.replace(",",".")))
                     file["venta_unidades"]=file["venta_unidades"].apply(lambda x: float(x.replace(",",".")))
                     file["venta_unidades"]=file["venta_unidades"].apply(lambda x: round(x))
+                    file["nombre_cliente"]=file["nombre_cliente"].fillna("")
                     file["distribuidor"]='GRUPO MERICA'
                     file=self.agregar_columnas_especifico(file,'company','GRUPO MERICA')
                 if nombre_fuente=='kasim':
@@ -1240,6 +1242,22 @@ for file in lista:
     #lecture["company"]=lecture["distribuidor"]
     #df_nocbc = main(file,lecture)
     #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Grupo Merica
+
+# COMMAND ----------
+
+## Historico Grupo Merica
+# lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.merica,extension='csv',historical=True)
+# for file in lista:
+#     print('________   ' + file+ '   ________')
+#     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sep=";")
+#     df_nocbc = main(file,lecture)
+#     print(df_nocbc)
+#     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
