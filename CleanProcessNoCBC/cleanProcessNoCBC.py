@@ -1251,13 +1251,13 @@ for file in lista:
 # COMMAND ----------
 
 ## Historico Grupo Merica
-lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.merica,extension='csv',historical=True)
-for file in lista:
-    print('________   ' + file+ '   ________')
-    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sep=";")
-    df_nocbc = main(file,lecture)
-    print(df_nocbc)
-    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+# lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.merica,extension='csv',historical=True)
+# for file in lista:
+#     print('________   ' + file+ '   ________')
+#     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sep=";")
+#     df_nocbc = main(file,lecture)
+#     print(df_nocbc)
+#     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
