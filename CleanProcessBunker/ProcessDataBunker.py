@@ -215,6 +215,9 @@ diccionario_yt_videos_media = {
 # COMMAND ----------
 
 def select_and_convert(df, diccionario):
+    # Si la columna "video_url" existe en el diccionario pero no en el dataframe, se crea la columna
+    if "video_url" in diccionario.keys() and "video_url" not in df.columns:
+        df["video_url"] = None
     # Seleccionar solo las columnas existentes en el diccionario
     df = df[list(diccionario.keys())]
     # Renombrar las columnas

@@ -598,14 +598,20 @@ def limpieza_kasim(df_kasim,report_date):
     df_kasim['report_date'] = report_date
     # Si el sales_date esta en el mismo mes que report_date cambiar el sales_date a report_date
     # Y si el sales_date esta en el mes anterior a report_date, colocar el sales_date al ultimo dia del mes
-    df_kasim['sales_date'] = pd.to_datetime(df_kasim['sales_date'],errors='coerce')
+    df_kasim['sales_date'] = pd.to_datetime(df_kasim['sales_date'],errors='coerce',format='%Y-%m-%d')
     #df_kasim['sales_date'] = df_kasim['sales_date'].dt.date
-    df_kasim['report_date'] = pd.to_datetime(df_kasim['report_date'],errors='coerce')
+    df_kasim['report_date'] = pd.to_datetime(df_kasim['report_date'],errors='coerce',format='%Y-%m-%d')
     #df_kasim['report_date'] = df_kasim['report_date'].dt.date
     df_kasim = df_kasim.dropna(subset=["sales_date"])
-    df_kasim.loc[(df_kasim['sales_date'].dt.month == df_kasim['report_date'].dt.month), 'sales_date'] = df_kasim['report_date']
-    # para el caso de que el sales_date sea menor al report_date, colocar el ultimo dia del mes con la libreria datetime
-    df_kasim.loc[(df_kasim['sales_date'].dt.month < df_kasim['report_date'].dt.month), 'sales_date'] = df_kasim['sales_date'] + pd.offsets.MonthEnd(0)
+    # crear columna año y mes
+    df_kasim['year_month_sales'] = df_kasim['sales_date'].dt.strftime('%Y%m').astype(int)
+    df_kasim['year_month_report'] = df_kasim['report_date'].dt.strftime('%Y%m').astype(int)
+    # comparar año y mes
+    df_kasim.loc[(df_kasim['year_month_sales'] == df_kasim['year_month_report']), 'sales_date'] = df_kasim['report_date']
+    # para el caso de que el sales_date en formato año, mes sea menor al report_date en formato año, mes, colocar el ultimo dia del mes
+    df_kasim.loc[(df_kasim['year_month_sales'] < df_kasim['year_month_report']), 'sales_date'] = df_kasim['sales_date'] + pd.offsets.MonthEnd(0)
+    # eliminar columnas
+    df_kasim.drop(['year_month_sales','year_month_report'], axis=1, inplace=True)
     return df_kasim
 
 def limpieza_iberia(df_iberia):
@@ -750,7 +756,7 @@ class No_CBC:
                 file.columns = file.columns.str.strip()
                 if nombre_fuente=='transmundi' and 'historico' not in filename:
                     file.iloc[:,0]=file.iloc[:,0].astype(str)
-                    if 'total' in file.iloc[-1,0].strip().lower():
+                    if 'total' in str(file.iloc[-1,0]).strip().lower():
                         file.drop(file.tail(1).index,inplace=True)
                     fecha=filename[29:-5]
                     len_fecha=len(fecha)
