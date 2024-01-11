@@ -213,7 +213,7 @@ def transformData():
     
     clean_process.saveFile(df, path)
 
-    log.info('Fin de Procesamiento OCA Dispatch Sales', ignore=False)
+    log.info('Fin de Procesamiento MP Dispatch Sales', ignore=False)
 
 # COMMAND ----------
 
