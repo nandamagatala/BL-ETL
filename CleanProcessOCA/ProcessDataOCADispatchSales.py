@@ -190,13 +190,17 @@ def transformData():
     #Se configura spark
     clean_process.configureSpark()
 
+    
+
     #Se extrae, procesa y guardan las ordenes de compra de OCA
     df = clean_process.extractFiles(path, 'csv', schema, {
         'multiline': True,
         'header': True
     })
+    
 
-    df = df.filter((df._corrupt_record.isNull()) & (df.Date.isNotNull()) & (df.Tier == '3')) 
+    df = df.filter((df._corrupt_record.isNull()) & (df.Date.isNotNull()) & (df.Tier == 3)) 
+    
 
     # Se elimina la columna '_corrupt_record'
     df = df.drop('WH City', 'Date', 'Ship to', 'Product', 'Cost', 'Delivery Month ', 'Tier', 'Carrier', 'LTL/FTL', 'Act Deliv',
