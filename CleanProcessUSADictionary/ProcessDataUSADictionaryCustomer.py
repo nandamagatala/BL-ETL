@@ -44,9 +44,9 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
             
-    def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
+    def extractFiles(self, path: str,source: str,  file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
-            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/dic_oca.csv'
+            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/{source}.csv'
             return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
             self.globallog.error(
@@ -134,7 +134,9 @@ schema_customers = StructType([
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_DAILY_SALES_USA_DICTIONARY_CUSTOMER') 
+    path = os.environ.get('BLOB_BASE_DAILY_SALES_USA_DICTIONARY_CUSTOMER')
+    bigeasy_dir = os.environ.get('DIRECTORY_BIGEASY')
+    mp_dir = os.environ.get('DIRECTORY_MP')
     oca_dir = os.environ.get('DIRECTORY_OCA')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
@@ -144,21 +146,44 @@ def transformData():
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
-    log = GlobalLog('dic_oca.xlsx', 'Daily Sales USA Dictionary - OCA', dl_connection, log_container, log_file, out_container, in_container)
+    log = GlobalLog('dic_bigeasy.xlsx', 'Daily Sales USA Dictionary Customer', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento Daily Sales USA Dictionary - OCA', ignore=False)
+    log.info('Inicio de Procesamiento Daily Sales USA Dictionary Customer', ignore=False)
     
     #Se configura spark
     clean_process.configureSpark()
-       
-    #Se extrae, procesa y guardan los Customers de OCA
-    df = clean_process.extractFiles(path, 'csv', schema_customers, {
+
+    #BIG EASY  
+    #Se extrae, procesa y guardan los Customers de Big Easy
+    df = clean_process.extractFiles(path,'dic_bigeasy', 'csv', schema_customers, {
         'header': True
     })
 
-    df = df.filter(df._corrupt_record.isNull() & df.Name.isNotNull()) 
+    df = df.filter(df._corrupt_record.isNull() | df.Name.isNotNull()) 
+
+    # Se elimina la columna '_corrupt_record'
+    df = df.drop('Code', '_corrupt_record')
+
+    df = clean_process.dfChangeColumnNames(df, new_column_names_customers)   
+
+    df = clean_process.dfAddRequiredColumns(df)
+
+    df = df.select(
+        *[c for c in df.columns],
+        lit('dic_bigeasy').alias('source_name')
+    )
+
+    clean_process.saveFile(df, path + bigeasy_dir)
+
+    #OCA
+    #Se extrae, procesa y guardan los Customers de OCA
+    df = clean_process.extractFiles(path,'dic_oca', 'csv', schema_customers, {
+        'header': True
+    })
+
+    df = df.filter(df._corrupt_record.isNull() | df.Name.isNotNull()) 
 
     # Se elimina la columna '_corrupt_record'
     df = df.drop('Code', '_corrupt_record')
@@ -172,9 +197,31 @@ def transformData():
         lit('dic_oca').alias('source_name')
     )
 
-    clean_process.saveFile(df, path + oca_dir )
+    clean_process.saveFile(df, path + oca_dir)
 
-    log.info('Fin de Procesamiento Daily Sales USA Dictionary - OCA', ignore=False)
+    #Mighty Pop
+    #Se extrae, procesa y guardan los Customers de Mighty Pop
+    df = clean_process.extractFiles(path,'dic_mp', 'csv', schema_customers, {
+        'header': True
+    })
+
+    df = df.filter(df._corrupt_record.isNull() | df.Name.isNotNull()) 
+
+    # Se elimina la columna '_corrupt_record'
+    df = df.drop('Code', '_corrupt_record')
+
+    df = clean_process.dfChangeColumnNames(df, new_column_names_customers)   
+
+    df = clean_process.dfAddRequiredColumns(df)
+
+    df = df.select(
+        *[c for c in df.columns],
+        lit('dic_mp').alias('source_name')
+    )
+
+    clean_process.saveFile(df, path + mp_dir)
+
+    log.info('Fin de Procesamiento Daily Sales USA Dictionary Customer', ignore=False)
 
 # COMMAND ----------
 
