@@ -158,7 +158,7 @@ new_column_names_sku = [
 # COMMAND ----------
 
 def transformData():
-    path = 'creado_interno/daily_sales_usa_dictionary_sku/'#os.environ.get('BLOB_BASE_DAILY_SALES_USA_DICTIONARY') + os.environ.get('DIRECTORY_MP')
+    path = os.environ.get('BLOB_BASE_USA_DICTIONARY_SKU') 
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
