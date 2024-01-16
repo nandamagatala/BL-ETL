@@ -134,7 +134,7 @@ schema_customers = StructType([
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_DAILY_SALES_USA_DICTIONARY_CUSTOMER')
+    path = os.environ.get('BLOB_BASE_USA_DICTIONARY_CUSTOMER')
     bigeasy_dir = os.environ.get('DIRECTORY_BIGEASY')
     mp_dir = os.environ.get('DIRECTORY_MP')
     oca_dir = os.environ.get('DIRECTORY_OCA')
