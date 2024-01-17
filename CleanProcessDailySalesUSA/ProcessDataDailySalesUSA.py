@@ -1,3 +1,18 @@
+# Databricks notebook source
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install Office365-REST-Python-Client
+%pip install azure-storage-blob
+%pip install openpyxl
+%pip install pandas
+%pip install xlrd
+%pip install azure-identity azure-keyvault-secrets
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
+
+# COMMAND ----------
+
 import pandas as pd
 import pyarrow as pa
 import io
@@ -8,76 +23,19 @@ import logging
 
 from datetime import date, datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
+from librarytools import GlobalLog
 
-class GlobalLog:
-
-    def __init__(self, filename, actual_date, fuente, dl_connection, log_container, log_file):
-        self.filename = filename
-        self.log = self.get_logger_debug(f'Inicio de Función CleanProcess {filename}')
-        self.dl_connection = dl_connection
-        self.log_container = log_container
-        self.log_file = log_file + str(int(time.time())) + ".csv"
-        self.path = actual_date + "/" + self.log_file
-        blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-        self.blob_client = blob_service_client.get_blob_client(container=self.log_container, blob=self.path)
-        self.df = pd.DataFrame(columns=['timestamp', 'zona', 'origen', 'fuente', 'tipo', 'archivo', 'codigo_fuente', 'linea', 'excepcion', 'mensaje', 'contenido'])
-        self.fuente = fuente
-
-    def get_logger_debug(self, msg):
-        logger = logging.getLogger(msg)
-        
-        logger.setLevel(logging.INFO)
-        
-        return logger
-
-    def add_log(self, msg, exit, tipo, optExcInfo = None):
-        filename = None
-        line_number = None
-        exception_type = None
-        exception_object = None
-        exception_traceback = None
-        if optExcInfo:
-            exception_type, exception_object, exception_traceback = sys.exc_info()
-            filename = exception_traceback.tb_frame.f_code.co_filename
-            line_number = exception_traceback.tb_lineno
-        self.df = pd.concat([self.df, pd.DataFrame({
-                "timestamp":[str(int(time.time()))],
-                "zona": ["zona-procesados"],
-                "origen": ["Sharepoint"],
-                "fuente":[self.fuente],
-                "tipo":[tipo],
-                "archivo":[self.filename if self.filename else "N/A"],
-                "codigo_fuente": [filename if filename else "N/A"],
-                "linea":[line_number if line_number else "N/A"],
-                "excepcion": [exception_type.__name__ if exception_type else "N/A"],
-                "mensaje": [msg],
-                "contenido":[str(exception_object)[:200] if exception_object else "N/A"],
-            })], ignore_index=True)
-        self.blob_client.upload_blob(self.df.to_csv(sep="|", header=True, index=False, encoding = 'utf-8'), overwrite=True)
-        if exit:
-            sys.exit()
-
-    def error(self, msg, ignore=False, exit=True, optExcInfo=None):
-        self.log.error(msg)
-        if ignore:
-            return
-        self.add_log(msg, exit, "error", optExcInfo)
-    
-    def info(self, msg, ignore=True, optExcInfo=None):
-        self.log.info(msg)
-        if ignore:
-            return
-        self.add_log(msg, False, "info", optExcInfo)
+# COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, path, connection_string, in_container, out_container, actual_date, globallog):
+    def __init__(self, path, connection_string, in_container, out_container, actual_date, GlobalLog):
         self.path = path
         self.dl_connection = connection_string
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
         self.file = ''
-        self.globallog = globallog
+        self.globallog = GlobalLog
         
     def extractFileSharepoint(self, path_file):
         try:
@@ -200,7 +158,10 @@ class CleanProcess():
         
         blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + 'aop_fcst/' + str(date.today().year) + "/" + 'AOP_FCST' + '.parquet'))
         blob_client.upload_blob(df_parquet, overwrite=True)
-                
+        
+
+# COMMAND ----------
+
 def transformData():
         path = os.environ.get('BLOB_BASE_DAILY_SALES_USA')
         dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
@@ -211,12 +172,28 @@ def transformData():
         
         actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
         path_file =   in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Product_attributes.xlsm'
-        log = GlobalLog(path_file, actual_date, 'Daily Sales', dl_connection, log_container, log_file)
-           
+        log = GlobalLog('Product_attributes.xlsm', 'Daily Sales USA Dictionary Customer', dl_connection, log_container, log_file, out_container, in_container)
+
+        log.info('Inicio de Procesamiento Daily Sales USA ', ignore=False)   
+        
         process_data = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
         process_data.extractFileSharepoint(path_file)
         process_data.processDailySales()
         process_data.processProductAttributes()
         process_data.processAOPFCST()
+
+        log.info('Fin de Procesamiento Daily Sales USA', ignore=False)
         
+
+
+# COMMAND ----------
+
 transformData()
+
+# COMMAND ----------
+
+
+
+# COMMAND ----------
+
+
