@@ -104,8 +104,7 @@ class CleanProcess():
         # Se forma la fecha en el formato deseado
         fecha = f"{año}-{meses[mes]}-01 00:00:00.000"
         return fecha
-
-# COMMAND ----------
+    
     def processData(self):
         global min_date
         try:
