@@ -146,7 +146,7 @@ class CleanProcess():
             df['hier_level_num'] = 6
             df['mkt_tag'] = df['mkt_tag']
             df['base'] = 'aguas'
-            df['report_date'] = "2024-01-17 00:00:00.000"
+            df['report_date'] = "2024-01-18 00:00:00.000"
             df['mkt_code'] = df['mkt_tag'].map(df_mkt_tag_code.set_index("mkt_tag")["mkt_code"])
             df['per_code'] = df['per_tag'].map(df_per_tag_code.set_index("per_tag")["per_code"])
             df['source_name'] = 'beliv'
