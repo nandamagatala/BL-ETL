@@ -76,18 +76,9 @@ class CleanProcess():
         mes, año = value.split('-')
         # Se crea un diccionario para convertir la abreviatura del mes a su nombre completo
         meses = {
-            'jan': 'ENERO',
-            'feb': 'FEBRERO',
-            'mar': 'MARZO', 
-            'apr': 'ABRIL',
-            'may': 'MAYO',
-            'jun': 'JUNIO', 
-            'jul': 'JULIO', 
-            'aug': 'AGOSTO', 
-            'sep': 'SEPTIEMBRE', 
-            'oct': 'OCTUBRE', 
-            'nov': 'NOVIEMBRE', 
-            'dec': 'DICIEMBRE'
+        'jan': 'ENERO', 'feb': 'FEBRERO', 'mar': 'MARZO', 'apr': 'ABRIL',
+        'may': 'MAYO', 'jun': 'JUNIO', 'jul': 'JULIO', 'aug': 'AGOSTO',
+        'sep': 'SEPTIEMBRE', 'oct': 'OCTUBRE', 'nov': 'NOVIEMBRE', 'dec': 'DICIEMBRE'
         }
         # Se convierte la abreviatura a mayúsculas para coincidir con las claves del diccionario
         mes = mes.lower()
