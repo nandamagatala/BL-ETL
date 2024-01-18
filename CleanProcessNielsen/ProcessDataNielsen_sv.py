@@ -201,3 +201,5 @@ def transformData():
 # COMMAND ----------
 
 transformData()
+print({"period":min_date})
+dbutils.notebook.exit(json.dumps({"period":min_date}))
