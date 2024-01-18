@@ -109,15 +109,16 @@ class CleanProcess():
     def processData(self):
         global min_date
         try:
-            df = pd.read_csv(self.file,sep=",", encoding='ISO-8859-3',dtype=str)
+            #print(self.file.getvalue())
+            file_content = self.file.getvalue().decode('ISO-8859-3')
+            cleaned_content = file_content.lstrip('\r\n')
+            cleaned_file = io.BytesIO(cleaned_content.encode('ISO-8859-3'))
+            # Leer con Pandas
+            df = pd.read_csv(cleaned_file, sep=",", encoding='ISO-8859-3', dtype=str)
 
             columns_temp = list(df.columns)
             df = pd.melt(df, id_vars=columns_temp[:8],value_vars=columns_temp[8:],var_name='per_tag',value_name='value')
             
-
-            #Para validar la data
-            df.head(20)
-
             columns = {
                 'SEGMENTO-4':'segment',
                 'FABRICANTE':'producer',
@@ -125,22 +126,21 @@ class CleanProcess():
                 'MERCADOS':'mkt_tag',
                 'TAMANOS':'size',
                 'ENVASE':'container',
-                'Periodo':'period',
+                'per_tag':'per_tag',
                 'VARIABLES':'kpi',
                 'Valor':'value',
             }
             df = df.rename(columns=columns)
-            
-            #Para validar la data
-            df.head(20)
 
-            df['period'] = df['period'].apply(self.getPeriod)
-            df['period'] = pd.to_datetime(df['period'])
+
+            df['period'] = df['per_tag'].apply(self.getPeriod)
+            df['period'] = pd.to_datetime(df['period'])          
 
             df['per_tag'] = df['per_tag'].apply(self.getPerTag)
             df['geographical_base'] = "one shot sv"
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             #df['year'] = df.apply(self.getYear, axis=1, result_type='expand').transpose().values
+
             df['year'] = df.apply(lambda row: self.getYear(row), axis=1)
             df['hier_num'] = 1
             df['hier_level_num'] = 6
@@ -149,28 +149,28 @@ class CleanProcess():
             df['report_date'] = "2024-01-18 00:00:00.000"
             df['mkt_code'] = df['mkt_tag'].map(df_mkt_tag_code.set_index("mkt_tag")["mkt_code"])
             df['per_code'] = df['per_tag'].map(df_per_tag_code.set_index("per_tag")["per_code"])
-            df['source_name'] = 'beliv'
-
+            df['source_name'] = 'beliv'          
             df['segment'] = df['segment'].str.upper()
             df['producer'] = df['producer'].str.upper()
             df['brand'] = df['brand'].str.upper()
             df['kpi'] = df['kpi'].str.upper()
-
             min_date = str(df['period'].min()).split(" ")[0].replace("-","/")
-
             self.df = pd.concat([
                 self.df,
                 df,
             ], ignore_index=True)
             
-            df.head(15)
+            print(min_date)
+            #print('paso test')
+            #Para validar la data
+            #print(df.head(20))
 
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
 
             # Process to save data in zona-procesados
             df_parquet = self.df.to_parquet(index=False)
 
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/NIELSEN_sv_AGUAS.parquet'))
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/NIELSEN_SV_AGUAS.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
             
         except Exception as e:
