@@ -223,7 +223,7 @@ class CleanProcess():
             
         except Exception as e:
             self.globallog.error(
-                f'Error al procesar Nielsen one shot pe', optExcInfo=sys.exc_info())
+                f'Error al procesar Nielsen one shot sv', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
@@ -237,16 +237,15 @@ def transformData():
     actual_date = f'{str(date.today().year)}/{str(date.today().month):0>2}/{str(date.today().day):0>2}'
     path_file = in_container + '/' + path + actual_date + '/data.csv'
     print('path', path_file)
-    log = GlobalLog('Nielsen one shot pe', 'Nielsen one shot pe', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen one shot pe')
+    log = GlobalLog('Nielsen one shot sv', 'Nielsen one shot sv', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen one shot pe')
     
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento Nielsen one shot pe', ignore=False)
+    log.info('Inicio de Procesamiento Nielsen one shot sv', ignore=False)
     clean_process.extractFile(path_file)
     clean_process.processData()
-    log.info('Fin de Procesamiento Nielsen one shot pe', ignore=False)
+    log.info('Fin de Procesamiento Nielsen one shot sv', ignore=False)
 
 # COMMAND ----------
 
 transformData()
-dbutils.notebook.exit(json.dumps({"period":min_date}))
