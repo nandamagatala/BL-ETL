@@ -1,5 +1,4 @@
 # Databricks notebook source
-# Databricks notebook source
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
@@ -35,13 +34,13 @@ min_date = ""
 
 # COMMAND ----------
 
-sql = f'select mkt_tag, mkt_code from beliv_prd.syndicated_data.nielsen group by mkt_tag, mkt_code;'
+sql = f'select mkt_tag, mkt_code from beliv_prd.syndicated_data.nielsen_v2 group by mkt_tag, mkt_code;'
 df_spark = spark.sql(sql)
 df_mkt_tag_code = df_spark.toPandas()
 
 # COMMAND ----------
 
-sql = f'select per_tag, per_code from beliv_prd.syndicated_data.nielsen group by per_tag, per_code;'
+sql = f'select per_tag, per_code from beliv_prd.syndicated_data.nielsen_v2 group by per_tag, per_code;'
 df_spark = spark.sql(sql)
 df_per_tag_code = df_spark.toPandas()
 
@@ -185,17 +184,17 @@ class CleanProcess():
             # Process to save data in zona-procesados
             df_parquet = self.df.to_parquet(index=False)
 
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/NIELSEN_GT_AGUAS.parquet'))
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/NIELSEN_sv_AGUAS.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
             
         except Exception as e:
             self.globallog.error(
-                f'Error al procesar Nielsen one shot hn jugos', optExcInfo=sys.exc_info())
+                f'Error al procesar Nielsen one shot sv jugos', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_NIELSEN_GT_BELIV')
+    path = os.environ.get('BLOB_BASE_NIELSEN_SV_BELIV')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -204,16 +203,15 @@ def transformData():
     actual_date = f'{str(date.today().year)}/{str(date.today().month):0>2}/{str(date.today().day):0>2}'
     path_file = in_container + '/' + path + actual_date + '/data.xlsx'
     print('path', path_file)
-    log = GlobalLog('Nielsen one shot gt aguas', 'Nielsen one shot gt aguas', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen one shot gt aguas')
+    log = GlobalLog('Nielsen one shot sv aguas', 'Nielsen one shot sv aguas', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen one shot sv aguas')
     
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento Nielsen one shot gt aguas', ignore=False)
+    log.info('Inicio de Procesamiento Nielsen one shot sv aguas', ignore=False)
     clean_process.extractFile(path_file)
     clean_process.processData()
-    log.info('Fin de Procesamiento Nielsen one shot gt aguas', ignore=False)
+    log.info('Fin de Procesamiento Nielsen one shot sv aguas', ignore=False)
 
 # COMMAND ----------
 
 transformData()
-dbutils.notebook.exit(json.dumps({"period":min_date}))
