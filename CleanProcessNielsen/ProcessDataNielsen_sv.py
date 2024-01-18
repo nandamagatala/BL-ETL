@@ -122,6 +122,12 @@ class CleanProcess():
 
             columns_temp = list(df.columns)
             df = pd.melt(df, id_vars=columns_temp[:8],value_vars=columns_temp[8:],var_name='per_tag',value_name='value')
+            
+# COMMAND ----------
+
+            #Para validar la data
+            df.head(20)
+# COMMAND ----------
 
             columns = {
                 'SEGMENTO-4':'segment',
@@ -136,6 +142,11 @@ class CleanProcess():
             }
             df = df.rename(columns=columns)
             
+# COMMAND ----------
+            #Para validar la data
+            df.head(20)
+# COMMAND ----------
+
             df['period'] = df['period'].apply(self.getPeriod)
             df['period'] = pd.to_datetime(df['period'])
 
@@ -165,6 +176,10 @@ class CleanProcess():
                 df,
             ], ignore_index=True)
             
+# COMMAND ----------
+            df.head(15)
+# COMMAND ----------
+
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
 
             # Process to save data in zona-procesados
