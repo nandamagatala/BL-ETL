@@ -65,6 +65,7 @@ class CleanProcess():
             bytes_data = io.BytesIO()
             blob_data.download_to_stream(bytes_data)
             self.file = bytes_data
+            print(self.file)
         except Exception as e:
             self.globallog.error(f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
 
@@ -174,19 +175,19 @@ class CleanProcess():
             
         except Exception as e:
             self.globallog.error(
-                f'Error al procesar Nielsen one shot sv jugos', optExcInfo=sys.exc_info())
+                f'Error al procesar Nielsen one shot sv aguas', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_NIELSEN_SV_BELIV')
+    path ='nielsen/one_shot/'#os.environ.get('BLOB_BASE_NIELSEN_SV_BELIV')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = f'{str(date.today().year)}/{str(date.today().month):0>2}/{str(date.today().day):0>2}'
-    path_file = in_container + '/' + path + actual_date + '/data.xlsx'
+    path_file = in_container + '/' + path + actual_date + '/data.csv'
     print('path', path_file)
     log = GlobalLog('Nielsen one shot sv aguas', 'Nielsen one shot sv aguas', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen one shot sv aguas')
     
