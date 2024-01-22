@@ -1,5 +1,5 @@
 # Databricks notebook source
-# MAGIC %pip install pandas
+# MAGIC %pip install pandas==2.1.0
 # MAGIC %pip install azure-storage-blob
 # MAGIC %pip install openpyxl
 # MAGIC %pip install pyarrow
@@ -12,6 +12,7 @@ import io
 import os
 import sys
 import time
+import fsspec
 import logging
 from generales import GlobalLog
 from datetime import date,datetime
@@ -77,7 +78,9 @@ class CleanProcess():
             blob_service_client = BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
 
             # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
+            df.to_parquet("memory://temp.parquet",index=False)
+            with fsspec.open("memory://temp.parquet","rb") as f:
+                df_parquet = f.read()
 
             blob_client = blob_service_client.get_blob_client(container=settings.PROCESADOS_CONTAINER_NAME,
                                                               blob=(path_data + actual_date + '/CATALOGO_OFICINAS.parquet'))
