@@ -49,28 +49,28 @@ class SaveProcessToSharepointList():
         except Exception as e:
             self.globallog.error(
                 f'Error al configurar el cliente', optExcInfo=sys.exc_info())
-            
+
     def getList(self, list_title: str) -> List:
         try:
             return self.ctx.web.lists.get_by_title(list_title)
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener la lista {list_title}', optExcInfo=sys.exc_info())
-            
+
     def getAllItems(self, list_sharepoint: List) -> List:
         try:
             return list_sharepoint.items.get_all().execute_query()
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener todos los items', optExcInfo=sys.exc_info())
-            
+
     def getItemsByFilter(self, list_sharepoint: List, filter_text: str) -> List:
         try:
             return list_sharepoint.items.filter(filter_text).get_all().execute_query()
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener items con el filtro {filter_text}', optExcInfo=sys.exc_info())
-            
+
     def deleteFromList(self, list_sharepoint: List, filter_text: str):
         try:
             items = self.getItemsByFilter(list_sharepoint, filter_text)
@@ -82,7 +82,7 @@ class SaveProcessToSharepointList():
         except Exception as e:
             self.globallog.error(
                 f'Error al hacer el delete en la lista', optExcInfo=sys.exc_info())    
-                 
+
     def insertIntoList(self, list_sharepoint: List, df: DataFrame, items_per_batch: int):
         try:
             items = df.rdd.map(lambda row: row.asDict()).collect()
@@ -117,7 +117,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
-            
+
     def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
@@ -125,7 +125,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
-    
+
     def dfAddRequiredColumns(self, df: DataFrame, year_column: str) -> DataFrame:
         try:
             df = df.select(
@@ -137,7 +137,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
-    
+
     def dfChangeColumnNames(self, df: DataFrame, new_column_names: str) -> DataFrame:
         try:
             df = df.toDF(*new_column_names)
@@ -145,7 +145,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
-            
+
     def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
         try:
             df = df.toDF(*[c.lower() for c in df.columns])
@@ -153,7 +153,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
-            
+
     def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
         try:
             for key, value in columns.items():
@@ -162,7 +162,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
-    
+
     def saveFile(self, df: DataFrame, path: str):
         try:
             file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
@@ -201,7 +201,6 @@ new_column_names = [
     'editor_id',
     'elasticity',
     'price_index'
-    
 ]
 
 # COMMAND ----------
@@ -281,7 +280,7 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    
+
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
     log = GlobalLog(None, 'Pricepack App', dl_connection, log_container, log_file, out_container, in_container)
@@ -291,7 +290,7 @@ def transformData():
     save_process_to_sharepoint = SaveProcessToSharepointList(url, client_id, client_secret, actual_date, log)
 
     log.info('Inicio de Procesamiento Pricepack App', ignore=False)
-    
+
     #Se configura spark
     clean_process.configureSpark()
 
@@ -300,8 +299,8 @@ def transformData():
 
     # Se obtiene la lista
     list_sharepoint = save_process_to_sharepoint.getList(list_title)
-
-    filter_text = f"EditorId ne 1073741822"
+    #filter_text = f"EditorId ne 1073741822"
+    filter_text = f"EditorId ne 555409"
     items = [
         get_items_properties(item.properties) 
         for item in save_process_to_sharepoint.getItemsByFilter(list_sharepoint, filter_text)
@@ -328,7 +327,7 @@ def transformData():
             'Attachments',
             'GUID'
         )
-
+        #display(df)
         df = clean_process.dfChangeColumnNames(df, new_column_names)
 
         df = df.select(
@@ -338,10 +337,10 @@ def transformData():
         )
 
         df = clean_process.dfAddRequiredColumns(df, 'modified')
+        print(path)
+        #clean_process.saveFile(df, path)
 
-        clean_process.saveFile(df, path)
-
-    else: 
+    else:
         print(f'No hay nueva data para agregar a {out_container}')
 
     log.info('Fin de Procesamiento Pricepack App', ignore=False)

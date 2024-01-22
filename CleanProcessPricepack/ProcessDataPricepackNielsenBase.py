@@ -43,7 +43,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
-            
+
     def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = {}) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
@@ -51,7 +51,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
-            
+
     def extractFilesWithoutDate(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = {}) -> DataFrame:
         try:
             #{self.actual_date}
@@ -60,7 +60,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
-                
+
     def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None, last_updated: bool = False) -> DataFrame:
         try:
             calculatedColumns = [
@@ -83,7 +83,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
-    
+
     def dfChangeColumnNames(self, df: DataFrame, new_column_names: List[str]) -> DataFrame:
         try:
             df = df.toDF(*new_column_names)
@@ -91,7 +91,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
-            
+
     def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
         try:
             df = df.toDF(*[c.lower() for c in df.columns])
@@ -99,7 +99,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
-            
+
     def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
         try:
             for key, value in columns.items():
@@ -108,7 +108,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
-    
+
     def saveFile(self, df: DataFrame, path: str):
         try:
             file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
@@ -160,19 +160,33 @@ new_column_names = [
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_NIELSEN_BASE_BELIV')
-    path_images = os.environ.get('BLOB_BASE_NIELSEN_IMAGES_BELIV')
+    path = "creado_interno/base_pricepack/base_pricepack_nielsen"#os.environ.get('BLOB_BASE_NIELSEN_BASE_BELIV')
+    path_images = "creado_interno/base_pricepack_images/base_pricepack_nielsen_images/"#os.environ.get('BLOB_BASE_NIELSEN_IMAGES_BELIV')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
-    log_file = os.environ.get('LOG_FILE')
+    log_file = os.environ.get('LOG_FILE') 
     catalog_segment = os.environ.get('CATALOG_SEGMENT')
     catalog_brand = os.environ.get('CATALOG_BRAND')
     catalog_size = os.environ.get('CATALOG_SIZE')
     catalog_container = os.environ.get('CATALOG_CONTAINER')
-    
- 
+
+    print("+."*75)
+    print(path)
+    print(path_images)
+    print(dl_connection)
+    print(in_container)
+    print(out_container)
+    print(log_container)
+    print(log_file)
+    print(catalog_segment)
+    print(catalog_brand)
+    print(catalog_size)
+    print(catalog_container)
+    print("+."*75)
+
+
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
     log = GlobalLog('Nielsen.xlsx', 'Pricepack Nielsen Base', dl_connection, log_container, log_file, out_container, in_container)
@@ -186,7 +200,7 @@ def transformData():
 
     #Se extrae, procesa y guarda la data
     df = clean_process.extractFiles(path, 'excel', opts = {
-        'header': True,
+        'header': True, 
         'dataAddress': "'Hoja1'!A1"
     })
 
@@ -205,7 +219,7 @@ def transformData():
                             SELECT segment,brand_dict,container_dict,size_dict,flavor_dict,segment_dict,main_segment_dict 
                             FROM beliv_prd.catalogs.nielsen_commercial_2021_dic_segment 
                             WHERE last_updated = 1 ''')
-    
+
     df = df\
         .withColumn('country',upper(df["country"]))\
         .withColumn('channel',upper(df["channel"]))\
@@ -248,7 +262,7 @@ def transformData():
     #    lit(None).cast('double').alias('nd'),
     #    *[c for c in df.columns]
     #)
-    
+
 
     #Mapeo de imagenes de pricepack
     df_images = clean_process.extractFilesWithoutDate(path_images, 'binaryFile')
@@ -264,17 +278,18 @@ def transformData():
         df.title_image ==  df_images.title_image, 
         'left'
     )
-    
+
     df = df.drop('title_image')
     df = clean_process.dfAddRequiredColumns(df, last_updated=True)
     df.display()
 
-    clean_process.saveFile(df, path)
-
-    log.info('Fin de Procesamiento Pricepack Nielsen Base', ignore=False)
+    print(path)
+    #clean_process.saveFile(df, path)
+    return df
+    #log.info('Fin de Procesamiento Pricepack Nielsen Base', ignore=False)
 
 #transformData()
 
 # COMMAND ----------
 
-transformData()
+df = transformData()
