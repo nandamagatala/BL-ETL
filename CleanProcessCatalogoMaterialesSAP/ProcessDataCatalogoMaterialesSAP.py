@@ -1,5 +1,5 @@
 # Databricks notebook source
-# MAGIC %pip install pandas
+# MAGIC %pip install pandas==2.1.0
 # MAGIC %pip install azure-storage-blob
 # MAGIC %pip install openpyxl
 # MAGIC %pip install pyarrow
@@ -20,6 +20,7 @@ from azure.storage.blob import BlobClient, BlobServiceClient
 from office365.runtime.auth.authentication_context import AuthenticationContext
 from office365.sharepoint.client_context import ClientContext
 from office365.sharepoint.files.file import File
+
 
 # COMMAND ----------
 
