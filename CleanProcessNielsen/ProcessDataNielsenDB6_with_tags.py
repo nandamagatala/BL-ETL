@@ -5,7 +5,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas
+%pip install pandas==2.1.0
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -17,6 +17,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 from datetime import date
 import pandas as pd
+import fsspec
 import io
 import os
 import sys
@@ -293,8 +294,12 @@ class CleanProcess():
                         df,
                     ], ignore_index=True)
                 
-                df_parquet = self.df.to_parquet(index=False)
-                    
+                #df_parquet = self.df.to_parquet(index=False) changed because of the pandas version
+                self.df.to_parquet("memory://temp.parquet",index=False)
+                with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    blob_client.upload_blob(df_parquet, overwrite=True)
+
                 print('cargar...')
                 start = time.time()
                 blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
