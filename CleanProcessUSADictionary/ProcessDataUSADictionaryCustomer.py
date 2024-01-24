@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas
+%pip install pandas==2.1.0
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -131,6 +131,27 @@ schema_customers = StructType([
     StructField('_corrupt_record', StringType(), True)
 ])
 
+schema_hb = StructType([
+    StructField('Business Unit', StringType(), True),
+    StructField('Business Segment', StringType(), True),
+    StructField('Brand', StringType(), True),
+    StructField('Product Brand', StringType(), True),
+    StructField('Sales Sheet Description', StringType(), True),
+    StructField('Product Family', StringType(), True),
+    StructField('AOP Pack Group', StringType(), True),
+    StructField('Division', StringType(), True),
+    StructField('Channel', StringType(), True),
+    StructField('UPC', StringType(), True),
+    StructField('GTIN', StringType(), True),
+    StructField('SKU #', StringType(), True),
+    StructField('Sales Sheet Sku#', StringType(), True),
+    StructField('No', StringType(), True),
+    StructField('Customer', StringType(), True),
+    StructField('National Group', StringType(), True),
+    StructField('Group To', StringType(), True),
+    StructField('_corrupt_record', StringType(), True)
+])
+
 # COMMAND ----------
 
 def transformData():
@@ -138,6 +159,7 @@ def transformData():
     bigeasy_dir = os.environ.get('DIRECTORY_BIGEASY')
     mp_dir = os.environ.get('DIRECTORY_MP')
     oca_dir = os.environ.get('DIRECTORY_OCA')
+    hb_dir = os.environ.get('DIRECTORY_HB')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -220,6 +242,31 @@ def transformData():
     )
 
     clean_process.saveFile(df, path + mp_dir)
+
+    #High Brew
+    #Se extrae, procesa y guardan los Customers de High Brew
+    df = clean_process.extractFiles(path,'dic_hb', 'csv', schema_hb, {
+        'header': True
+    })
+    
+    df = df.filter(df._corrupt_record.isNull() | df.Customer.isNotNull()) 
+    
+    # Se elimina la columna '_corrupt_record'
+    df = df.drop('Business Unit', 'Business Segment', 'Brand', 'Product Brand', 'Sales Sheet Description', 'Product Family', 
+                 'AOP Pack Group','UPC', 'GTIN', 'SKU #', 'Sales Sheet Sku#','No','_corrupt_record')
+    column_order = ['Customer', 'Division', 'Channel', 'National Group', 'Group To']
+    df = df.select(column_order + [col for col in df.columns if col not in column_order])
+
+    df = clean_process.dfChangeColumnNames(df, new_column_names_customers)   
+
+    df = clean_process.dfAddRequiredColumns(df)
+
+    df = df.select(
+        *[c for c in df.columns],
+        lit('dic_hb').alias('source_name')
+    )
+
+    clean_process.saveFile(df, path + hb_dir)
 
     log.info('Fin de Procesamiento Daily Sales USA Dictionary Customer', ignore=False)
 
