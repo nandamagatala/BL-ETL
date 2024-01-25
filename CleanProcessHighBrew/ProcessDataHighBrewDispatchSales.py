@@ -18,7 +18,7 @@ import sys
 from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, regexp_replace
+from pyspark.sql.functions import lit, year, to_date, regexp_replace,col
 from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
@@ -153,7 +153,7 @@ def transformData():
     #Se configura spark
     clean_process.configureSpark()
 
-    #Se extrae, procesa y guardan las ordenes de compra de OCA
+    #Se extrae, procesa y guardan las ordenes de compra de HB
     df = clean_process.extractFiles(path, 'csv', schema, {
         'multiline': True,
         'header': True
@@ -167,6 +167,8 @@ def transformData():
     df = clean_process.dfChangeColumnNames(df, new_column_names)   
 
     df = clean_process.dfAddRequiredColumns(df)
+
+    
 
     display(df)
     
