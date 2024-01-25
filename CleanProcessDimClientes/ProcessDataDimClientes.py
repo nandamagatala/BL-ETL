@@ -1,9 +1,14 @@
 # Databricks notebook source
-# MAGIC %pip install pandas==2.1.0
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pyarrow
-# MAGIC %pip install fastparquet
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install pandas==2.1.0
+%pip install azure-storage-blob
+%pip install openpyxl
+%pip install pyarrow
+%pip install fastparquet
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
@@ -14,90 +19,25 @@ import re
 import sys
 import time
 import logging
+import fsspec
 
+from librarytools import GlobalLog
 from datetime import date
-from azure.storage.blob import BlobClient, BlobServiceClient
-
-# COMMAND ----------
-
-class GlobalLog:
-
-    def __init__(self, filename, actual_date, fuente, dl_connection, log_container, log_file):
-        self.filename = filename
-        self.log = self.get_logger_debug(
-            f'Inicio de Función CleanProcess {filename}')
-        self.dl_connection = dl_connection
-        self.log_container = log_container
-        self.log_file = log_file + str(int(time.time())) + ".csv"
-        self.path = actual_date + "/" + self.log_file
-        blob_service_client = BlobServiceClient.from_connection_string(
-            self.dl_connection)
-        self.blob_client = blob_service_client.get_blob_client(
-            container=self.log_container, blob=self.path)
-        self.df = pd.DataFrame(columns=['timestamp', 'zona', 'origen', 'fuente', 'tipo',
-                               'archivo', 'codigo_fuente', 'linea', 'excepcion', 'mensaje', 'contenido'])
-        self.fuente = fuente
-
-    def get_logger_debug(self, msg):
-        logger = logging.getLogger(msg)
-
-        logger.setLevel(logging.INFO)
-
-        return logger
-
-    def add_log(self, msg, exit, tipo, optExcInfo=None):
-        filename = None
-        line_number = None
-        exception_type = None
-        exception_object = None
-        exception_traceback = None
-        if optExcInfo:
-            exception_type, exception_object, exception_traceback = sys.exc_info()
-            filename = exception_traceback.tb_frame.f_code.co_filename
-            line_number = exception_traceback.tb_lineno
-        self.df = pd.concat([self.df, pd.DataFrame({
-            "timestamp": [str(int(time.time()))],
-            "zona": ["zona-procesados"],
-            "origen": ["Sharepoint"],
-            "fuente":[self.fuente],
-            "tipo":[tipo],
-            "archivo":[self.filename if self.filename else "N/A"],
-            "codigo_fuente": [filename if filename else "N/A"],
-            "linea":[line_number if line_number else "N/A"],
-            "excepcion": [exception_type.__name__ if exception_type else "N/A"],
-            "mensaje": [msg],
-            "contenido":[str(exception_object)[:200] if exception_object else "N/A"],
-        })], ignore_index=True)
-        self.blob_client.upload_blob(self.df.to_csv(
-            sep="|", header=True, index=False, encoding='utf-8'), overwrite=True)
-        if exit:
-            sys.exit()
-
-    def error(self, msg, ignore=False, exit=True, optExcInfo=None):
-        self.log.error(msg)
-        if ignore:
-            return
-        self.add_log(msg, exit, "error", optExcInfo)
-
-    def info(self, msg, ignore=True, optExcInfo=None):
-        self.log.info(msg)
-        if ignore:
-            return
-        self.add_log(msg, False, "info", optExcInfo)
+from azure.storage.blob import BlobClient, BlobServiceClient,ContainerClient
 
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, path_apex, path_data, path, connection_string_apex, connection_string_data, in_container, out_container, actual_date, globallog):
-        self.path_apex = path_apex
+    def __init__(self, path_data, path, connection_string_data, in_container, out_container, actual_date, globallog):
+        dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in connection_string_data.split(';')) }
+        self.storage_account_name = dl_connection_dict['AccountName']
+        self.storage_account_access_key = dl_connection_dict['AccountKey']
         self.path_data = path_data
         self.path = path
-        self.dl_connection_apex = connection_string_apex
         self.dl_connection_data = connection_string_data
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
-        self.file = ""
         self.file_sharepoint = ""
         self.globallog = globallog
         
@@ -113,22 +53,32 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
 
-    def extractFile(self, path_file):
+    def extractFile(self):
         try:
-            path_file = path_file.replace((self.in_container + '/'), '')
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_apex, container_name=self.in_container,  blob_name=path_file)
-            print(path_file,self.dl_connection_apex,self.in_container)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            self.file = bytes_data
+            path_file = f"{self.path_data}{self.actual_date}/"
+            container = ContainerClient.from_connection_string(conn_str=self.dl_connection_data, container_name=self.in_container)
+            
+            dfs = []
+            for blob in container.list_blobs(name_starts_with=path_file):
+                print(blob.name)
+                if blob.name.endswith('.parquet'):
+                    stream_downloader = container.get_blob_client(blob=blob.name).download_blob()
+                    stream = io.BytesIO()
+                    stream_downloader.readinto(stream)
+                    df = pd.read_parquet(stream, engine='pyarrow')
+                    dfs.append(df)
+            
+            self.dataframe = pd.concat(dfs, ignore_index=True)
         except Exception as e:
             self.globallog.error(
-                f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
-
+                f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
+    
     def processData(self):
+        print("inicio de processData")
         try:
-            df = pd.read_parquet(self.file)
+            df = self.dataframe
+            del self.dataframe
+        
             df_sharepoint = pd.read_excel(self.file_sharepoint, sheet_name="Hoja1")
             
             df_sharepoint = df_sharepoint[['Código SAP', 'IDENTIFICADOR']]
@@ -540,11 +490,12 @@ class CleanProcess():
 
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
 
-            # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
-
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CLIENTES.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
+
+            df.to_parquet("memory://temp.parquet",index=False)
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                df_parquet = file.read()
+                blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar CLIENTES SAP', optExcInfo=sys.exc_info())
@@ -552,25 +503,24 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path_apex = os.environ.get('BLOB_BASE_DIM_CLIENTES_APEX')
     path_data = os.environ.get('BLOB_BASE_DIM_CLIENTES_BELIV')
     path = os.environ.get('BLOB_BASE_CLIENTES_USA_BELIV')
-    dl_connection_apex = os.environ.get('DLBELIVAPEX_CONNECTION')
     dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file_apex = in_container + '/' + path_apex + 'bf_kna1.parquet'
-    path_file = in_container + '/' + path + str(date.today().year) + "/" + str(date.today().month) + '/1/ClientesUSA.xlsx'
-    log = GlobalLog('bf_kan1.parquet', actual_date, 'clientes SAP', dl_connection_data, log_container, log_file)
 
-    clean_process = CleanProcess(path_apex, path_data, path, dl_connection_apex, dl_connection_data, in_container, out_container, actual_date, log)
+    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+    path_file = in_container + '/' + path + str(date.today().year) + "/" + str(date.today().month) + '/1/ClientesUSA.xlsx'
+
+    log = GlobalLog(f'{int_container}/{path_data}', 'clientes SAP', dl_connection_data, log_container, log_file, out_container, f'{int_container}/{path_data}')
+
+    clean_process = CleanProcess(path_data, path, dl_connection_data, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento clientes sap', ignore=False)
     clean_process.extractFileSharepoint(path_file)
-    clean_process.extractFile(path_file_apex)
+    clean_process.extractFile()
     clean_process.processData()
     log.info('Fin de Procesamiento clientes sap', ignore=False)
 

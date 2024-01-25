@@ -143,19 +143,12 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    # table_name = os.environ.get('APEX_SAP_TABLE_NAME')
-    # path_data = os.environ.get('BLOB_BASE_ORGANIZACIONES_VENTAS_BELIV')
-    # dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
-    # out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    # log_container = os.environ.get('LOG_CONTAINER')
-    # log_file = os.environ.get('LOG_FILE')
-
-    table_name = 'bronze_prd.sap_ecc.knvv'
-    path_data = 'sap/organizaciones_ventas/'
-    dl_connection_data = 'DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net'
-    out_container = 'zona-procesados'
-    log_container = 'logs'
-    log_file = 'log_'
+    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
+    path_data = os.environ.get('BLOB_BASE_ORGANIZACIONES_VENTAS_BELIV')
+    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    log_container = os.environ.get('LOG_CONTAINER')
+    log_file = os.environ.get('LOG_FILE')
 
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     log = GlobalLog(table_name, 'datos maestros ventas clientes', dl_connection_data, log_container, log_file, out_container, 'datos maestros ventas clientes')
