@@ -55,7 +55,7 @@ class CleanProcess():
 
     def extractFile(self):
         try:
-            path_file = f"{self.path_data}2024/1/24/"
+            path_file = f"{self.path_data}{self.actual_date}/"
             container = ContainerClient.from_connection_string(conn_str=self.dl_connection_data, container_name=self.in_container)
             
             dfs = []
