@@ -19,6 +19,7 @@ import os
 import sys
 import time
 import logging
+import fsspec
 
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
