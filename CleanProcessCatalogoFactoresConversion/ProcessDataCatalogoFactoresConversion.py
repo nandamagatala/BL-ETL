@@ -1,9 +1,14 @@
 # Databricks notebook source
-# MAGIC %pip install pandas==2.1.0
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pyarrow
-# MAGIC %pip install fastparquet
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install pandas==2.1.0
+%pip install azure-storage-blob
+%pip install openpyxl
+%pip install pyarrow
+%pip install fastparquet
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
@@ -17,79 +22,12 @@ import fsspec
 
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
-
-# COMMAND ----------
-
-class GlobalLog:
-
-    def __init__(self, filename, actual_date, fuente, dl_connection, log_container, log_file):
-        self.filename = filename
-        self.log = self.get_logger_debug(
-            f'Inicio de Función CleanProcess {filename}')
-        self.dl_connection = dl_connection
-        self.log_container = log_container
-        self.log_file = log_file + str(int(time.time())) + ".csv"
-        self.path = actual_date + "/" + self.log_file
-        blob_service_client = BlobServiceClient.from_connection_string(
-            self.dl_connection)
-        self.blob_client = blob_service_client.get_blob_client(
-            container=self.log_container, blob=self.path)
-        self.df = pd.DataFrame(columns=['timestamp', 'zona', 'origen', 'fuente', 'tipo',
-                               'archivo', 'codigo_fuente', 'linea', 'excepcion', 'mensaje', 'contenido'])
-        self.fuente = fuente
-
-    def get_logger_debug(self, msg):
-        logger = logging.getLogger(msg)
-
-        logger.setLevel(logging.INFO)
-
-        return logger
-
-    def add_log(self, msg, exit, tipo, optExcInfo=None):
-        filename = None
-        line_number = None
-        exception_type = None
-        exception_object = None
-        exception_traceback = None
-        if optExcInfo:
-            exception_type, exception_object, exception_traceback = sys.exc_info()
-            filename = exception_traceback.tb_frame.f_code.co_filename
-            line_number = exception_traceback.tb_lineno
-        self.df = pd.concat([self.df, pd.DataFrame({
-            "timestamp": [str(int(time.time()))],
-            "zona": ["zona-procesados"],
-            "origen": ["Catálogo de factores de conversión"],
-            "fuente":[self.fuente],
-            "tipo":[tipo],
-            "archivo":[self.filename if self.filename else "N/A"],
-            "codigo_fuente": [filename if filename else "N/A"],
-            "linea":[line_number if line_number else "N/A"],
-            "excepcion": [exception_type.__name__ if exception_type else "N/A"],
-            "mensaje": [msg],
-            "contenido":[str(exception_object)[:200] if exception_object else "N/A"],
-        })], ignore_index=True)
-        self.blob_client.upload_blob(self.df.to_csv(
-            sep="|", header=True, index=False, encoding='utf-8'), overwrite=True)
-        if exit:
-            sys.exit()
-
-    def error(self, msg, ignore=False, exit=True, optExcInfo=None):
-        self.log.error(msg)
-        if ignore:
-            return
-        self.add_log(msg, exit, "error", optExcInfo)
-
-    def info(self, msg, ignore=True, optExcInfo=None):
-        self.log.info(msg)
-        if ignore:
-            return
-        self.add_log(msg, False, "info", optExcInfo)
+from librarytools import GlobalLog
 
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, path_apex, path_data, path_t006a, connection_string_apex, connection_string_data, in_container, out_container, actual_date, globallog):
-        self.path_apex = path_apex
+    def __init__(self, path_data, path_t006a, connection_string_apex, connection_string_data, in_container, out_container, actual_date, globallog):
         self.path_data = path_data
         self.path_t006a = path_t006a
         self.dl_connection_apex = connection_string_apex
@@ -100,15 +38,12 @@ class CleanProcess():
         self.file = ""
         self.globallog = globallog
 
-    def extractFile(self, path_file):
+    def extractFile(self, table_name):
         try:
-            path_file = path_file.replace((self.in_container + '/'), '')
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_apex, container_name=self.in_container,  blob_name=path_file)
-            print(path_file,self.dl_connection_apex,self.in_container)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            self.file = bytes_data
+            df_spark = spark.read.table(table_name)
+            df = df_spark.select("MATNR", "MEINH", "UMREZ", "UMREN").toPandas()
+            self.marmDFrame = df
+            
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
@@ -127,7 +62,7 @@ class CleanProcess():
     
     def processData(self, file_t006a):
         try:
-            df_raw = pd.read_parquet(self.file)
+            df_raw = self.marmDFrame
             df = df_raw[["MATNR", "MEINH", "UMREZ", "UMREN"]]
             
             df_t006a = pd.read_parquet(file_t006a)
@@ -171,7 +106,7 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path_apex = os.environ.get('BLOB_BASE_CATALOGO_FACTORES_CONVERSION_APEX')
+    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_FACTORES_CONVERSION_BELIV')
     path_t006a = os.environ.get('BLOB_BASE_CATALOGO_UNIDADES_MEDIDA')
     dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
@@ -180,15 +115,17 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
+    
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file_apex = in_container + '/' + path_apex  + 'bf_marm.parquet'
+    
     path_t006a = path_t006a + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/" + 'T006A.parquet'
-    log = GlobalLog('bf_marm.parquet', actual_date, 'Catálogo de factores de conversión', dl_connection_data, log_container, log_file)
 
-    clean_process = CleanProcess(path_apex, path_data, path_t006a, dl_connection_apex, dl_connection_data, in_container, out_container, actual_date, log)
+    log = GlobalLog(table_name, 'Catálogo de factores de conversión', dl_connection_data, log_container, log_file, 'zona-procesados', table_name)
+
+    clean_process = CleanProcess(path_data, path_t006a, dl_connection_apex, dl_connection_data, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento catálogo de factores de conversión', ignore=False)
-    clean_process.extractFile(path_file_apex)
+    clean_process.extractFile(table_name)
     file_t006a = clean_process.extractFileBeliv(path_t006a)
     clean_process.processData(file_t006a)
     log.info('Fin de Procesamiento catálogo de factores de conversión', ignore=False)
