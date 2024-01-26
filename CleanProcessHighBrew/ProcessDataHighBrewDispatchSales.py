@@ -18,7 +18,7 @@ import sys
 from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, regexp_replace,col
+from pyspark.sql.functions import lit, year, to_date, regexp_replace,col,concat
 from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
@@ -167,6 +167,7 @@ def transformData():
     df = clean_process.dfChangeColumnNames(df, new_column_names)   
 
     df = clean_process.dfAddRequiredColumns(df)
+    df = df.withColumn('sku_code', concat(lit('HBC'), col('sku_code')))
 
     
 
@@ -179,22 +180,6 @@ def transformData():
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-
-
-# COMMAND ----------
-
-
-
-# COMMAND ----------
-
-
-
-# COMMAND ----------
-
-
 
 # COMMAND ----------
 
