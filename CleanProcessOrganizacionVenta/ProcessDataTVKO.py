@@ -28,10 +28,8 @@ from librarytools import GlobalLog
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, path_apex, path_data, connection_string_apex, connection_string_data, in_container, out_container, actual_date, globallog):
-        self.path_apex = path_apex
+    def __init__(self, path_data, connection_string_data, in_container, out_container, actual_date, globallog):
         self.path_data = path_data
-        self.dl_connection_apex = connection_string_apex
         self.dl_connection_data = connection_string_data
         self.in_container = in_container
         self.out_container = out_container
@@ -39,39 +37,20 @@ class CleanProcess():
         self.file = ""
         self.globallog = globallog
 
-    def extractFile(self, path_file):
+    def extractFile(self, table_name):
         try:
-            path_file = path_file.replace((self.in_container + '/'), '')
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_apex, container_name=self.in_container,  blob_name=path_file)
-            print(path_file,self.dl_connection_apex,self.in_container)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            self.file = bytes_data
+
+            df_spark = spark.read.table(table_name).select("VKORG","WAERS","BUKRS","VKOAU","KUNNR","VKOKL","EKORG","EKGRP","LIFNR","WERKS","BSART","BSTYP","BWART","LGORT","MWSKZ")
+            df = df_spark.toPandas()
+            self.dataframe = df
+
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
 
     def processData(self):
         try:
-            df = pd.read_parquet(self.file)
-            df = df[[
-                "VKORG"
-                ,"WAERS"
-                ,"BUKRS"
-                ,"VKOAU"
-                ,"KUNNR"
-                ,"VKOKL"
-                ,"EKORG"
-                ,"EKGRP"
-                ,"LIFNR"
-                ,"WERKS"
-                ,"BSART"
-                ,"BSTYP"
-                ,"BWART"
-                ,"LGORT"
-                ,"MWSKZ"
-            ]]          
+            df = self.dataframe
             
             columns = {
                 "VKORG":"sales_organization_code"
@@ -113,22 +92,22 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path_apex = os.environ.get('BLOB_BASE_ORGANIZACIONES_VENTAS_APEX')
+    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
     path_data = os.environ.get('BLOB_BASE_ORGANIZACIONES_VENTAS_BELIV')
-    dl_connection_apex = os.environ.get('DLBELIVAPEX_CONNECTION')
     dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file_apex = in_container + '/' + path_apex + 'bf_tvko.parquet'
-    log = GlobalLog('bf_tvko.parquet', 'organizaciones ventas', dl_connection_data, log_container, log_file, 'zona-procesados', 'organizaciones ventas')
 
-    clean_process = CleanProcess(path_apex, path_data, dl_connection_apex, dl_connection_data, in_container, out_container, actual_date, log)
+    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+
+    log = GlobalLog(table_name, 'organizaciones ventas', dl_connection_data, log_container, log_file, 'zona-procesados', 'organizaciones ventas')
+
+    clean_process = CleanProcess(path_data, dl_connection_data, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento organizaciones ventas', ignore=False)
-    clean_process.extractFile(path_file_apex)
+    clean_process.extractFile(table_name)
     clean_process.processData()
     log.info('Fin de Procesamiento organizaciones ventas', ignore=False)
 
