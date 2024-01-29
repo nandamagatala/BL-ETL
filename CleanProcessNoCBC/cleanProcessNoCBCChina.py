@@ -1,7 +1,7 @@
 # Databricks notebook source
 # MAGIC %pip install azure-storage-blob
 # MAGIC %pip install msoffcrypto-tool
-# MAGIC %pip install pandas==2.0.2
+# MAGIC %pip install pandas==2.1.0
 # MAGIC %pip install openpyxl
 # MAGIC %pip install xlrd
 # MAGIC %pip install msoffcrypto-tool
@@ -207,9 +207,46 @@ def translateColumn(df, column,assignColumn):
 
 # COMMAND ----------
 
+distinct_orders = spark.sql("""SELECT DISTINCT order_number from beliv_prd.commercial.chinese_sales""")
+distinct_orders = distinct_orders.toPandas()
+
+
+# COMMAND ----------
+
 def main(df_entrada,file_type,language):
+    global distinct_orders
+    
+    # Función para eliminar caracteres no numéricos en una columna sin modificar el original
+    def eliminar_no_numericos(columna):
+        return columna.str.extract('(\d+)', expand=False)
+
+    # Verificar si alguna de las columnas está presente en df_entrada.columns
+    if '订单编号' in df_entrada.columns:
+        df_entrada_temp = df_entrada.copy()  # Crear una copia para no modificar el original
+        df_entrada_temp['订单编号2'] = eliminar_no_numericos(df_entrada_temp['订单编号'].astype(str))
+        filas_originales = df_entrada.shape[0]
+        df_entrada_temp = df_entrada_temp.loc[~df_entrada_temp['订单编号2'].isin(distinct_orders['order_number'])]
+        filas_eliminadas = filas_originales - df_entrada_temp.shape[0]
+        del df_entrada_temp['订单编号2']
+        df_entrada = df_entrada_temp
+        print(f"Filas con order numbers ya existentes: {filas_eliminadas}")
+
+    elif '主订单编号' in df_entrada.columns:
+        df_entrada_temp = df_entrada.copy()  # Crear una copia para no modificar el original
+        df_entrada_temp['主订单编号2'] = eliminar_no_numericos(df_entrada_temp['主订单编号'].astype(str))
+        filas_originales = df_entrada.shape[0]
+        df_entrada_temp = df_entrada_temp.loc[~df_entrada_temp['主订单编号2'].isin(distinct_orders['order_number'])]
+        filas_eliminadas = filas_originales - df_entrada_temp.shape[0]
+        del df_entrada_temp['主订单编号2']
+        df_entrada = df_entrada_temp
+        print(f"Filas con order numbers ya existentes: {filas_eliminadas}")
+    else:
+        print("DATAFRAME NO TIENE ESAS COLUMNAS") 
+    print(df_entrada)
+        
+
     if "header" == file_type:
-        # dividir la columna "Payment method" en 3 columnas, el nombre de la columna se encuentra antes de ":" y el valor despues de ":", las columnas se separan por ","
+        # dividir la columna "Payment method" en 3 columnas, el nombre de la columna se encuentra antes de ":" y el valor despues de ":", las columnas se separan por ","        
         if "支付详情" in df_entrada.columns:
             df_entrada["支付详情"] = df_entrada["支付详情"].apply(lambda x: str(x).split("，"))
             df_entrada["支付详情"] = df_entrada["支付详情"].apply(lambda x: [str(i).split("：") for i in x])
@@ -219,6 +256,7 @@ def main(df_entrada,file_type,language):
             df_entrada["金额"] = df_entrada["支付详情"].apply(lambda x: x[2][1])
             df_entrada.drop(columns=["支付详情"],inplace=True)
             df_entrada.reset_index(drop=True,inplace=True)
+
     if "预计送达时间" in df_entrada.columns:
         df_entrada["预计送达时间"] = df_entrada["预计送达时间"].str.replace("前送达", "").str.strip()
     df_entrada.rename(columns={"商品ID":"产品编号","货品ID":"文章编号"},inplace=True,errors='ignore')
@@ -350,7 +388,9 @@ for file in lista:
     print('________   ' + file+ '   ________')
     print(password)
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="gb18030",password=password)
-    print(lecture.shape)
+   
+    
+    #print(lecture.shape)
     if lecture is None:
         print("Archivo omitido")
         continue
@@ -371,7 +411,11 @@ for file in lista:
         df_china['talent_id'] = df_china['talent_id'].astype(str)
     if "item_external_system_number" in df_china.columns:
         df_china['item_external_system_number'] = df_china['item_external_system_number'].astype(str)
-    azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    try:
+        azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    except:
+        print("No data correcta")
+    
 
 # COMMAND ----------
 
@@ -386,10 +430,6 @@ diccionario['quantity'] = diccionario['quantity'].astype(int)
 diccionario['combo_name'] = diccionario['combo_name'].str.upper().str.strip()
 azureConnection.upload_dataframe(diccionario,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
-
-# COMMAND ----------
-
-df_china
 
 # COMMAND ----------
 
