@@ -514,7 +514,7 @@ def transformData():
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file = in_container + '/' + path + str(date.today().year) + "/" + str(date.today().month) + '/1/ClientesUSA.xlsx'
 
-    log = GlobalLog(f'{int_container}/{path_data}', 'clientes SAP', dl_connection_data, log_container, log_file, out_container, f'{int_container}/{path_data}')
+    log = GlobalLog(f'{int_container}/{path_data}', 'clientes SAP', dl_connection_data, log_container, log_file, out_container, f'{in_container}/{path_data}')
 
     clean_process = CleanProcess(path_data, path, dl_connection_data, in_container, out_container, actual_date, log)
 
