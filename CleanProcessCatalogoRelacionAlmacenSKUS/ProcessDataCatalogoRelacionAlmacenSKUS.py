@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas==2.1.0  
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
