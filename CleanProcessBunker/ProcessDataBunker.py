@@ -215,6 +215,9 @@ diccionario_yt_videos_media = {
 # COMMAND ----------
 
 def select_and_convert(df, diccionario):
+    # Si la columna "video_url" existe en el diccionario pero no en el dataframe, se crea la columna
+    if "video_url" in diccionario.keys() and "video_url" not in df.columns:
+        df["video_url"] = None
     # Seleccionar solo las columnas existentes en el diccionario
     df = df[list(diccionario.keys())]
     # Renombrar las columnas
@@ -575,11 +578,15 @@ df_media_data,df_ads_metrics,df_ads_metrics_totals = e_df.copy(),e_df.copy(),e_d
 fechaA=None
 for file in lista:
     df_fb_ad_data,df_fb_ad_metrics,df_fb_ad_metrics_totals = e_df.copy(),e_df.copy(),e_df.copy()
-    df_yt_videos_metrics,df_yt_videos_metrics_totals,df_yt_videos_media = e_df.copy(),e_df.copy(),e_df.copy() 
-    fechaPath=pd.to_datetime(file.replace(settings.bunker,'')[:10])
+    df_yt_videos_metrics,df_yt_videos_metrics_totals,df_yt_videos_media = e_df.copy(),e_df.copy(),e_df.copy()
     print('________   ' + file+ '   ________')
-    jsonBrand = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    fechaPath=file.split('/')[1:4]
+    fechaPath[1] = fechaPath[1].zfill(2)
+    fechaPath[2] = fechaPath[2].zfill(2)
+    fechaPath = "".join(fechaPath)
+    fechaPath=pd.to_datetime(fechaPath,format='%Y%m%d')
 
+    jsonBrand = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
     try:
         list_days = jsonBrand["sentiment"]["public_comments"]["evolution"]["graph"]["xAxis"]["categories"][0]
         report_date = pd.to_datetime(list_days, format='%d/%m/%Y')

@@ -371,6 +371,7 @@ diccionario_merica={
     'fecha_venta':['sales_date','date'],                # sales_date          # Exist
     'company':['company',str],                          # compay              # Exist
     'original_company':['original_company',str],        # original_company    # Exist
+    'DELEGACION':["delegacion", str]                    # delegacion          # Exist
 }
 
 diccionario_diccionario={
@@ -485,9 +486,10 @@ def limpieza_corripio(df_general):
     column_names=df_general.columns.tolist()
     column_names=[x.lower() for x in column_names]
     if ('facturado día físico' in column_names) or ('facturado físico' in column_names):
+        index_column=column_names.index('facturado día físico') if 'facturado día físico' in column_names else column_names.index('facturado físico')
+        df_general=df_general.iloc[:,index_column:]
         df_general = pd.concat([df_general.columns.to_frame().T, df_general], ignore_index=True)
         df_general.columns = range(len(df_general.columns))
-
     df_general=resetNameIndex(df_general)
     IY=buscarFila('Facturado Día Físico',df_general,0)
     if IY==-1:
@@ -500,6 +502,7 @@ def limpieza_corripio(df_general):
 
     df_general.iloc[IY,0]='canal'
     df_general.iloc[IY,1]='sku'
+    canal=""
     for i in range(IY+1,df_general.shape[0]):
         if pd.isna(df_general.iloc[i,0]):
             df_general.iloc[i,0] = canal
@@ -510,7 +513,6 @@ def limpieza_corripio(df_general):
             df_general.iloc[i,1] = canal
         else:
             canal=df_general.iloc[i,1]
-
     if str(df_general.iloc[IY,-1]).strip().lower() == 'total':
         df_tabla=resetNameIndex(df_general.iloc[IY:-2,:-1])
     else:
@@ -582,7 +584,7 @@ def limpieza_feduro(df_feduro,filename):
     ###############################################################################
     return tablaNormal
 
-def limpieza_kasim(df_kasim):
+def limpieza_kasim(df_kasim,report_date):
     names=['size','flavor','category','sku','sku_description']
     df_kasim.rename(columns=dict(zip(df_kasim.columns[:5], names)), inplace=True)
     df_kasim = df_kasim.iloc[:,:17]
@@ -593,6 +595,23 @@ def limpieza_kasim(df_kasim):
     df_kasim = df_kasim[df_kasim.sales_cases != "nan"]
     df_kasim = df_kasim[df_kasim.sales_cases != ""]
     df_kasim['sku'] = df_kasim['sku'].astype('Int64')
+    df_kasim['report_date'] = report_date
+    # Si el sales_date esta en el mismo mes que report_date cambiar el sales_date a report_date
+    # Y si el sales_date esta en el mes anterior a report_date, colocar el sales_date al ultimo dia del mes
+    df_kasim['sales_date'] = pd.to_datetime(df_kasim['sales_date'],errors='coerce',format='%Y-%m-%d')
+    #df_kasim['sales_date'] = df_kasim['sales_date'].dt.date
+    df_kasim['report_date'] = pd.to_datetime(df_kasim['report_date'],errors='coerce',format='%Y-%m-%d')
+    #df_kasim['report_date'] = df_kasim['report_date'].dt.date
+    df_kasim = df_kasim.dropna(subset=["sales_date"])
+    # crear columna año y mes
+    df_kasim['year_month_sales'] = df_kasim['sales_date'].dt.strftime('%Y%m').astype(int)
+    df_kasim['year_month_report'] = df_kasim['report_date'].dt.strftime('%Y%m').astype(int)
+    # comparar año y mes
+    df_kasim.loc[(df_kasim['year_month_sales'] == df_kasim['year_month_report']), 'sales_date'] = df_kasim['report_date']
+    # para el caso de que el sales_date en formato año, mes sea menor al report_date en formato año, mes, colocar el ultimo dia del mes
+    df_kasim.loc[(df_kasim['year_month_sales'] < df_kasim['year_month_report']), 'sales_date'] = df_kasim['sales_date'] + pd.offsets.MonthEnd(0)
+    # eliminar columnas
+    df_kasim.drop(['year_month_sales','year_month_report'], axis=1, inplace=True)
     return df_kasim
 
 def limpieza_iberia(df_iberia):
@@ -729,8 +748,7 @@ class No_CBC:
                         print("Entrando al except de corripio")
                         file=limpieza_corripio_2(file)
                 if nombre_fuente=='kasim':
-                    file=limpieza_kasim(file)
-                    file=self.agregar_columnas_especifico(file,'report_date',pathDate)
+                    file=limpieza_kasim(file,pathDate)
                 if nombre_fuente=='iberia' and 'historico' not in filename:
                     file=limpieza_iberia(file)
                     file=self.agregar_columnas_especifico(file,'distributor','IBERIA')
@@ -738,7 +756,7 @@ class No_CBC:
                 file.columns = file.columns.str.strip()
                 if nombre_fuente=='transmundi' and 'historico' not in filename:
                     file.iloc[:,0]=file.iloc[:,0].astype(str)
-                    if 'total' in file.iloc[-1,0].strip().lower():
+                    if 'total' in str(file.iloc[-1,0]).strip().lower():
                         file.drop(file.tail(1).index,inplace=True)
                     fecha=filename[29:-5]
                     len_fecha=len(fecha)
@@ -771,6 +789,7 @@ class No_CBC:
                     file["venta_moneda_local"]=file["venta_moneda_local"].apply(lambda x: float(x.replace(",",".")))
                     file["venta_unidades"]=file["venta_unidades"].apply(lambda x: float(x.replace(",",".")))
                     file["venta_unidades"]=file["venta_unidades"].apply(lambda x: round(x))
+                    file["nombre_cliente"]=file["nombre_cliente"].fillna("")
                     file["distribuidor"]='GRUPO MERICA'
                     file=self.agregar_columnas_especifico(file,'company','GRUPO MERICA')
                 if nombre_fuente=='kasim':
@@ -959,6 +978,7 @@ lista_xlsx = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONT
 #lista_csv = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.corripio,extension='csv')
 lista_csv=[]
 lista=lista_xlsx+lista_csv
+
 for file in lista:
     pathDate=pd.to_datetime(file.replace(settings.corripio,'')[:10])
     print('________   ' + file+ '   ________')
@@ -1049,32 +1069,50 @@ for file in lista:
 
 # COMMAND ----------
 
-def cleanDays(df_nocbc,df_days):
-    dataDays = df_days.iloc[0,:3]
-    dataDays = pd.DataFrame(dataDays).T
-    dataDays["Days elapsed"] = dataDays["Days elapsed"].astype(float)
-    dataDays["Business Days"] = dataDays["Business Days"].astype(float)
-    dataDays.rename(columns={'Month':'sales_date'},inplace=True)
-    dataDays['sales_date']=pd.to_datetime(dataDays['sales_date']+' '+str(df_nocbc['year'][0]), format='%B %Y')
-    df_kasim = pd.merge(df_nocbc,dataDays,how='left',left_on='sales_date',right_on='sales_date')
-    return df_kasim
+def incremental_kasim(kasimToDate,newKasim):
+    kasimHistorical=kasimToDate.copy()
+    if kasimToDate.shape[0]==0:
+        return newKasim
+    # crear una nueva columna con el mes y el año
+    kasimToDate['year_month'] = kasimToDate['sales_date'].dt.strftime('%Y%m')
+    kasimToDate['year_month'] = kasimToDate['year_month'].astype(int)
+    newKasim['year_month'] = newKasim['sales_date'].dt.strftime('%Y%m')
+    newKasim['year_month'] = newKasim['year_month'].astype(int)
+    # Agrupar por external_sku,external_sku_description,  year_month y sumar las ventas
+    kasimMonth = kasimToDate.groupby(['external_sku','external_sku_description','year_month']).agg({'sales_cases':'sum'}).reset_index()
+    kasimMonth.rename(columns={'sales_cases':'sales_cases_month'},inplace=True)
+    # hacer join entre el mensual y el nuevo reporte
+    newKasim = newKasim.merge(kasimMonth, on=['external_sku','external_sku_description','year_month'], how='left')
+    newKasim['sales_cases_month'] = newKasim['sales_cases_month'].fillna(0)
+    # restar las ventas del mes a las ventas del dia si las ventas 
+    newKasim['sales_cases'] = newKasim['sales_cases'] - newKasim['sales_cases_month']
+    newKasim = newKasim[newKasim['sales_cases']!=0]
+    newKasim.drop(['sales_cases_month','year_month'],axis=1,inplace=True)
+    newKasim = pd.concat([kasimHistorical,newKasim])
+    return newKasim
 
-lista_xlsx = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
-lista_xlsm = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsm')
+# Calcular los dias de diferencia desde el primer dia del año hasta la fecha actual
+firstDay = datetime.now().replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+DiasKasim=((datetime.now()-(firstDay)).days)+5
+
+
+lista_xlsx = azureConnection.blobs_from(dias=DiasKasim,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
+lista_xlsm = azureConnection.blobs_from(dias=DiasKasim,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsm')
 lista=lista_xlsx+lista_xlsm
 
+kasimToDate=pd.DataFrame([])
 for file in lista:
     fechaPath=pd.to_datetime(file.replace(settings.kasim,'')[:10])
     print('________   ' + file+ '   ________')
     print('|->',fechaPath)
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=0)
-    df_days = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=2)
     df_nocbc = main(file,lecture,fechaPath)
     df_nocbc = df_nocbc[df_nocbc['sales_cases']!=0]
-    df_nocbc = df_nocbc[df_nocbc['sales_cases'].notna()]
-    df_kasim = cleanDays(df_nocbc,df_days)
+    df_kasim = df_nocbc[df_nocbc['sales_cases'].notna()]
+    kasimToDate = incremental_kasim(kasimToDate,df_kasim)
+    print('Agrupacion: '+ str(df_kasim.shape))
     file = file.replace('/kasim/','/kasim/kasim/')
-    azureConnection.upload_dataframe(df_kasim,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    azureConnection.upload_dataframe(kasimToDate,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -1210,6 +1248,22 @@ for file in lista:
     #lecture["company"]=lecture["distribuidor"]
     #df_nocbc = main(file,lecture)
     #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Grupo Merica
+
+# COMMAND ----------
+
+## Historico Grupo Merica
+# lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.merica,extension='csv',historical=True)
+# for file in lista:
+#     print('________   ' + file+ '   ________')
+#     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sep=";")
+#     df_nocbc = main(file,lecture)
+#     print(df_nocbc)
+#     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

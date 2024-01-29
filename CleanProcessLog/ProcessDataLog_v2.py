@@ -167,6 +167,8 @@ for file in lista:
     filename=str(file).split('/')[-1]
     path_log=str(settings.LOG_CONTAINER+'/'+file).replace(filename,'')
     iteracion=azureConnection.download_file_to_dataframe(settings.LOG_CONTAINER,file)
+    if iteracion is None:
+        continue
     iteracion['log_timestamp']=filename.split('.')[0]
     iteracion.rename(columns={'zona':'zone',
                               'origen':'origin',

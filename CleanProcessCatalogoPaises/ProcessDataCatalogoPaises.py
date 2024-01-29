@@ -4,7 +4,7 @@ repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 
-%pip install pandas
+%pip install pandas==2.1.0
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -19,6 +19,7 @@ import os
 import sys
 import time
 import logging
+import fsspec
 
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
@@ -78,11 +79,13 @@ class CleanProcess():
 
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
 
-            # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
-
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_PAISES.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
+
+            df.to_parquet('memory://temp.parquet',index=False)
+            with fsspec.open('memory://temp.parquet', 'rb') as file:
+                df_parquet = file.read()
+                blob_client.upload_blob(df_parquet, overwrite=True)
+            
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar catálogo de países', optExcInfo=sys.exc_info())

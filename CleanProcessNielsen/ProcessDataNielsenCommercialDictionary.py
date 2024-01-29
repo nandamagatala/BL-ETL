@@ -43,7 +43,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
-            
+
     def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
@@ -51,7 +51,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
-    
+
     def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None, last_updated: bool = False) -> DataFrame:
         try:
             calculatedColumns = [
@@ -74,15 +74,15 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
-    
+
     def dfChangeColumnNames(self, df: DataFrame, new_column_names: List[str]) -> DataFrame:
         try:
             df = df.toDF(*new_column_names)
             return df
         except Exception as e:
             self.globallog.error(
-                f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
-            
+                f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info())
+
     def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
         try:
             df = df.toDF(*[c.lower() for c in df.columns])
@@ -90,7 +90,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
-            
+
     def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
         try:
             for key, value in columns.items():
@@ -99,7 +99,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
-    
+
     def saveFile(self, df: DataFrame, path: str):
         try:
             file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
@@ -142,14 +142,11 @@ schema_segment = StructType([
     StructField('flavor_dict', StringType(), True),
     StructField('segment_dict', StringType(), True),
     StructField('main_segment_dict', StringType(), True)
-      
-    
 ])
 
 # COMMAND ----------
 
 schema_producer = StructType([
-    StructField('country', StringType(), True),
     StructField('producer', StringType(), True),
     StructField('brand', StringType(), True),
     StructField('producer_dict', StringType(), True)
@@ -159,7 +156,6 @@ schema_producer = StructType([
 
 schema_container = StructType([
     StructField('container', StringType(), True),
-    StructField('country', StringType(), True),
     StructField('brand', StringType(), True),
     StructField('size', StringType(), True),
     StructField('container_dict', StringType(), True),
@@ -170,6 +166,7 @@ schema_container = StructType([
 
 schema_size = StructType([
     StructField('size', StringType(), True),
+    # Size dict al ser int OTROS pasa a ser null
     StructField('size_dict', IntegerType(), True),
     StructField('unit_measurement_dict', StringType(), True),
     StructField('occasion_dict', StringType(), True)
@@ -204,7 +201,7 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    
+
     print(path)
     print(dl_connection)
     print(in_container)
@@ -220,10 +217,10 @@ def transformData():
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento Nielsen Commercial 2021 Dictionary', ignore=False)
-    
+
     #Se configura spark
     clean_process.configureSpark()
-    print(path)
+    print("+-"*50)
     #Se extrae, procesa y guarda region
     df_region = clean_process.extractFiles(path, 'excel', schema_region, {
         'header': True,
@@ -232,7 +229,7 @@ def transformData():
     })
 
     df_region = clean_process.dfAddRequiredColumns(df_region, last_updated=True)
-    
+    df_region = df_region.replace("\xa0", " ")
     clean_process.saveFile(df_region, path + 'region/')
 
     #Se extrae, procesa y guarda brand
@@ -243,7 +240,7 @@ def transformData():
     })
 
     df_brand = clean_process.dfAddRequiredColumns(df_brand, last_updated=True)
-    
+    df_brand = df_brand.replace("\xa0", " ")
     clean_process.saveFile(df_brand, path + 'brand/')
 
     #Se extrae, procesa y guarda segment
@@ -256,64 +253,63 @@ def transformData():
     df_segment = df_segment.drop('base','country','brand', 'sub_brand', 'container','size' , 'flavor')
 
     df_segment = clean_process.dfAddRequiredColumns(df_segment, last_updated=True)
-    
+    df_segment = df_segment.replace("\xa0", " ")
     clean_process.saveFile(df_segment, path + 'segment/')
-    
+
     #Se extrae, procesa y guarda producer
     df_producer = clean_process.extractFiles(path, 'excel', schema_producer, {
         'header': True,
         'nullValue': 'null',
         'dataAddress': "'producer'!A1"
     })
-
     df_producer = clean_process.dfAddRequiredColumns(df_producer, last_updated=True)
-    
+    df_producer = df_producer.replace("\xa0", " ")
     clean_process.saveFile(df_producer, path + 'producer/')
-    
+
     #Se extrae, procesa y guarda container
     df_container = clean_process.extractFiles(path, 'excel', schema_container, {
         'header': True,
         'nullValue': 'null',
         'dataAddress': "'container'!A1"
     })
-    
+
     df_container = clean_process.dfAddRequiredColumns(df_container, last_updated=True)
-    
+    df_container = df_container.replace("\xa0", " ")
     clean_process.saveFile(df_container, path + 'container/')
-    
+
     #Se extrae, procesa y guarda size
     df_size = clean_process.extractFiles(path, 'excel', schema_size, {
         'header': True,
         'nullValue': 'null',
         'dataAddress': "'size'!A1"
     })
-    
+
     df_size = clean_process.dfAddRequiredColumns(df_size, last_updated=True)
-    
+    df_size = df_size.replace("\xa0", " ")
     clean_process.saveFile(df_size, path + 'size/')
-    
+
     #Se extrae, procesa y guarda size_range
     df_size_range = clean_process.extractFiles(path, 'excel', schema_size_range, {
         'header': True,
         'nullValue': 'null',
         'dataAddress': "'size_range'!A1"
     })
-
+    df_segment = df_segment.replace("\xa0", " ")
     #df_size_range = df_size_range.drop('key')
-    
+
     df_size_range = clean_process.dfAddRequiredColumns(df_size_range, last_updated=True)
-    
+    df_size_range = df_size_range.replace(u"\xa0",u" ")
     clean_process.saveFile(df_size_range, path + 'size_range/')
-    
+
     #Se extrae, procesa y guarda flavor
     df_flavor = clean_process.extractFiles(path, 'excel', schema_flavor, {
         'header': True,
         'nullValue': 'null',
         'dataAddress': "'flavor'!A1"
     })
-    
+
     df_flavor = clean_process.dfAddRequiredColumns(df_flavor, last_updated=True)
-    
+    df_flavor = df_flavor.replace("\xa0", " ")
     clean_process.saveFile(df_flavor, path + 'flavor/')
 
     log.info('Fin de Procesamiento Nielsen Commercial 2021 Dictionary', ignore=False)

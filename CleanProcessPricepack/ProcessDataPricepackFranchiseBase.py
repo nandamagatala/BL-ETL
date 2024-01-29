@@ -62,27 +62,27 @@ class CleanProcess():
                 f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
             
     def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None, last_updated: bool = False) -> DataFrame:
-        try:
-            calculatedColumns = [
-                # ingest_date
-                to_date(lit(self.actual_date), 'y/M/d').alias('ingest_date'),
-                # year
-                lit(year(df[year_column])).cast(LongType()).alias('year') 
-                if year_column else 
-                year(to_date(lit(self.actual_date), 'y/M/d')).cast(LongType()).alias('year'),
-                # last_updated                
-                lit(1).cast(ByteType()).alias('last_updated') 
-                if last_updated else 
-                None,
-            ]
-            df = df.select(
-                *[c for c in df.columns],
-                *[c for c in calculatedColumns if c is not None],
-            )
-            return df
-        except Exception as e:
-            self.globallog.error(
-                f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
+        #try:
+        calculatedColumns = [
+            # ingest_date
+            to_date(lit(self.actual_date), 'y/M/d').alias('ingest_date'),
+            # year
+            lit(year(df[year_column])).cast(LongType()).alias('year') 
+            if year_column else 
+            year(to_date(lit(self.actual_date), 'y/M/d')).cast(LongType()).alias('year'),
+            # last_updated                
+            lit(1).cast(ByteType()).alias('last_updated') 
+            if last_updated else 
+            None,
+        ]
+        df = df.select(
+            *[c for c in df.columns],
+            *[c for c in calculatedColumns if c is not None],
+        )
+        return df
+        #except Exception as e:
+        #    self.globallog.error(
+        #        f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
     
     def dfChangeColumnNames(self, df: DataFrame, new_column_names: List[str]) -> DataFrame:
         try:
@@ -239,7 +239,8 @@ def transformData():
 
     #Homologación
     df_catalogs = spark.sql(f'''
-                        SELECT segment,brand_dict,container_dict,size_dict,flavor_dict,segment_dict,main_segment_dict 
+                        SELECT --segment,
+                        brand_dict,container_dict,size_dict,flavor_dict,segment_dict,main_segment_dict 
                         FROM beliv_prd.catalogs.nielsen_commercial_2021_dic_segment 
                         WHERE last_updated = 1 ''')
     df = df\

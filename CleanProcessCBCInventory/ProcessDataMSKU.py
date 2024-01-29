@@ -1,9 +1,13 @@
 # Databricks notebook source
 import os
 
-token = os.environ.get('TOKEN')
-repo = os.environ.get('REPO')
-branch = os.environ.get('BRANCH')
+
+#token = os.environ.get('TOKEN')
+#repo = os.environ.get('REPO')
+#branch = os.environ.get('BRANCH')
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install pandas
 %pip install azure-storage-blob

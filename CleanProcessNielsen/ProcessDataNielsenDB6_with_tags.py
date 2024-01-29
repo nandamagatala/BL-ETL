@@ -1,10 +1,11 @@
 # Databricks notebook source
 import os
-token = os.environ.get('TOKEN')
-repo = os.environ.get('REPO')
-branch = os.environ.get('BRANCH')
 
-%pip install pandas
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install pandas==2.1.0
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -16,6 +17,7 @@ branch = os.environ.get('BRANCH')
 
 from datetime import date
 import pandas as pd
+import fsspec
 import io
 import os
 import sys
@@ -103,8 +105,8 @@ class CleanProcess():
     def extractFile(self, base):
         try:
             path_file = self.in_container + '/' + self.path + base  + '/dim/' + self.actual_date + '/dim.csv'
-            path_file = path_file.replace((self.in_container + '/'), '')
             print(path_file)
+            path_file = path_file.replace((self.in_container + '/'), '')
             blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=self.in_container,  blob_name=path_file)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
@@ -156,10 +158,10 @@ class CleanProcess():
             blob_data.download_to_stream(bytes_data)
             self.file_prod = bytes_data
         except Exception as e:
-            self.globallog.error(f'Error al obtener el documento del container zona-crudos', ignore=True, optExcInfo=sys.exc_info())
+            self.globallog.error(f'Error al obtener el documento del container zona-crudos {base}', ignore=True, optExcInfo=sys.exc_info())
             return False
         return True
-            
+
     def getDate(self, per_tag):
         date = per_tag.split(" ")
         months = {
@@ -292,8 +294,12 @@ class CleanProcess():
                         df,
                     ], ignore_index=True)
                 
-                df_parquet = self.df.to_parquet(index=False)
-                    
+                #df_parquet = self.df.to_parquet(index=False) changed because of the pandas version
+                self.df.to_parquet("memory://temp.parquet",index=False)
+                with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    blob_client.upload_blob(df_parquet, overwrite=True)
+
                 print('cargar...')
                 start = time.time()
                 blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
@@ -312,16 +318,18 @@ class CleanProcess():
 
 def transformData():
     path = os.environ.get('BLOB_BASE_NIELSEN_BELIV')
+    path = "nielsen/"
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+    #print(actual_date)
     # actual_date = "2022/10/12"
-#     actual_date = "2022/11/7"
-#     actual_date = "2022/11/21"
-#     actual_date = "2023/3/23"
+    # actual_date = "2022/11/7"
+    # actual_date = "2022/11/21"
+    # actual_date = "2023/3/23"
     # actual_date = "2023/5/27"
     
     log = GlobalLog('Nielsen', 'Nielsen', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen')
@@ -329,7 +337,10 @@ def transformData():
     log.info('Inicio de Procesamiento', ignore=False)
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
     start_1 = time.time()
+
     for base in COLUMNAS.keys():
+        print("+++++"*15)
+        print(base)
         start_2 = time.time()
         if not clean_process.extractFile(base):
             continue
