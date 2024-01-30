@@ -1,8 +1,9 @@
 # Databricks notebook source
 # MAGIC %pip install azure-storage-blob
 # MAGIC %pip install msoffcrypto-tool
-# MAGIC %pip install pandas==2.1.0
+# MAGIC %pip install pandas
 # MAGIC %pip install openpyxl
+# MAGIC %pip install fsspec
 # MAGIC %pip install xlrd
 # MAGIC %pip install msoffcrypto-tool
 
@@ -17,6 +18,7 @@ import numpy as np
 import warnings
 import logging
 import calendar
+import fsspec
 import time
 import io
 import os
@@ -112,7 +114,7 @@ def convertToDfMaped(df):
     df=df.astype(str)
     df_mapeado=pd.DataFrame(columns=['chinese_text','indice','tipo'])
     # primero, se crea un dataframe con los nombres de las columnas del df
-    print(df.columns)
+    #print(df.columns)
     for col in range(len(df.columns)):
         #print("1. ", col)
         df_columnas = pd.DataFrame({'chinese_text':df.columns[col],'indice':col,'tipo':'columna'},index=[col])
@@ -196,7 +198,7 @@ def translate(text):
     return response[0]['translations'][0]['text']
 
 def translateColumn(df, column,assignColumn):
-    print("Traduciendo columna: " + column)
+    #print("Traduciendo columna: " + column)
     df[assignColumn] = df[column].apply(translate)
     return df 
 
@@ -209,7 +211,6 @@ def translateColumn(df, column,assignColumn):
 
 distinct_orders = spark.sql("""SELECT DISTINCT order_number from beliv_prd.commercial.chinese_sales""")
 distinct_orders = distinct_orders.toPandas()
-
 
 # COMMAND ----------
 
@@ -225,24 +226,29 @@ def main(df_entrada,file_type,language):
         df_entrada_temp = df_entrada.copy()  # Crear una copia para no modificar el original
         df_entrada_temp['订单编号2'] = eliminar_no_numericos(df_entrada_temp['订单编号'].astype(str))
         filas_originales = df_entrada.shape[0]
+        print(f"Filas originales: {filas_originales}")
         df_entrada_temp = df_entrada_temp.loc[~df_entrada_temp['订单编号2'].isin(distinct_orders['order_number'])]
         filas_eliminadas = filas_originales - df_entrada_temp.shape[0]
         del df_entrada_temp['订单编号2']
         df_entrada = df_entrada_temp
         print(f"Filas con order numbers ya existentes: {filas_eliminadas}")
-
+        print(f"Filas a cargar: {df_entrada_temp.shape[0]}")
+        
     elif '主订单编号' in df_entrada.columns:
         df_entrada_temp = df_entrada.copy()  # Crear una copia para no modificar el original
         df_entrada_temp['主订单编号2'] = eliminar_no_numericos(df_entrada_temp['主订单编号'].astype(str))
         filas_originales = df_entrada.shape[0]
+        print(f"Filas originales: {filas_originales}")
         df_entrada_temp = df_entrada_temp.loc[~df_entrada_temp['主订单编号2'].isin(distinct_orders['order_number'])]
         filas_eliminadas = filas_originales - df_entrada_temp.shape[0]
         del df_entrada_temp['主订单编号2']
         df_entrada = df_entrada_temp
         print(f"Filas con order numbers ya existentes: {filas_eliminadas}")
+        print(f"Filas a cargar: {df_entrada_temp.shape[0]}")
+
     else:
         print("DATAFRAME NO TIENE ESAS COLUMNAS") 
-    print(df_entrada)
+    
         
 
     if "header" == file_type:
@@ -261,47 +267,47 @@ def main(df_entrada,file_type,language):
         df_entrada["预计送达时间"] = df_entrada["预计送达时间"].str.replace("前送达", "").str.strip()
     df_entrada.rename(columns={"商品ID":"产品编号","货品ID":"文章编号"},inplace=True,errors='ignore')
     # copy df_entrada
-    print("1. ")
+    #print("1. ")
     # 1. Se estandarizan los valores nulos para dejar datos mas limpios
     df_entrada=df_entrada.replace('="null"',np.nan)
     df_entrada=df_entrada.replace('=""',np.nan)
     df_entrada=df_entrada.replace("'null",np.nan)
     df_entrada=df_entrada.replace('="','',regex=True)
     df_entrada=df_entrada.replace('"$',"",regex=True)
-    print("2. ")
+    #print("2. ")
     # 2. Copia de archivo orginal para no sobreescribir infomación que no se necesite traducir
     df_original = df_entrada.copy()
     df_entrada=df_entrada.replace('No:',"",regex=True)
-    print("3. ")
+    #print("3. ")
     # 3. Se convierte el dataframe a un dataframe mapeado con las columnas que tienen caracteres chinos
     dfToConvert=convertToDfMaped(df_entrada)
     dfToConvert=dfToConvert.reset_index(drop=True)
-    print("4. ")
+    #print("4. ")
     # 4. De las columnas que tienen caracteres chinos, se filtran las que no son traducibles
     dfToConvert['containsChinese']=dfToConvert['chinese_text'].apply(lambda x: isChinese(x))
     dfTranslated=dfToConvert[dfToConvert['containsChinese']==True]
-    print("5. ")
+    #print("5. ")
     # 5. Se quitan todas las filas que sean duplicadas y tener solo valores nulos
     toTranslate=dfTranslated[['chinese_text']].drop_duplicates()
     toTranslate=toTranslate.sort_values(by=['chinese_text'])
-    print("6. ")
+    #print("6. ")
     # 6. Se lee la tabla que contiene las traducciones
     sparkChineseTranslation = spark.sql(f"SELECT chinese_text,translation AS {language} FROM {settings.CHINESE_TRANSLATION_TABLE} WHERE language='{language}'")
     dfChineseTranslation = sparkChineseTranslation.toPandas()
-    print("7. ")
+    #print("7. ")
     # 7. Se hace un merge de la tabla de traducciones con los valores a traducir
     toTranslate = toTranslate.merge(dfChineseTranslation,how='left',left_on='chinese_text',right_on='chinese_text')
-    print("8. ")
+    #print("8. ")
     # 8. Se filtran las traducciones que no se encontraron
     notTranslated = toTranslate[toTranslate[language].isnull()]
-    print("9. ")
+    #print("9. ")
     # 9. Se traducen los valores que no se encontraron
     notTranslated = translateColumn(notTranslated,'chinese_text',language)
-    print("10. ")
+    #print("10. ")
     # 10. Se unen las traducciones encontradas con las traducciones nuevas
     toTranslate = toTranslate[toTranslate[language].notnull()]
     toTranslate = pd.concat([toTranslate,notTranslated[['chinese_text',language]]])
-    print("11. ")
+    #print("11. ")
     # 11. Las nuevas traducciones se guardan en la tabla de traducciones
     if notTranslated.shape[0]>0:
         print("|-> Textos no traducidos: ",notTranslated.shape)
@@ -312,13 +318,13 @@ def main(df_entrada,file_type,language):
         notTranslated = notTranslated.withColumnRenamed(language,"translation")
         notTranslated = notTranslated.withColumn("language", lit(language))
         notTranslated.write.format("delta").mode("append").saveAsTable(settings.CHINESE_TRANSLATION_TABLE)
-    print("12. ")
+    #print("12. ")
     # 12 Se hace un merge de las traducciones con el dataframe mapeado
     dfTranslated = dfTranslated.merge(toTranslate,how='left',left_on='chinese_text',right_on='chinese_text')
-    print("13. ")
+    #print("13. ")
     # 13 Se convierte el dataframe mapeado a un dataframe con las columnas traducidas
     df_original=dfTranslatedToOrigin(dfTranslated,df_original,language)
-    print("14. ")
+    #print("14. ")
     # 14 se renombran las columnas para poder hacer una union posterior
     #print(df_original)
     if file_type == "detail":
@@ -386,10 +392,13 @@ for file in lista:
         except:
             password=None
     print('________   ' + file+ '   ________')
-    print(password)
-    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="gb18030",password=password)
-   
-    
+    #print(password)
+
+    if "tmall zig" in file.lower():
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="gb18030",password=password,sheet_name="exportorderdetaillist")
+    else:
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="gb18030",password=password)
+
     #print(lecture.shape)
     if lecture is None:
         print("Archivo omitido")
@@ -411,11 +420,12 @@ for file in lista:
         df_china['talent_id'] = df_china['talent_id'].astype(str)
     if "item_external_system_number" in df_china.columns:
         df_china['item_external_system_number'] = df_china['item_external_system_number'].astype(str)
-    try:
-        azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
-    except:
-        print("No data correcta")
-    
+
+    if len(df_china)>0:
+        try:
+            azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+        except:
+            print("No data correcta")
 
 # COMMAND ----------
 

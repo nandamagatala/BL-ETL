@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 import msoffcrypto
 import pandas as pd
 import logging
+import fsspec
 import time
 import sys
 import io
@@ -16,6 +17,9 @@ class AzureConnection:
 
     def upload_dataframe(self,dataframe,filePath,container_zone):
         pathInsert=f"{filePath}.parquet"
+        dataframe.to_parquet("memory://temp.parquet",index=False)
+        with fsspec.open("memory://temp.parquet", 'rb') as file:
+            output = file.read()
         output = dataframe.to_parquet(index=False)
         blob_client = self.blob_service_client.get_blob_client(container=container_zone, blob=pathInsert)
         blob_client.upload_blob(output, overwrite=True, connection_timeout=18000)
@@ -66,14 +70,21 @@ class AzureConnection:
                                 print("    Error de desencriptacion:",e)
                         if sheet_name is None:
                             try:
-                                dataF=pd.read_excel(f,engine='openpyxl')
+                                dataF=pd.read_excel(f,engine='openpyxl',dtype=str)
                             except:
-                                dataF=pd.read_excel(f)
+                                dataF=pd.read_excel(f,dtype=str)
                         else:
                             try:
-                                dataF=pd.read_excel(f,sheet_name=sheet_name,engine='openpyxl')
-                            except:
-                                dataF=pd.read_excel(f,sheet_name=sheet_name)
+                                sheet_names=pd.ExcelFile(f).sheet_names
+                                for sheet in sheet_names:
+                                    if sheet_name.lower() in sheet.lower():
+                                        try:
+                                            dataF=pd.read_excel(f,sheet_name=sheet,engine='openpyxl',dtype=str)
+                                        except:
+                                            dataF=pd.read_excel(f,sheet_name=sheet,dtype=str)
+                            except Exception as e:
+                                print(">>>>>  Entrando a la exception!  <<<<<<")
+                                dataF=pd.read_excel(f,dtype=str)
                     if tipo == 'csv':
                         try:
                             csv=f.getvalue().decode(encoding)
