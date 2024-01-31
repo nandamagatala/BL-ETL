@@ -13,6 +13,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import pandas as pd
+import fsspec
 import io
 import os
 import sys
@@ -72,7 +73,11 @@ class CleanProcess():
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
 
             # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
+            #df_parquet = df.to_parquet(index=False) changed because of the pandas version
+            self.df.to_parquet("memory://temp.parquet",index=False)
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_ZSKUS.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
