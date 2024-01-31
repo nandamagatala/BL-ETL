@@ -177,7 +177,7 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path ='nielsen/one_shot/'#os.environ.get('BLOB_BASE_NIELSEN_SV_BELIV')
+    path ='nielsen/report/'#os.environ.get('BLOB_BASE_NIELSEN_SV_BELIV')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')

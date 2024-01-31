@@ -70,11 +70,16 @@ class CleanProcess():
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
 
+            #Transformación previa del tipo de dato timestamp
+            df['ingest_date'] = pd.to_datetime(df['ingest_date']).dt.to_pydatetime()
+            df['year'] = pd.to_datetime(df['year'], format='%Y').dt.year
+
+
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
 
             # Process to save data in zona-procesados
             #df_parquet = df.to_parquet(index=False) changed because of the pandas version
-            self.df.to_parquet("memory://temp.parquet",index=False)
+            df.to_parquet("memory://temp.parquet",index=False)
             with fsspec.open("memory://temp.parquet", 'rb') as file:
                     df_parquet = file.read()
                     #blob_client.upload_blob(df_parquet, overwrite=True)
