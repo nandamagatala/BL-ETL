@@ -1,15 +1,9 @@
 # Databricks notebook source
-import os
-
-
-#token = os.environ.get('TOKEN')
-#repo = os.environ.get('REPO')
-#branch = os.environ.get('BRANCH')
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas
+%pip install pandas==2.1.0
 %pip install azure-storage-blob
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
@@ -53,67 +47,32 @@ class CleanProcess():
     def process_sap_tables(self, path_msku_apex, path_data):
         try:
             df_msku = pd.read_parquet(self.extractFile(path_msku_apex, self.in_container))
-            df_t001w = spark.sql('select location_code, country_code from beliv_prd.catalogs.vw_location_beliv_latest;').toPandas()
-            df_mara = spark.sql('select sku_code, sku_subcategory_code, sku_category_code from beliv_prd.catalogs.vw_sku_beliv_latest;').toPandas()
-            df_marm = spark.sql('select sku_code, measure_name, conversion_numerator, conversion_denominator from beliv_prd.catalogs.vw_conversion_factor_beliv_latest;').toPandas()
             
-            df_t001w = self.t001w_process(df_t001w)
-            df_mara = self.mara_process(df_mara)
-            df_marm = self.marm_process(df_marm)
+            df_t001w = spark.sql('select WERKS, LAND1 from bronze_prd.sap_ecc.t001w;').toPandas()
+            
+            df_mara = spark.sql('select MATNR,MATKL,MTART from bronze_prd.sap_ecc.mara;').toPandas()
+
+            df_marm = spark.sql('select MATNR, MEINH, UMREZ, UMREN from bronze_prd.sap_ecc.marm;').toPandas()
+
+        
+            df_t001w = df_t001w.drop_duplicates()
+            df_mara = df_mara.drop_duplicates()
+            df_marm = df_marm.drop_duplicates()
             df_msku = self.msku_process(df_msku, df_t001w, df_mara, df_marm)
             print(len(df_msku))
-            
+        
             self.save_data(df_msku, path_data)
         except Exception as e:
             self.globallog.error(f'Error al procesar la fuente en zona-procesados de MSKU', optExcInfo = sys.exc_info())
-            
-    def t001w_process(self, dataframe):
-        try:
-            columns = {
-                "location_code":"WERKS",
-                "country_code":"LAND1"
-            }
-            dataframe = dataframe.rename(columns=columns)
-            dataframe = dataframe.drop_duplicates()
-            return dataframe
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla T001W en zona-procesados', optExcInfo = sys.exc_info())
-            
-    def mara_process(self, dataframe):
-        try:
-            columns = {
-                "sku_code":"MATNR",
-                "sku_subcategory_code":"MATKL",
-                "sku_category_code":"MTART"
-            }
-            dataframe = dataframe.rename(columns=columns)
-            dataframe = dataframe.drop_duplicates()
-            return dataframe
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla MARA en zona-procesados', optExcInfo = sys.exc_info())
-            
-    def marm_process(self, dataframe):
-        try:
-            columns = {
-                "sku_code":"MATNR",
-                "measure_name":"MEINH",
-                "conversion_numerator":"UMREZ",
-                "conversion_denominator":"UMREN"
-            }
-            dataframe = dataframe.rename(columns=columns)
-            dataframe = dataframe.drop_duplicates()
-            return dataframe
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla MARM en zona-procesados', optExcInfo = sys.exc_info())
             
     def msku_process(self, df_msku, df_t001w, df_mara, df_marm):
         try:
             dataframe = df_msku.set_index('WERKS').join(df_t001w.set_index('WERKS'), how='inner').reset_index()
             dataframe = dataframe.set_index('MATNR').join(df_marm.set_index('MATNR'), how='inner').reset_index()
             dataframe = dataframe.set_index('MATNR').join(df_mara.set_index('MATNR'), how='inner').reset_index()
-            
+        
             dataframe = dataframe[['MATNR', 'WERKS', 'CHARG', 'KUNNR', 'SOBKZ', 'KULAB', 'KUINS', 'KUUML', 'LAND1', 'MEINH', 'UMREZ', 'UMREN', 'MATKL', 'MTART', 'KUEIN']]
-            
+        
             columns = {
                 'MATNR':'sku_code'
                 ,'WERKS':'location_code'
@@ -131,16 +90,18 @@ class CleanProcess():
                 ,'MTART':'mtart'
                 ,'KUEIN':'total_stock_of_all_restricted_batches_in_units'
             }
-            
+        
             dataframe = dataframe.rename(columns=columns)
-            
+        
             dataframe = dataframe.astype({'stock_in_units': float})
             dataframe = dataframe.astype({'stock_in_quality_inspection_in_units': float})
             dataframe = dataframe.astype({'total_stock_of_all_restricted_batches_in_units': float})
-            
+            dataframe = dataframe.astype({'umrez': float})
+            dataframe = dataframe.astype({'umren': float})
+        
             dataframe['K4'] = 'K4'
             dataframe['stock_date'] = datetime.strptime(str(date.today().year) + "/" + date.today().strftime("%m") + "/" +  date.today().strftime("%d"), '%Y/%m/%d')
-            # dataframe['stock_date'] = datetime.strptime("2023/04/28", '%Y/%m/%d')
+
             dataframe['converted_stock'] = dataframe['stock_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['stock_in_quality_inspection_in_cases'] = dataframe['stock_in_quality_inspection_in_units']/dataframe['umrez']*dataframe['umren']
             dataframe['total_stock_of_all_restricted_batches_in_cases'] = dataframe['total_stock_of_all_restricted_batches_in_units']/dataframe['umrez']*dataframe['umren']
@@ -151,9 +112,9 @@ class CleanProcess():
             dataframe['blocked_stock_in_cases'] = np.NaN
             dataframe['blocked_stock_returns_in_units'] = np.NaN
             dataframe['blocked_stock_returns_in_cases'] = np.NaN
-            
+        
             dataframe = dataframe[['sku_code', 'location_code', 'warehouse_code', 'batch_number', 'client_code', 'measure_name', 'stock_date', 'stock_in_units', 'converted_stock', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases']]
-            
+        
             dataframe = dataframe.drop_duplicates()
             return dataframe
         except Exception as e:
@@ -185,14 +146,14 @@ def transformData():
     bronze_container = os.environ.get('BRONZE_CONTAINER')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    # actual_date = "2023/4/28"
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
+
+    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+    
     log = GlobalLog('MSKU.parquet', 'MSKU', dl_connection, log_container, log_file, 'zona-procesados', 'SAP')
     
     path_msku_apex_file = path_msku_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MSKU.parquet'
-    # path_msku_apex_file = path_msku_apex + "2023/04/28" + '/MSKU.parquet'
     
     clean_process = CleanProcess(dl_connection, dl_connection_apex, in_container, out_container, bronze_container, actual_date, log)
 
