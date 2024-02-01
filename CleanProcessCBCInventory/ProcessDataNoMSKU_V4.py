@@ -55,13 +55,13 @@ class CleanProcess():
         blob_data.download_to_stream(bytes_data)
         return bytes_data
     
-    def process_sap_tables(self, path_mkol_apex, path_marc_apex, path_mard_apex, path_mchb_apex, path_data):
+    def process_sap_tables(self, path_mkol_apex, path_mchb_apex, path_data):
         try:
             
             try:
                 df_mkol = pd.read_parquet(self.extractFile(path_mkol_apex, self.bronze_container, self.dl_connection_apex))
-                
                 self.upload_blob(df_mkol.to_parquet(index=False), os.environ.get('BLOB_BASE_MKOL_BELIV'), self.in_container)
+                
                 print(self.bronze_container, '---', path_mkol_apex)
                 self.setConnBeliv()
                 df_mkol = self.getData(self.in_container, 'dlbelivdataprod', os.environ.get('BLOB_BASE_MKOL_BELIV'))
@@ -75,42 +75,14 @@ class CleanProcess():
                 self.setConnBeliv()
                 df_mkol = self.getData(self.in_container, 'dlbelivdataprod', os.environ.get('BLOB_BASE_MKOL_BELIV'))
                 self.setConnApex()
-            # try:
-            #     df_marc = pd.read_parquet(self.extractFile(path_marc_apex, self.bronze_container, self.dl_connection_apex))
-                
-            #     self.upload_blob(df_marc.to_parquet(index=False), os.environ.get('BLOB_BASE_MARC_BELIV'), self.in_container)
-            #     self.setConnBeliv()
-            #     df_marc = self.getData(self.in_container, 'dlbelivdataprod', os.environ.get('BLOB_BASE_MARC_BELIV'))
-            # except Exception as e:
-                
-            #     exception_type, exception_object, exception_traceback = sys.exc_info()
-            #     if "The specified blob does not exist" not in str(exception_object):
-            #         self.globallog.error(f'Error al procesar la fuente en zona-procesados de No MSKU', optExcInfo = sys.exc_info())
-                            
-            #     self.setConnBeliv()
-            #     df_marc = self.getData(self.in_container, 'dlbelivdataprod', os.environ.get('BLOB_BASE_MARC_BELIV'))
-            #     self.setConnApex()
-            df_marc = spark.sql('select sku_code MATNR, location_code WERKS, batch_management_indicator_internal XCHAR  from beliv_prd.commercial.vw_relation_skus_location_beliv_latest;')
+
+            df_marc = spark.sql('select MATNR, WERKS, XCHAR from bronze_prd.sap_ecc.marc;')
             
+            today = datetime.today().strftime('%Y-%m-%d')
+            df_mard = spark.sql(f"SELECT MANDT,MATNR,WERKS,LGORT,PSTAT,LVORM,LFGJA,LFMON,SPERR,LABST,UMLME,INSME,EINME,SPEME,RETME,VMLAB,VMUML,VMINS,VMEIN,VMSPE,VMRET,LMINB,LBSTF,KLABS,KINSM,KEINM,KSPEM,VKLAB,VKUML FROM bronze_prd.sap_ecc.mard WHERE fecha_ingesta_dt = '{today}' ")
+            
+            df_mard = df_mard.dropDuplicates()
 
-            #TODO
-            try:
-                df_mard = pd.read_parquet(self.extractFile(path_mard_apex, self.bronze_container, self.dl_connection_apex))
-                
-                self.upload_blob(df_mard.to_parquet(index=False), 'SAP/SAP_ECC/MARD/MARD.parquet', self.in_container)
-                self.setConnBeliv()
-                df_mard = self.getData(self.in_container, 'dlbelivdataprod', 'SAP/SAP_ECC/MARD/MARD.parquet')
-            except Exception as e:
-                exception_type, exception_object, exception_traceback = sys.exc_info()
-                if "The specified blob does not exist" not in str(exception_object):
-                    self.globallog.error(f'Error al procesar la fuente en zona-procesados de No MSKU', optExcInfo = sys.exc_info())
-                
-                self.setConnBeliv()
-                # df_mard = self.getData(self.bronze_container, 'datalakecentralprd', path_mard_apex)
-                df_mard = self.getData(self.in_container, 'dlbelivdataprod', 'SAP/SAP_ECC/MARD/MARD.parquet')
-                self.setConnApex()
-
-            #TODO
             try:
                 df_mchb = pd.read_parquet(self.extractFile(path_mchb_apex, self.bronze_container, self.dl_connection_apex))
                 
@@ -121,24 +93,24 @@ class CleanProcess():
                 exception_type, exception_object, exception_traceback = sys.exc_info()
                 if "The specified blob does not exist" not in str(exception_object):
                     self.globallog.error(f'Error al procesar la fuente en zona-procesados de No MSKU', optExcInfo = sys.exc_info())
-                
+            
                 self.setConnBeliv()
-                # df_mchb = self.getData(self.bronze_container, 'datalakecentralprd', path_mchb_apex)
                 df_mchb = self.getData(self.in_container, 'dlbelivdataprod', 'SAP/SAP_ECC/MCHB/MCHB.parquet')
                 self.setConnApex()
-            
-            df_t001w = spark.sql('select location_code, country_code from beliv_prd.catalogs.vw_location_beliv_latest;')
-            df_mara = spark.sql('select sku_code, sku_subcategory_code, sku_category_code from beliv_prd.catalogs.vw_sku_beliv_latest;')
-            df_marm = spark.sql('select sku_code, measure_name, conversion_numerator, conversion_denominator from beliv_prd.catalogs.vw_conversion_factor_beliv_latest;')
-            
-            
-            df_t001w = self.t001w_process(df_t001w)
+                
+            df_t001w = spark.sql('select WERKS, LAND1 from bronze_prd.sap_ecc.t001w;')
+
+            df_mara = spark.sql('select MATNR,MATKL,MTART from bronze_prd.sap_ecc.mara')
+
+            df_marm = spark.sql('select MATNR, MEINH, UMREZ, UMREN from bronze_prd.sap_ecc.marm;')            
+        
+            df_t001w = df_t001w.dropDuplicates()
             print('t001w completed', df_t001w.count())
             
-            df_mara = self.mara_process(df_mara)
+            df_mara = df_mara.dropDuplicates()
             print('mara completed', df_mara.count())
             
-            df_marm = self.marm_process(df_marm)
+            df_marm = df_marm.dropDuplicates()
             print('marm completed', df_marm.count())
             
             df_mkol = self.mkol_process(df_mkol)
@@ -158,57 +130,10 @@ class CleanProcess():
             
             df_no_msku = self.union_datasets(df_mchb, df_mard, df_mkol)
             print('no_msku completed', df_no_msku.count())
-            
-            
+                
             self.save_data(df_no_msku, self.out_container, 'dlbelivdataprod', path_data)
         except Exception as e:
             self.globallog.error(f'Error al procesar la fuente en zona-procesados de MSKU', optExcInfo = sys.exc_info())
-            
-    def t001w_process(self, dataframe):
-        try:
-            columns = {
-                "location_code":"WERKS",
-                "country_code":"LAND1"
-            }
-            
-            for old_name, new_name in columns.items():
-                dataframe = dataframe.withColumnRenamed(old_name, new_name)
-                
-            dataframe = dataframe.dropDuplicates()
-            return dataframe
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla T001W en zona-procesados', optExcInfo = sys.exc_info())
-            
-    def mara_process(self, dataframe):
-        try:
-            columns = {
-                "sku_code":"MATNR",
-                "sku_subcategory_code":"MATKL",
-                "sku_category_code":"MTART"
-            }
-            for old_name, new_name in columns.items():
-                dataframe = dataframe.withColumnRenamed(old_name, new_name)
-                
-            dataframe = dataframe.dropDuplicates()
-            return dataframe
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla MARA en zona-procesados', optExcInfo = sys.exc_info())
-            
-    def marm_process(self, dataframe):
-        try:
-            columns = {
-                "sku_code":"MATNR",
-                "measure_name":"MEINH",
-                "conversion_numerator":"UMREZ",
-                "conversion_denominator":"UMREN"
-            }
-            for old_name, new_name in columns.items():
-                dataframe = dataframe.withColumnRenamed(old_name, new_name)
-                
-            dataframe = dataframe.dropDuplicates()
-            return dataframe
-        except Exception as e:
-            self.globallog.error(f'Error al procesar la tabla MARM en zona-procesados', optExcInfo = sys.exc_info())
             
     def mkol_process(self, dataframe):
         try:
@@ -255,11 +180,7 @@ class CleanProcess():
             
     def mard_process(self, df_mard, df_marc_vacio, df_t001w, df_mara, df_marm):
         try:
-            dataframe = df_mard.select('MANDT', 'MATNR', 'WERKS', 'LGORT', 'PSTAT', 'LVORM', 'LFGJA', 'LFMON', 'SPERR', 'LABST', 'UMLME', 'INSME', 'EINME', 'SPEME', 'RETME', 'VMLAB', 'VMUML', 'VMINS', 'VMEIN', 'VMSPE', 'VMRET', 'LMINB', 'LBSTF', 'KLABS', 'KINSM', 'KEINM', 'KSPEM', 'VKLAB', 'VKUML')
-            # dataframe = df_mard.select('sku_code','location_code')
-            
-            dataframe = dataframe.dropDuplicates()
-            
+            dataframe = df_mard
             print('9. mard ', dataframe.count())
             dataframe = dataframe.join(df_marc_vacio, ['MATNR', 'WERKS'], 'inner')
             print('10. mard ', dataframe.count())
@@ -373,7 +294,7 @@ class CleanProcess():
             dataframe = dataframe.withColumn("blocked_stock_returns_in_cases", dataframe.retme / dataframe.umrez * dataframe.umren)
             
             dataframe = dataframe.withColumn("stock_date", lit(str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d")))
-            # dataframe = dataframe.withColumn("stock_date", lit("2023/04/28"))
+            
             dataframe = dataframe.withColumn("stock_date", to_date(dataframe.stock_date, "yyyy/MM/dd"))
             
             dataframe = dataframe.sort('matnr', 'werks', 'lgort')
@@ -381,7 +302,7 @@ class CleanProcess():
             dataframe = dataframe.join(df_mkol, ['matnr','werks','lgort'], 'left')
             
             print('22. union ', dataframe.count())
-            dataframe.groupBy(dataframe.columns).count().sort(desc("count")).filter("count > 1").sort(desc("matnr"), desc("count")).show(vertical=True)
+            
             dataframe = dataframe.dropDuplicates()
             
             columns = {
@@ -421,7 +342,7 @@ class CleanProcess():
     def save_data(self, dataframe, container, datalake, path_file):
         try:
             dataframe = dataframe.withColumn("ingest_date", lit(str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d")))
-            # dataframe = dataframe.withColumn("ingest_date", lit("2023/04/28"))
+
             dataframe = dataframe.withColumn("ingest_date", to_date(dataframe.ingest_date, "yyyy/MM/dd"))
             dataframe = dataframe.withColumn("year", lit(date.today().year))
 
@@ -436,32 +357,26 @@ def transformData():
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
     path_mkol_apex = os.environ.get('BLOB_BASE_MKOL_APEX')
-    path_marc_apex = os.environ.get('BLOB_BASE_MARC_APEX')
-    path_mard_apex = os.environ.get('BLOB_BASE_MARD_APEX')
     path_mchb_apex = os.environ.get('BLOB_BASE_MCHB_APEX')
     path_data = os.environ.get('BLOB_BASE_INVENTARIOS_NO_MSKU_BELIV')
     bronze_container = os.environ.get('BRONZE_CONTAINER')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    # actual_date = "2023/4/28"
+
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     log = GlobalLog('NO_MSKU.parquet', 'NO_MSKU', dl_connection, log_container, log_file, 'zona-procesados', 'SAP')
     
     path_mkol_apex_file = path_mkol_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MKOL.parquet'
-    # path_mkol_apex_file = path_mkol_apex + "2023/04/28" + '/MKOL.parquet'
-    path_marc_apex_file = path_marc_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MARC.parquet'
-    # path_marc_apex_file = path_marc_apex + "2023/04/28" + '/MARC.parquet'
-    path_mard_apex_file = path_mard_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MARD.parquet'
-    # path_mard_apex_file = path_mard_apex + "2023/04/28" + '/MARD.parquet'
+
     path_mchb_apex_file = path_mchb_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MCHB.parquet'
-    # path_mchb_apex_file = path_mchb_apex + "2023/04/28" + '/MCHB.parquet'
     
     clean_process = CleanProcess(dl_connection, dl_connection_apex, in_container, out_container, bronze_container, actual_date, log)
 
     log.info('Inicio de Procesamiento de Inventarios CBC - NO MSKU', ignore=False)
-    clean_process.process_sap_tables(path_mkol_apex_file, path_marc_apex_file, path_mard_apex_file, path_mchb_apex_file, path_data)
+    clean_process.process_sap_tables(path_mkol_apex_file, path_mchb_apex_file, path_data)
     log.info('Fin de Procesamiento de Inventarios CBC - NO MSKU', ignore=False)
 
 # COMMAND ----------
