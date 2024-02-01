@@ -298,7 +298,7 @@ class CleanProcess():
                 self.df.to_parquet("memory://temp.parquet",index=False)
                 with fsspec.open("memory://temp.parquet", 'rb') as file:
                     df_parquet = file.read()
-                    blob_client.upload_blob(df_parquet, overwrite=True)
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
                 print('cargar...')
                 start = time.time()

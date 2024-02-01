@@ -6,13 +6,14 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
-%pip install pyarrow
+%pip install pyarrow==10.0.1
 %pip install fastparquet
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
 import pandas as pd
+import fsspec
 import io
 import os
 import sys
@@ -69,10 +70,21 @@ class CleanProcess():
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
 
+            #Transformación previa del tipo de dato timestamp
+            df['ingest_date'] = pd.to_datetime(df['ingest_date']).astype('datetime64[ms]')
+            df['year'] = pd.to_datetime(df['year'], format='%Y').dt.year
+
+
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
 
             # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
+            #df_parquet = df.to_parquet(index=False) changed because of the pandas version
+            #df.to_parquet("memory://temp.parquet",index=False)
+            df.to_parquet("memory://temp.parquet", engine='pyarrow', index=False, version='2.0')
+
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_ZSKUS.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
