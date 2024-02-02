@@ -429,16 +429,6 @@ for file in lista:
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.DICCIONARIO,extension='xlsx')
-file = [x for x in lista if 'diccionario_china' in x][0]
-print('________   ' + file+ '   ________')
-lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-diccionario = lecture
-diccionario = diccionario.rename(columns={'First item_product_attributes':'item_product_attributes','Quantity':'quantity','Combo name':'combo_name'})
-diccionario['item_product_attributes'] = diccionario['item_product_attributes'].str.upper().str.strip()
-diccionario['quantity'] = diccionario['quantity'].astype(int)
-diccionario['combo_name'] = diccionario['combo_name'].str.upper().str.strip()
-azureConnection.upload_dataframe(diccionario,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 
 # COMMAND ----------
