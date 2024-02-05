@@ -22,7 +22,7 @@ import logging
 import fsspec
 
 from librarytools import GlobalLog
-from datetime import date
+from datetime import date, datetime
 from azure.storage.blob import BlobClient, BlobServiceClient,ContainerClient
 from pyspark.sql.functions import col, regexp_replace, lit, to_date
 from pyspark.sql.types import LongType
@@ -303,7 +303,7 @@ class CleanProcess():
 
             df = df.select(
                 *[c for c in df.columns],
-                to_date(lit(self.actual_date), 'yyyy/M/dd').alias('ingest_date'),
+                to_date(lit(self.actual_date), 'yyyy/MM/dd').alias('ingest_date'),
                 lit(str(date.today().year)).cast(LongType()).alias('year')
             )
             
@@ -328,7 +328,7 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
 
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+    actual_date = datetime.today().strftime('%Y/%m/%d')
     path_file = in_container + '/' + path + str(date.today().year) + "/" + str(date.today().month) + '/1/ClientesUSA.xlsx'
 
     log = GlobalLog(f'{in_container}/{path_data}', 'clientes SAP', dl_connection_data, log_container, log_file, out_container, f'{in_container}/{path_data}')
