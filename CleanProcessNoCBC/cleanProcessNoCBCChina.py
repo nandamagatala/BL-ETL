@@ -41,13 +41,12 @@ class Settings():
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
-    DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
-    china =f"{DIRECCION_ALMACENAMIENTO}/china/"
+    DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas/"
+    china =f"{DIRECCION_ALMACENAMIENTO}china/"
     # TABLA ALMACENAMIENTO
     CHINESE_TRANSLATION_TABLE="beliv_dev.utilities.chinese_translation"
     # TRANSLATION
     KEY_API_TRANSLATION = os.environ.get('KEY_API_TRANSLATION')
-    DICCIONARIO = "no_cbc/reporte_de_ventas/diccionario/"
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')

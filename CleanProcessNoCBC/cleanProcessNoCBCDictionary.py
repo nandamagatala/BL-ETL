@@ -8,6 +8,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install openpyxl
 %pip install pyarrow
 %pip install fastparquet
+%pip install msoffcrypto-tool
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -102,7 +103,7 @@ schema_china = StructType([
 # COMMAND ----------
 
 new_column_names_china = [
-    'item_product_attributes',
+    'sku_description',
     'quantity',
     'combo_name'
 ]
@@ -135,7 +136,7 @@ def transformData():
     })
 
     df = clean_process.dfChangeColumnNames(df, new_column_names_china)      
-    df['item_product_attributes'] = df['item_product_attributes'].str.upper().str.strip()
+    df['sku_description'] = df['sku_description'].str.upper().str.strip()
     df['quantity'] = df['quantity'].astype(int)
     df['combo_name'] = df['combo_name'].str.upper().str.strip()
 
