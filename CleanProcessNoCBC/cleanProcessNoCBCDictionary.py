@@ -142,7 +142,7 @@ def transformData():
 
     df = clean_process.dfAddRequiredColumns(df)
 
-    display(df)   
+    #print(df)   
     
     clean_process.saveFile(df, path + file_china,path)
 
