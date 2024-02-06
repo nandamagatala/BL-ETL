@@ -47,7 +47,7 @@ class Settings():
     LOG_TABLE_PROD        = "beliv_prd.utilities.execution_logs"
     LOG_TABLE_STATUS_PROD = "beliv_prd.utilities.execution_logs_status"
 
-    
+
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 print(datetime.today())

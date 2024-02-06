@@ -20,7 +20,6 @@ class AzureConnection:
         dataframe.to_parquet("memory://temp.parquet",index=False)
         with fsspec.open("memory://temp.parquet", 'rb') as file:
             output = file.read()
-        output = dataframe.to_parquet(index=False)
         blob_client = self.blob_service_client.get_blob_client(container=container_zone, blob=pathInsert)
         blob_client.upload_blob(output, overwrite=True, connection_timeout=18000)
 
