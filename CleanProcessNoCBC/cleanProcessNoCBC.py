@@ -3,6 +3,7 @@
 # MAGIC %pip install msoffcrypto-tool
 # MAGIC %pip install openpyxl
 # MAGIC %pip install pandas
+# MAGIC %pip install fsspec
 # MAGIC %pip install xlrd
 
 # COMMAND ----------
@@ -14,6 +15,7 @@ import pandas as pd
 import numpy as np
 import warnings
 import logging
+import fsspec
 import calendar
 import time
 import io
@@ -485,11 +487,13 @@ def convertirATabla(df,encabezados,ListaAgregar,dfTabla):
 def limpieza_corripio(df_general):
     column_names=df_general.columns.tolist()
     column_names=[x.lower() for x in column_names]
+
     if ('facturado día físico' in column_names) or ('facturado físico' in column_names):
         index_column=column_names.index('facturado día físico') if 'facturado día físico' in column_names else column_names.index('facturado físico')
         df_general=df_general.iloc[:,index_column:]
         df_general = pd.concat([df_general.columns.to_frame().T, df_general], ignore_index=True)
         df_general.columns = range(len(df_general.columns))
+
     df_general=resetNameIndex(df_general)
     IY=buscarFila('Facturado Día Físico',df_general,0)
     if IY==-1:
@@ -513,6 +517,7 @@ def limpieza_corripio(df_general):
             df_general.iloc[i,1] = canal
         else:
             canal=df_general.iloc[i,1]
+
     if str(df_general.iloc[IY,-1]).strip().lower() == 'total':
         df_tabla=resetNameIndex(df_general.iloc[IY:-2,:-1])
     else:
@@ -589,11 +594,16 @@ def limpieza_kasim(df_kasim,report_date):
     df_kasim.rename(columns=dict(zip(df_kasim.columns[:5], names)), inplace=True)
     df_kasim = df_kasim.iloc[:,:17]
     df_kasim = df_kasim.melt(id_vars=names, var_name = 'sales_date', value_name = 'sales_cases')
-    df_kasim = df_kasim.dropna(subset=["sku"])
+    #df_kasim = df_kasim.dropna(subset=["sku"])
+    df_kasim['sku_description'] = df_kasim['sku_description'].astype(str)
+    # eliminar los sku's que tengan "total" en el nombre evaluándolo en minúscula
+    df_kasim = df_kasim[~df_kasim['sku_description'].str.lower().str.contains("total")]
     df_kasim['sales_cases'] = df_kasim['sales_cases'].astype(str)
     df_kasim['sales_cases'] = df_kasim['sales_cases'].str.strip()
     df_kasim = df_kasim[df_kasim.sales_cases != "nan"]
     df_kasim = df_kasim[df_kasim.sales_cases != ""]
+    df_kasim['sku'] = df_kasim['sku'].replace('nan', np.nan)
+    df_kasim['sku'] = df_kasim['sku'].astype(float)
     df_kasim['sku'] = df_kasim['sku'].astype('Int64')
     df_kasim['report_date'] = report_date
     # Si el sales_date esta en el mismo mes que report_date cambiar el sales_date a report_date
@@ -987,7 +997,8 @@ for file in lista:
     else:
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
     df_nocbc = main(file,lecture,pathDate)
-    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    if len(df_nocbc) > 0:
+        azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -1095,7 +1106,6 @@ def incremental_kasim(kasimToDate,newKasim):
 firstDay = datetime.now().replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
 DiasKasim=((datetime.now()-(firstDay)).days)+5
 
-
 lista_xlsx = azureConnection.blobs_from(dias=DiasKasim,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
 lista_xlsm = azureConnection.blobs_from(dias=DiasKasim,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsm')
 lista=lista_xlsx+lista_xlsm
@@ -1110,8 +1120,10 @@ for file in lista:
     df_nocbc = df_nocbc[df_nocbc['sales_cases']!=0]
     df_kasim = df_nocbc[df_nocbc['sales_cases'].notna()]
     kasimToDate = incremental_kasim(kasimToDate,df_kasim)
+    kasimToDate.loc[kasimToDate['external_sku']=='<NA>','external_sku']=""
     print('Agrupacion: '+ str(df_kasim.shape))
     file = file.replace('/kasim/','/kasim/kasim/')
+    print(file)
     azureConnection.upload_dataframe(kasimToDate,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
