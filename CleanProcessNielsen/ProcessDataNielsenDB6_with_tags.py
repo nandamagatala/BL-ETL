@@ -85,6 +85,7 @@ COLUMNAS = {
 }
 #Flag para saber si hay data nueva 
 continue_process = False
+
 # COMMAND ----------
 
 class CleanProcess():
@@ -355,7 +356,7 @@ def transformData():
     end_1 = time.time()
     print('total time:', (end_1-start_1), "s")
 
-    if continue_process:
+    if not continue_process:
         log.info('Se detendrá el flujo debido a que no hay data nueva',ignore=False)
         print('Se detendrá el flujo debido a que no hay data nueva')
         dbutils.jobs.taskValues.set(key = 'status', value = 'stop')
