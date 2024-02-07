@@ -83,7 +83,8 @@ COLUMNAS = {
         "SABOR":"flavor"
     },
 }
-
+#Flag para saber si hay data nueva 
+continue_process = False
 # COMMAND ----------
 
 class CleanProcess():
@@ -254,8 +255,7 @@ class CleanProcess():
                 if period_temporal < period:
                     period = period_temporal
                     dbutils.jobs.taskValues.set(key = 'period', value = str_period_temporal.replace("/", "-"))
-                    log.info('Se detendrá el flujo debido a que no hay data nueva',ignore=False)
-                    dbutils.jobs.taskValues.set(key = 'status', value = 'stop')
+                    dbutils.jobs.taskValues.set(key = 'status', value = 'continue')
 
 
                 print('obtener columnas por tag y short')
@@ -354,6 +354,12 @@ def transformData():
         print('base:', (end_2-start_2), "s")
     end_1 = time.time()
     print('total time:', (end_1-start_1), "s")
+
+    if continue_process:
+        log.info('Se detendrá el flujo debido a que no hay data nueva',ignore=False)
+        print('Se detendrá el flujo debido a que no hay data nueva')
+        dbutils.jobs.taskValues.set(key = 'status', value = 'stop')
+
 
     log.info('Fin de Procesamiento', ignore=False)
 
