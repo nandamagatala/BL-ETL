@@ -106,7 +106,14 @@ class GlobalLog:
         self.STORAGE_DLBELIVDATA_CONNECTION  =STORAGE_DLBELIVDATA_CONNECTION
         self.log_container  =LOG_CONTAINER
         self.log_file       =LOG_FILE + str(int(time.time())) + ".csv"
-
+        # Transformar la fecha a formato yyyy/mm/dd
+        month = actual_date.split("/")[1]
+        day = actual_date.split("/")[2]
+        if len(month) == 1:
+            month = "0" + month
+        if len(day) == 1:
+            day = "0" + day
+        actual_date = actual_date.split("/")[0] + "/" + month + "/" + day
         self.path = actual_date + "/" + self.log_file
         blob_service_client = BlobServiceClient.from_connection_string(self.STORAGE_DLBELIVDATA_CONNECTION)
         print(self.path)
