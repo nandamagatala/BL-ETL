@@ -6,17 +6,17 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
+%pip install fsspec
 %pip install pyarrow
 %pip install fastparquet
-%pip install msoffcrypto-tool
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
 import os
 import sys
+import fsspec
 import pandas as pd
-
 
 from typing import Dict, Any, Optional
 from datetime import datetime
@@ -24,133 +24,165 @@ from pyspark.sql.dataframe import DataFrame
 from pyspark.sql.functions import lit, year, to_date, regexp_replace,col,when
 from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
 from librarytools import GlobalLog
-from generales import AzureConnection
+from azureconnection import AzureConnection
 
 # COMMAND ----------
 
-class CleanProcess():
-    def __init__(self, dl_connection: str, in_container: str, out_container: str, actual_date: str, globallog: GlobalLog):
-        dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in dl_connection.split(';')) }
-        self.storage_account_name = dl_connection_dict['AccountName']
-        self.storage_account_access_key = dl_connection_dict['AccountKey']
-        self.in_container = in_container
-        self.out_container = out_container
-        self.actual_date = actual_date
-        self.globallog = globallog
-        self.dl_connection = dl_connection
-        self.azureConnection=AzureConnection(self.dl_connection)
-        self.azureConnection.connect()
-        
+class Settings():
+    # STORAGE CLOUD
+    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    # CONTAINER
+    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
+    # LOG
+    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
+    LOG_FILE     =  os.environ.get('LOG_FILE')
+    # RUTAS DISTRIBUIDORES
+    DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
+    diccionario =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
 
-    def configureSpark(self):
+settings = Settings()
+
+GLOBALLOG = GlobalLog(filename="No CBC Diccionarios",
+                      fuente='Actualización de diccionarios No CBC',
+                      dl_connection=settings.DLBELIVDATA_CONNECTION,
+                      log_container=settings.LOG_CONTAINER,
+                      log_file=settings.LOG_FILE,
+                      zona='zona-procesados',
+                      origen='zona-crudos')
+
+GLOBALLOG.info('Inicio de actualización de diccionarios No CBC a zona de procesados', ignore=False)
+
+# COMMAND ----------
+
+try:
+    azureConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
+    azureConnection.connect()
+except Exception as e:
+    GLOBALLOG.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True,zonaDestino='zona-procesados',origen='zona-crudos')
+
+# COMMAND ----------
+
+diccionario_sku={
+	"sku"						:["internal_sku",str],
+	"codigo_sku_externo"		:["external_sku",str], #sku
+	"distribuidor"				:["external_distributor",str],
+	"descripcion_sku_externo"	:["external_sku_description",str], #sku_description
+	"descripcion_sku"			:["internal_sku_description",str],
+	"categoria"					:["internal_category",str],
+	"marca"						:["internal_brand",str],
+	"tamano_ml"					:["internal_ml_per_unit",str],
+	"empaque"					:["internal_package",str],
+	"sabor"						:["internal_flavor",str],
+	"unidades_caja"				:["internal_units_per_box",float],
+	"relacion"					:["relation",float]
+}
+
+diccionario_clientes={
+	"sku"						:["internal_sku",str],
+	"codigo_sku_externo"		:["external_sku",str], #sku
+	"distribuidor"				:["external_distributor",str],
+	"descripcion_sku_externo"	:["external_sku_description",str], #sku_description
+	"descripcion_sku"			:["internal_sku_description",str],
+	"categoria"					:["internal_category",str],
+	"marca"						:["internal_brand",str],
+	"tamano_ml"					:["internal_ml_per_unit",str],
+	"empaque"					:["internal_package",str],
+	"sabor"						:["internal_flavor",str],
+	"unidades_caja"				:["internal_units_per_box",float],
+	"relacion"					:["relation",float]
+}
+
+# COMMAND ----------
+
+class No_CBC:
+    def limpieza_personalizada(self,columna,nombre_columna):
         try:
-            spark.conf.set(f"fs.azure.account.key.{self.storage_account_name}.dfs.core.windows.net",self.storage_account_access_key)
+            columna=columna.astype(str).str.strip()
+            if nombre_columna=='ml_per_unit':
+                columna=columna.astype(str).str.strip()
+                columna=columna.replace('ml','',regex=True)
+                columna=columna.replace('Ml','',regex=True)
+                columna=columna.replace('ML','',regex=True)
+                columna=columna.replace('ML','',regex=True)
+                columna=columna.replace('LT','',regex=True)
+                columna=columna.astype(str).str.strip()
+                columna=columna.astype(int)
+            if nombre_columna=="internal_units_per_box":
+                columna=columna.replace('', np.nan)
+                columna=columna.fillna(0)
+            return columna
         except Exception as e:
-            self.globallog.error(
-                f'Error al configurar spark', optExcInfo=sys.exc_info())
-            
-    def extractFiles(self, path: str,file_name: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
+            print('error',e)
+
+    def funcion_limpieza(self,file,diccionario_columnas):
         try:
-            
-            lista = self.azureConnection.blobs_from(dias=-1,container=self.in_container,basePath=path,extension=file_type)
-            file = [x for x in lista if file_name in x][0]
-            print('________   ' + file+ '   ________')
-            lecture = self.azureConnection.download_file_to_dataframe(container=self.in_container,path=file)
-            return lecture
+            try:
+                for j in file.columns.to_list():
+                    try:
+                        new_name=diccionario_columnas[j][0]
+                        file.rename(columns={j:new_name},inplace=True)
+                        if diccionario_columnas[j][1]=='date':
+                            file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce')
+                        else:
+                            file[new_name]=file[new_name].astype(diccionario_columnas[j][1])
+                    except Exception as e:
+                        print(f"Error en limpieza de columna {j}")
+                        print(f"Error {e}")
+                for j in file.columns.to_list():
+                    if file[j].dtype=='object':
+                        file[j]=file[j].str.upper().str.strip()
+            except Exception as e:
+                print(f"Descripción de error {e}")
+            file.reset_index(drop=True,inplace=True)
+            return file
         except Exception as e:
-            self.globallog.error(
-                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
-         
-    def dfChangeColumnNames(self, df: DataFrame, new_column_names: str) -> DataFrame:
-        try:
-            dataframe = df
-            dataframe.columns = new_column_names
-            return dataframe
-        except Exception as e:
-            self.globallog.error(
-                f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
-    
-    def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None) -> DataFrame:
-        try:
-            df_copy = df.copy()
-            df_copy['ingest_date'] = pd.to_datetime(self.actual_date, format='%Y/%m/%d')
-
-            if year_column:
-                df_copy['year'] = pd.to_datetime(df_copy[year_column]).dt.year.astype('int64')
-            else:
-                df_copy['year'] = df_copy['ingest_date'].dt.year.astype('int64')
-
-            return df_copy
-        except Exception as e:
-            self.globallog.error(
-                f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
-            
-    def saveFile(self, df: DataFrame,file_name: str, path: str):
-        try:            
-            self.azureConnection.upload_dataframe(df,file_name,self.out_container)
-        except Exception as e:
-            self.globallog.error(
-                f'Error al guardar {path}', optExcInfo=sys.exc_info())
+            print(f"Descripción de error {e}")
 
 # COMMAND ----------
 
-schema_china = StructType([
-                            StructField('First item_product_attributes', StringType(), True),
-                            StructField('Quantity', StringType(), True),
-                            StructField('Combo name', StringType(), True)
-                            ])
+def main(filename,esquema):
+    lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
+    file = [x for x in lista if filename in x][0]
+    print('________   ' + file+ '   ________')
+    df_entrada = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+
+    try:
+        print('Entrada shape: '+ str(df_entrada.shape))
+    except:
+        return None
+
+    limpieza=No_CBC()
+    df_nocbc= limpieza.funcion_limpieza(df_entrada,esquema)
+    print('salida shape : '+ str(df_nocbc.shape))
+    print('outputPath: '+'zona-procesados/'+ str(file.split('.')[0].replace(' ','')))
+    return df_nocbc,file.split('.')[0].replace(' ','')
 
 # COMMAND ----------
 
-new_column_names_china = [
-    'sku_description',
-    'quantity',
-    'combo_name'
-]
+# MAGIC %md
+# MAGIC ### Diccionario de SKU'S
 
 # COMMAND ----------
 
-def transformData():
-    path = os.environ.get('BLOB_BASE_NO_CBC_DICCIONARIOS') 
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    log_container = os.environ.get('LOG_CONTAINER')
-    log_file = os.environ.get('LOG_FILE')
-    file_china = 'diccionario_china'
-    
-    actual_date = datetime.today().strftime('%Y/%m/%d')
-
-    log = GlobalLog('diccionario_china.xlsx', 'No CBC China Dictionary', dl_connection, log_container, log_file, out_container, in_container)
-
-    clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
-
-    log.info('Inicio de Procesamiento No CBC China Dictionary', ignore=False)
-    
-    #Se configura spark
-    clean_process.configureSpark()
-        
-    #CHINA
-    df = clean_process.extractFiles(path, file_china,'xlsx', schema_china, {
-        'header': True
-    })
-
-    df = clean_process.dfChangeColumnNames(df, new_column_names_china)      
-    df['sku_description'] = df['sku_description'].str.upper().str.strip()
-    df['quantity'] = df['quantity'].astype(int)
-    df['combo_name'] = df['combo_name'].str.upper().str.strip()
-
-    df = clean_process.dfAddRequiredColumns(df)
-
-    #print(df)   
-    
-    clean_process.saveFile(df, path + file_china,path)
-
-    log.info('Fin de Procesamiento No CBC China Dictionary', ignore=False)
+filename="diccionario_ventas.xlsx"
+diccionario,path_almacenamiento = main(filename,diccionario_clientes)
+#diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
+azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-transformData()
+# MAGIC %md
+# MAGIC ### Diccionario de clientes
+
+# COMMAND ----------
+
+filename="diccionario_clientes.xlsx"
+diccionario,path_almacenamiento = main(filename,diccionario_sku)
+#diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
+azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

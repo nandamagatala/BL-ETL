@@ -6,6 +6,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
+%pip install fsspec
 %pip install pyarrow
 %pip install fastparquet
 %pip install msoffcrypto-tool
@@ -22,6 +23,7 @@ import numpy as np
 import warnings
 import logging
 import calendar
+import fsspec
 import time
 import io
 import os
