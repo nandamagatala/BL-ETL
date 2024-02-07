@@ -83,6 +83,8 @@ COLUMNAS = {
         "SABOR":"flavor"
     },
 }
+#Flag para saber si hay data nueva 
+continue_process = False
 
 # COMMAND ----------
 
@@ -101,6 +103,7 @@ class CleanProcess():
         self.file_prod = ""
         self.globallog = globallog
         self.df = pd.DataFrame(columns=['hier_num', 'hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','source_name','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year','report_date'])
+
 
     def extractFile(self, base):
         try:
@@ -253,6 +256,9 @@ class CleanProcess():
                 if period_temporal < period:
                     period = period_temporal
                     dbutils.jobs.taskValues.set(key = 'period', value = str_period_temporal.replace("/", "-"))
+                    dbutils.jobs.taskValues.set(key = 'status', value = 'continue')
+                    continue_process = True
+
 
                 print('obtener columnas por tag y short')
                 df_temporal.columns = df_temporal.columns.to_series().map(lambda key: columns.get("SHORT").get(key) if key in columns.get("SHORT") else key)
@@ -310,6 +316,7 @@ class CleanProcess():
                 print(per_tag, 'no existía', 'cargó:', (end-start), "s")
                 
             
+
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar Nielsen', optExcInfo=sys.exc_info())
@@ -349,6 +356,12 @@ def transformData():
         print('base:', (end_2-start_2), "s")
     end_1 = time.time()
     print('total time:', (end_1-start_1), "s")
+
+    if not continue_process:
+        log.info('Se detendrá el flujo debido a que no hay data nueva',ignore=False)
+        print('Se detendrá el flujo debido a que no hay data nueva')
+        dbutils.jobs.taskValues.set(key = 'status', value = 'stop')
+
 
     log.info('Fin de Procesamiento', ignore=False)
 
