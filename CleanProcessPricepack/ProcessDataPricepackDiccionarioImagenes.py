@@ -6,6 +6,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pandas
+%pip install fsspec
 %pip install xlrd
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
@@ -13,97 +14,18 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 from azure.storage.blob import BlobServiceClient
 from datetime import datetime,timedelta
-from datetime import time as dtime
-from librarytools import GlobalLog
 import pandas as pd
 import numpy as np
 import warnings
 import binascii
-import calendar
-import logging
 import base64
-import time
-import io
 import os
 # Variables
-#from generales import AzureConnection
+from azureconnection import AzureConnection
+from librarytools import GlobalLog
 warnings.simplefilter("ignore")
 # quitar limite de columnas
 pd.set_option('display.max_columns', None)
-
-# COMMAND ----------
-
-class AzureConnection:
-    def __init__(self, STORAGE_DLBELIVDATA_CONNECTION):
-        self.STORAGE_DLBELIVDATA_CONNECTION = STORAGE_DLBELIVDATA_CONNECTION
-
-    def connect(self):
-        self.blob_service_client=BlobServiceClient.from_connection_string(self.STORAGE_DLBELIVDATA_CONNECTION)
-
-    def upload_dataframe(self,dataframe,filePath,container_zone):
-        pathInsert=f"{filePath}.parquet"
-        output = dataframe.to_parquet(index=False)
-        blob_client = self.blob_service_client.get_blob_client(container=container_zone, blob=pathInsert)
-        blob_client.upload_blob(output, overwrite=True, connection_timeout=18000)
-
-    def days_loader(self,days,historical):
-        if days == -1:
-            return ['']
-        days_before = datetime.today() - timedelta(days=days)
-        date_list = [days_before + timedelta(days=x+1) for x in range(0, (datetime.today() - days_before).days)]
-        date_str = [x.strftime("%Y/%m/%d/") for x in date_list]
-        if historical:
-            date_str.append('historico/')
-        return date_str
-
-    def lista_blobs(self,container,basePath,extension):
-        container_client=self.blob_service_client.get_container_client(container)
-        blob_list = container_client.list_blobs(name_starts_with=basePath)
-        files = [blob.name for blob in blob_list if blob.name.endswith(extension)]
-        return files
-
-    def blobs_from(self,dias=30,container=None,basePath=None,extension='csv',historical=False):
-        list_days=self.days_loader(dias,historical)
-        list_path=[basePath+day for day in list_days]
-        files=[]
-        for path in list_path:
-            files.extend(self.lista_blobs(container,path,extension))
-        return files
-
-    def download_in_memory(self,container,path):
-        file_client = self.blob_service_client.get_blob_client(container=container, blob=path)
-        with io.BytesIO() as f:
-            # return bytes array of the file
-            downloader =file_client.download_blob()
-            b=downloader.readinto(f)
-            return f.getvalue()
-
-    def download_file_to_dataframe(self,container,path,spark=None):
-        try:
-            tipo=str(path.split('.')[-1]).lower()
-            if tipo == 'parquet' and spark is not None:
-                dataF = spark.read.format('parquet').option("inferSchema","false").load(container+'/'+path)
-                return dataF
-            else:
-                file_client = self.blob_service_client.get_blob_client(container=container, blob=path)
-                with io.BytesIO() as f:
-                    downloader =file_client.download_blob()
-                    b=downloader.readinto(f)
-                    if tipo == 'excel' or tipo == 'xlsx' or tipo == 'xls':
-                        dataF=pd.read_excel(f)
-                    if tipo == 'csv':
-                        try:
-                            csv=f.getvalue().decode('utf-8')
-                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding='utf-8')
-                        except:
-                            csv=f.getvalue().decode('utf-16')
-                            dataF=pd.read_csv(io.StringIO(csv),escapechar='\n', encoding='utf-8',sep='\t')
-                    if tipo == 'parquet':
-                        dataF=pd.read_parquet(f)
-            return dataF
-        except Exception as e:
-            print('Error de Exception: '+str(e))
-            return None#
 
 # COMMAND ----------
 
@@ -118,20 +40,25 @@ class Settings():
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
+    # DICIONARIOS
+    dic_nielsen_img_path  = "creado_interno/base_pricepack/base_pricepack_nielsen/"
+    dic_pricepack_img_path= "creado_interno/base_pricepack_beliv/"
+    # RUTA IMAGENES
+    imagenes_franchise='creado_interno/base_pricepack_images/base_pricepack_franchise_images/'
+    imagenes_nielsen='creado_interno/base_pricepack_images/base_pricepack_nielsen_images/'
 
 settings = Settings()
-actual_date=datetime.today().strftime('%Y/%m/%d')#.replace('/0','/')
-#actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
+actual_date=datetime.today().strftime('%Y/%m/%d')
 
-GLOBALLOG = GlobalLog(filename='Nielsen',
+GLOBALLOG = GlobalLog(filename='Pricepack',
                       fuente='Procesamiento de Imágenes Pricepack',
                       dl_connection=settings.DLBELIVDATA_CONNECTION,
                       log_container=settings.LOG_CONTAINER,
                       log_file=settings.LOG_FILE,
-                      zona='zona-resultados',
+                      zona='zona-procesados',
                       origen='zona-crudos')
 
-#GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info(msg='Inicio de procesamiento Pricepack',ignore=False)
 
 # COMMAND ----------
 
@@ -143,12 +70,8 @@ except Exception as e:
 
 # COMMAND ----------
 
-BLOB_BASE_FRACNHISE_IMAGES_BELIV='creado_interno/base_pricepack_images/base_pricepack_franchise_images/'
-BLOB_BASE_NIELSEN_IMAGES_BELIV='creado_interno/base_pricepack_images/base_pricepack_nielsen_images/'
-BLOB_BASE_NIELSEN_BASE_BELIV = 'creado_interno/base_pricepack/base_pricepack_nielsen'
-
-lista_franchise = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=BLOB_BASE_FRACNHISE_IMAGES_BELIV,extension='jpg')
-lista_nielsen = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=BLOB_BASE_NIELSEN_IMAGES_BELIV,extension='png')
+lista_franchise = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.imagenes_franchise,extension='jpg')
+lista_nielsen = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.imagenes_nielsen,extension='png')
 
 lista = lista_franchise + lista_nielsen
 # usar la funcion de azure connection de descargar en memoria
@@ -187,53 +110,95 @@ df_images = pd.DataFrame()
 df_images['name'] = images_names
 df_images['image_meta_data_hex'] = array_images_hex
 df_images['image_meta_data_base64'] = array_images_base64
-df_images['image_meta_data_hex_type'] = tipo
+df_images['image_meta_data_type'] = tipo
 
 # COMMAND ----------
 
-diccionario_imagenes="creado_interno/base_pricepack/base_pricepack_nielsen/"
-lista_diccionario = azureConnection.blobs_from(dias=57,container=settings.CRUDOS_CONTAINER_NAME,basePath=diccionario_imagenes,extension='xlsx')
-lista=lista_diccionario[0]
+# Diccionario Imagenes Nielsen
+lista_nielsen = azureConnection.blobs_from(dias=75,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dic_nielsen_img_path,extension='xlsx')
+# Diccionario Imagenes Pricepack
+lista_pricepack=azureConnection.blobs_from(dias=10,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dic_pricepack_img_path,extension='xlsx')
+
+dic_nielsen_path=lista_nielsen[0]
+dic_pricepack_path=lista_pricepack[0]
 
 # COMMAND ----------
 
-#diccionario_imagenes="creado_interno/base_pricepack/base_pricepack_beliv/"
-#diccionario_imagenes=f"creado_interno/base_pricepack/base_pricepack_nielsen/{actual_date}"
-#print(diccionario_imagenes)
-#df_images
-
-# COMMAND ----------
-
-#diccionario_imagenes="creado_interno/base_pricepack/base_pricepack_beliv/"
-diccionario_imagenes=f"creado_interno/base_pricepack/base_pricepack_nielsen/{actual_date}"
-print(diccionario_imagenes)
 # Descargar el diccionario de imágenes
-lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=lista)
-# Eliminar las columnas ["Posición","'Share of Market', 'Share of Segment', 'PTC-Price to Consumer x U','Precio Promedio PTC x U','Precio Promedio PTC x U - DTT', 'PTR-Price to Retail x Cj','DP','DN'"]
-lecture.drop(["Posición",'Share of Market', 'Share of Segment', 'PTC-Price to Consumer x U','Precio Promedio PTC x U','Precio Promedio PTC x U - DTT', 'PTR-Price to Retail x Cj','DP','DN'],axis=1,inplace=True)
+df_nielsen_imagenes_dic = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=dic_nielsen_path)
+# Eliminar las columnas
+df_nielsen_imagenes_dic.drop(["Posición",'Share of Market', 'Share of Segment', 'PTC-Price to Consumer x U','Precio Promedio PTC x U','Precio Promedio PTC x U - DTT', 'PTR-Price to Retail x Cj','DP','DN','ID 2','ID'],axis=1,inplace=True)
 # Renombrar las columnas
-# 'País' a 'country, 'Canal' a ''channel, 'Categoría' a 'main_segment', 'Segmento' a ''occasion, 'Marca' a 'brand', 'ML x Unidad' a ''size_in_ml, 'Unidades x Caja' a 'units_per_case', 'Tipo Empaque' a 'container', 'Empresa' a 'producer', 'ID 2' a 'id_code', 'ID Imagen' a 'title_image, 'ID' a 'id'
-lecture.rename(columns={'País':'country','Canal':'channel','Categoría':'main_segment','Segmento':'occasion','Marca':'brand','ML x Unidad':'size_in_ml','Unidades x Caja':'units_per_case','Tipo Empaque':'container','Empresa':'producer','ID 2':'id_code','ID Imagen':'title_image','ID':'id'},inplace=True)
+df_nielsen_imagenes_dic.rename(columns={'País':'country',
+                                        'Canal':'channel',
+                                        'Categoría':'main_segment',
+                                        'Segmento':'occasion',
+                                        'Marca':'brand',
+                                        'ML x Unidad':'size_in_ml',
+                                        'Unidades x Caja':'units_per_case',
+                                        'Tipo Empaque':'container',
+                                        'Empresa':'producer',
+                                        'ID Imagen':'title_image'},inplace=True)
 # Eliminar duplicados
-lecture.drop_duplicates(inplace=True)
+df_nielsen_imagenes_dic.drop_duplicates(inplace=True)
 # detele nulls in title_image
-lecture.dropna(subset=['title_image'],inplace=True)
+df_nielsen_imagenes_dic.dropna(subset=['title_image'],inplace=True)
 # Pasar a mayúsculas las columnas country,channel,brand,main_segment,container
-lecture['brand'] = lecture['brand'].str.upper()
-lecture['country'] = lecture['country'].str.upper()
-lecture['channel'] = lecture['channel'].str.upper()
-lecture['occasion'] = lecture['occasion'].str.upper()
-lecture['container'] = lecture['container'].str.upper()
-lecture['main_segment'] = lecture['main_segment'].str.upper()
-# Filtrar cuando country sea GUATEMALA
-#lecture = lecture[lecture['country'] == 'GUATEMALA']
+df_nielsen_imagenes_dic['brand'] = df_nielsen_imagenes_dic['brand'].str.upper()
+df_nielsen_imagenes_dic['country'] = df_nielsen_imagenes_dic['country'].str.upper()
+df_nielsen_imagenes_dic['channel'] = df_nielsen_imagenes_dic['channel'].str.upper()
+df_nielsen_imagenes_dic['occasion'] = df_nielsen_imagenes_dic['occasion'].str.upper()
+df_nielsen_imagenes_dic['container'] = df_nielsen_imagenes_dic['container'].str.upper()
+df_nielsen_imagenes_dic['main_segment'] = df_nielsen_imagenes_dic['main_segment'].str.upper()
+
+# COMMAND ----------
+
+# Descargar el diccionario de imágenes
+df_pricepack_imagenes_dic = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=dic_pricepack_path)
+#df_pricepack_imagenes_dic
+df_pricepack_imagenes_dic.drop(["Posición",'Share of Market', 'Share of Segment', 'PTC-Price to Consumer x U','Precio Promedio PTC x U','Precio Promedio PTC x U - DTT', 'PTR-Price to Retail x Cj','DP','DN','ID 2','ID', 'Censo Oferta','Nuevo Precio PTC','Nuevo Precio PTR'],axis=1,inplace=True)
+
+df_pricepack_imagenes_dic.rename(columns={'País':'country',
+                                          'Canal':'channel',
+                                          'Categoría':'main_segment',
+                                          'Segmento':'occasion',
+                                          'Marca':'brand',
+                                          'ML x Unidad':'size_in_ml',
+                                          'Unidades x Caja':'units_per_case',
+                                          'Tipo Empaque':'container',
+                                          'Empresa':'producer',
+                                          'ID Imagen':'title_image'},inplace=True)
+
+df_pricepack_imagenes_dic.drop_duplicates(inplace=True)
+df_pricepack_imagenes_dic.dropna(subset=['title_image'],inplace=True)
+# Pasar a mayúsculas las columnas country,channel,brand,main_segment,container
+df_pricepack_imagenes_dic['brand'] = df_pricepack_imagenes_dic['brand'].str.upper()
+df_pricepack_imagenes_dic['country'] = df_pricepack_imagenes_dic['country'].str.upper()
+df_pricepack_imagenes_dic['channel'] = "TRADICIONAL"
+df_pricepack_imagenes_dic['occasion'] = df_pricepack_imagenes_dic['occasion'].str.upper()
+df_pricepack_imagenes_dic['container'] = df_pricepack_imagenes_dic['container'].str.upper()
+df_pricepack_imagenes_dic['main_segment'] = df_pricepack_imagenes_dic['main_segment'].str.upper()
+
+# COMMAND ----------
+
+df_dic_imagenes = pd.concat([df_nielsen_imagenes_dic,df_pricepack_imagenes_dic])
+df_dic_imagenes.drop_duplicates(inplace=True)
+
+# COMMAND ----------
+
+df_dic_imagenes
+
+# COMMAND ----------
+
 # Unir el dataframe de las imagenes con el dataframe de los productos
-df_images_gt = lecture.merge(df_images,how='left',left_on='title_image',right_on='name')
+df_images_gt = df_dic_imagenes.merge(df_images,how='left',left_on='title_image',right_on='name')
 # Eliminar las columnas ['title_image','name']
 df_images_gt.drop(['title_image'],axis=1,inplace=True)
 # Cargar el dataframe a azure
-azureConnection.upload_dataframe(df_images_gt,diccionario_imagenes+"diccionario_imagenes",settings.PROCESADOS_CONTAINER_NAME)
-
-# COMMAND ----------
-
-df_images_gt
+df_images_gt["image_meta_data_hex"]=df_images_gt["image_meta_data_hex"].astype(str)
+df_images_gt["image_meta_data_base64"]=df_images_gt["image_meta_data_base64"].astype(str)
+df_images_gt["image_meta_data_hex"]=df_images_gt["image_meta_data_hex"].str[2:-1]
+df_images_gt["image_meta_data_base64"]=df_images_gt["image_meta_data_base64"].str[2:-1]
+df_images_gt["image_meta_data_hex"] = "data:image/"+df_images_gt["image_meta_data_type"]+";base64,"+df_images_gt["image_meta_data_hex"]
+df_images_gt["image_meta_data_base64"] = "data:image/"+df_images_gt["image_meta_data_type"]+";base64,"+df_images_gt["image_meta_data_base64"]
+azureConnection.upload_dataframe(df_images_gt,"creado_interno/pricepack/diccionario_imagenes/dic_imagenes",settings.PROCESADOS_CONTAINER_NAME)
