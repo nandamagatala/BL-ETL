@@ -20,6 +20,7 @@ import pandas as pd
 
 from typing import Dict, Any, Optional
 from datetime import datetime
+from datetime import date
 from pyspark.sql.dataframe import DataFrame
 from pyspark.sql.functions import lit, year, to_date, regexp_replace,col,when
 from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
@@ -40,8 +41,7 @@ class Settings():
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
-    DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
-    diccionario =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
+    diccionario =os.environ.get('BLOB_BASE_NO_CBC_DICCIONARIOS')
 
 settings = Settings()
 
@@ -93,6 +93,13 @@ diccionario_clientes={
 	"sabor"						:["internal_flavor",str],
 	"unidades_caja"				:["internal_units_per_box",float],
 	"relacion"					:["relation",float]
+}
+
+diccionario_china={
+	"First item_product_attributes"	:["sku_description",str],
+	"Quantity":["quantity",int],
+	"Combo name":["combo_name",str]
+	
 }
 
 # COMMAND ----------
@@ -181,7 +188,21 @@ azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCES
 
 filename="diccionario_clientes.xlsx"
 diccionario,path_almacenamiento = main(filename,diccionario_sku)
-#diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
+azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ###Diccionario China Sales
+# MAGIC
+
+# COMMAND ----------
+
+filename="diccionario_china.xlsx"
+diccionario,path_almacenamiento = main(filename,diccionario_china)
+actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+diccionario['ingest_date'] = pd.to_datetime(actual_date)
+diccionario['year'] = int(pd.to_datetime(actual_date).year)
 azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
