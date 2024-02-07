@@ -12,10 +12,12 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import os
+import io
 
 from datetime import datetime
 from librarytools import GlobalLog
 from sendautomatedemail import SendAutomatedEmail
+from azure.storage.blob import BlobServiceClient, BlobClient
 
 # COMMAND ----------
 
@@ -29,22 +31,31 @@ send_email = SendAutomatedEmail(
 # COMMAND ----------
 
 class ExposeSAP:
-    def __init__(self, connection_string, in_container, table_name, actual_date, globallog):
+    def __init__(self, connection_string, connection_string_apex, in_container, table_name, globallog):
         dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in connection_string.split(';')) }
-        self.storage_account_name = dl_connection_dict['AccountName']
-        self.dl_connection = connection_string
+        self.storage_account_access_key = dl_connection_dict['AccountKey']
+        dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in connection_string_apex.split(';')) }
+        self.storage_account_name_apex = dl_connection_dict['AccountName']
+        self.storage_account_access_key_apex = dl_connection_dict['AccountKey']
         self.table_name = table_name
         self.in_container = in_container
-        self.actual_date = actual_date
         self.globallog = globallog
 
+    def setConnApex(self):
+        spark.conf.set(f"fs.azure.account.key.datalakecentralprd.dfs.core.windows.net",self.storage_account_access_key_apex)
+
+    def setConnBeliv(self):
+        spark.conf.set(f"fs.azure.account.key.dlbelivdataprod.dfs.core.windows.net", self.storage_account_access_key)
+
     def extractFile(self, file_path):
-        path = f"abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{file_path}{self.actual_date}/"
+        self.setConnApex()
+        path = f"abfss://{self.in_container}@{self.storage_account_name_apex}.dfs.core.windows.net/{file_path}"
         print(path)
         self.df = spark.read.load(path, format='parquet', header=True)
         self.df.printSchema()
     
     def exposeTable(self):
+        self.setConnBeliv()
         self.df.write.format("delta").mode("overwrite").saveAsTable(self.table_name)
 
 # COMMAND ----------
@@ -53,26 +64,25 @@ def extractAndExpose():
     table_name = os.environ.get('TABLE_NAME_MBEW')
     file_path = os.environ.get('FILE_PATH_MBEW')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
 
-    actual_date = datetime.today().strftime('%Y/%m/%d')
-
     log = GlobalLog(table_name, 'Extraccion de MBEW', dl_connection, log_container, log_file, table_name, in_container)
 
-    expose_sap = ExposeSAP(dl_connection, in_container, table_name, actual_date, log)
+    expose_sap = ExposeSAP(dl_connection, dl_connection_apex, in_container, table_name, log)
 
     log.info('Inicio de extraccion MBEW', ignore=False)
     try:
         expose_sap.extractFile(file_path)
         expose_sap.exposeTable()
     except Exception as e:
-        print(e)
         body = f"<h3>Error al extraer la fuente SAP MBEW</h3>"
         send_email.addHTML(SendAutomatedEmail.Section.ERRORS.value,body)
         send_email.sendEmail()
-
+        raise e
+        
     log.info('Fin de extraccion MBEW', ignore=False)
     
 
