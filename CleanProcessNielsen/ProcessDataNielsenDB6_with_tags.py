@@ -102,6 +102,7 @@ class CleanProcess():
         self.globallog = globallog
         self.df = pd.DataFrame(columns=['hier_num', 'hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','source_name','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year','report_date'])
 
+
     def extractFile(self, base):
         try:
             path_file = self.in_container + '/' + self.path + base  + '/dim/' + self.actual_date + '/dim.csv'
@@ -189,6 +190,7 @@ class CleanProcess():
             self.file_per.seek(0)
             self.file_prod.seek(0)
             print('inicia carga de df')
+            self.globallog.info
             dim = None
             fact_data = None
             fct = None
@@ -253,6 +255,9 @@ class CleanProcess():
                 if period_temporal < period:
                     period = period_temporal
                     dbutils.jobs.taskValues.set(key = 'period', value = str_period_temporal.replace("/", "-"))
+                    log.info('Se detendrá el flujo debido a que no hay data nueva',ignore=False)
+                    dbutils.jobs.taskValues.set(key = 'status', value = 'stop')
+
 
                 print('obtener columnas por tag y short')
                 df_temporal.columns = df_temporal.columns.to_series().map(lambda key: columns.get("SHORT").get(key) if key in columns.get("SHORT") else key)
@@ -310,6 +315,7 @@ class CleanProcess():
                 print(per_tag, 'no existía', 'cargó:', (end-start), "s")
                 
             
+
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar Nielsen', optExcInfo=sys.exc_info())
