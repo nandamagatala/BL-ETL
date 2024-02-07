@@ -190,7 +190,6 @@ class CleanProcess():
             self.file_per.seek(0)
             self.file_prod.seek(0)
             print('inicia carga de df')
-            self.globallog.info
             dim = None
             fact_data = None
             fct = None
