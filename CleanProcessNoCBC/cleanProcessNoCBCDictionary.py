@@ -20,6 +20,7 @@ import pandas as pd
 
 from typing import Dict, Any, Optional
 from datetime import datetime
+from datetime import date
 from pyspark.sql.dataframe import DataFrame
 from pyspark.sql.functions import lit, year, to_date, regexp_replace,col,when
 from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
@@ -199,7 +200,9 @@ azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCES
 
 filename="diccionario_china.xlsx"
 diccionario,path_almacenamiento = main(filename,diccionario_china)
-#diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
+actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+diccionario['ingest_date'] = pd.to_datetime(actual_date)
+diccionario['year'] = int(pd.to_datetime(actual_date).year)
 azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
