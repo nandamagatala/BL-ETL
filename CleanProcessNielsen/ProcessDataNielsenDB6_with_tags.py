@@ -257,6 +257,7 @@ class CleanProcess():
                     period = period_temporal
                     dbutils.jobs.taskValues.set(key = 'period', value = str_period_temporal.replace("/", "-"))
                     dbutils.jobs.taskValues.set(key = 'status', value = 'continue')
+                    continue_process = True
 
 
                 print('obtener columnas por tag y short')
