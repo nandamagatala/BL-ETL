@@ -11,6 +11,8 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
+import os
+
 from datetime import datetime
 from librarytools import GlobalLog
 from sendautomatedemail import SendAutomatedEmail
