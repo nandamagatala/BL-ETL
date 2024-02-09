@@ -13,6 +13,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 import os
 import io
+import sys
 
 from datetime import datetime
 from librarytools import GlobalLog
@@ -81,7 +82,7 @@ def extractAndExpose():
         body = f"<h3>Error al extraer la fuente SAP MBEW</h3>"
         send_email.addHTML(SendAutomatedEmail.Section.ERRORS.value,body)
         send_email.sendEmail()
-        raise e
+        log.error(f'Error al exponer la fuente SAP MBEW', optExcInfo = sys.exc_info())
         
     log.info('Fin de extraccion MBEW', ignore=False)
     
