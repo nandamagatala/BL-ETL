@@ -200,9 +200,6 @@ azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCES
 
 filename="diccionario_china.xlsx"
 diccionario,path_almacenamiento = main(filename,diccionario_china)
-actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-diccionario['ingest_date'] = pd.to_datetime(actual_date)
-diccionario['year'] = int(pd.to_datetime(actual_date).year)
 azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
