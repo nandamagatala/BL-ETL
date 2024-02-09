@@ -49,7 +49,7 @@ class ExposeSAP:
         blob_data.download_to_stream(bytes_data)
         
         df_spark = spark.createDataFrame(pd.read_parquet(bytes_data)) 
-        df_spark = df_spark.withColumn("inges_date", to_date(lit(self.actual_date), "yyyy/MM/dd"))
+        df_spark = df_spark.withColumn("ingest_date", to_date(lit(self.actual_date), "yyyy/MM/dd"))
         self.df = df_spark
         self.df.printSchema()
     
