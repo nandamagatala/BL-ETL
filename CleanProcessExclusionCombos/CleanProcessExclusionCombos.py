@@ -1,8 +1,14 @@
 # Databricks notebook source
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pandas
-# MAGIC %pip install xlrd
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install azure-storage-blob
+%pip install openpyxl
+%pip install pandas
+%pip install fsspec
+%pip install xlrd
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
@@ -18,8 +24,8 @@ import time
 import io
 import os
 # Variables
-from generales import AzureConnection
-from generales import GlobalLog
+from azureconnection import AzureConnection
+from librarytools import GlobalLog
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
@@ -41,13 +47,15 @@ class Settings():
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,
-                    LOG_CONTAINER=settings.LOG_CONTAINER,
-                    LOG_FILE=settings.LOG_FILE,
-                    actual_date=actual_date,
-                    fuente='Lista de combos para exclusión de explosión')
+GLOBALLOG = GlobalLog(filename="Lista Explosion",
+                      fuente='Lista de combos para exclusión de explosión',
+                      dl_connection=settings.DLBELIVDATA_CONNECTION,
+                      log_container=settings.LOG_CONTAINER,
+                      log_file=settings.LOG_FILE,
+                      zona='zona-procesados',
+                      origen='zona-crudos')
 
-GLOBALLOG.info(msg="Inicio de procesamiento para lista de combos para exclusión de explosión",ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Inicio de procesamiento para lista de combos para exclusión de explosión', ignore=False)
 
 # COMMAND ----------
 
@@ -59,7 +67,6 @@ except Exception as e:
 
 spark.conf.set(f"fs.azure.account.key.{settings.DLBELIVDATA_NAME}.dfs.core.windows.net",settings.DLBELIVDATA_KEY_CONNECTION)
 connection_process_url = f"abfss://{settings.PROCESADOS_CONTAINER_NAME}@{settings.DLBELIVDATA_NAME}.dfs.core.windows.net/"
-current_date = datetime.now().strftime("%Y-%m-%d")
 
 # COMMAND ----------
 
@@ -86,4 +93,4 @@ azureConnection.upload_dataframe(matriz,str(file.split('.')[0]),settings.PROCESA
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg="Fin de procesamiento para lista de combos para exclusión de explosión",ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Fin de procesamiento para lista de combos para exclusión de explosión', ignore=False)

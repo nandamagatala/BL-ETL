@@ -1,22 +1,30 @@
 # Databricks notebook source
-# MAGIC %pip install pandas==2.1.0
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pyarrow
-# MAGIC %pip install fastparquet
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install azure-storage-blob
+%pip install openpyxl
+%pip install pandas
+%pip install fsspec
+%pip install pyarrow
+%pip install fastparquet
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
+from azure.storage.blob import BlobClient, BlobServiceClient
+from datetime import date,datetime
 import pandas as pd
+import logging
+import fsspec
+import time
+import sys
 import io
 import os
-import sys
-import time
-import fsspec
-import logging
-from generales import GlobalLog
-from datetime import date,datetime
-from azure.storage.blob import BlobClient, BlobServiceClient
+# Variables
+from azureconnection import AzureConnection
+from librarytools import GlobalLog
 
 # COMMAND ----------
 
@@ -35,16 +43,16 @@ class Settings():
     LOG_FILE     =  os.environ.get('LOG_FILE')
     
 settings = Settings()
-actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,
-                    LOG_CONTAINER=settings.LOG_CONTAINER,
-                    LOG_FILE=settings.LOG_FILE,
-                    filename = "bf_ysdtbmto0000436",
-                    actual_date=actual_date,
-                    fuente='Catálogo de Regiones Comerciales')
+GLOBALLOG = GlobalLog(filename="bf_ysdtbmto0000436",
+                      fuente='Catálogo de Regiones Comerciales',
+                      dl_connection=settings.DLBELIVDATA_CONNECTION,
+                      log_container=settings.LOG_CONTAINER,
+                      log_file=settings.LOG_FILE,
+                      zona='zona-procesados',
+                      origen='zona-crudos')
 
-GLOBALLOG.info(msg='Inicio de procesamiento de catálogo de Regiones Comerciales',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Inicio de procesamiento de catálogo de Regiones Comerciales', ignore=False)
 actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
 
 # COMMAND ----------
@@ -53,7 +61,6 @@ class CleanProcess():
     def extractFile(self, container,path_file):
         try:
             blob_client = BlobClient.from_connection_string(conn_str=settings.dl_connection_apex, container_name=container,  blob_name=path_file)
-            print(path_file,container)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
             blob_data.download_to_stream(bytes_data)
@@ -106,4 +113,4 @@ transformData()
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin de procesamiento de catálogo de Regiones Comerciales',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Fin de procesamiento de catálogo de Regiones Comerciales', ignore=False)

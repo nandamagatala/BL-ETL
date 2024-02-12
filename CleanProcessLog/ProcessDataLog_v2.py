@@ -1,16 +1,24 @@
 # Databricks notebook source
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pandas
-# MAGIC %pip install xlrd
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install azure-storage-blob
+%pip install openpyxl
+%pip install fsspec
+%pip install pandas
+%pip install xlrd
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
 from azure.storage.blob import BlobServiceClient
 from datetime import datetime, timedelta
 import pandas as pd
+import configparser
 import warnings
 import logging
+import pytz
 import time
 import os
 ##
@@ -20,11 +28,8 @@ from delta.tables import DeltaTable
 from pyspark.sql.window import Window
 import pyspark.sql.functions as F
 # Variables
-from generales import AzureConnection
-from generales import GlobalLog
-import configparser
-import pytz
-
+from azureconnection import AzureConnection
+from librarytools import GlobalLog
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
@@ -52,11 +57,13 @@ settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 print(datetime.today())
 
-GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,
-                    LOG_CONTAINER=settings.LOG_CONTAINER,
-                    LOG_FILE=settings.LOG_FILE,
-                    actual_date=actual_date,
-                    fuente='Logs')
+GLOBALLOG = GlobalLog(filename="Process Logs",
+                      fuente='Process Logs',
+                      dl_connection=settings.DLBELIVDATA_CONNECTION,
+                      log_container=settings.LOG_CONTAINER,
+                      log_file=settings.LOG_FILE,
+                      zona='zona-procesados',
+                      origen='zona-crudos')
 
 #GLOBALLOG.info(msg='Inicio de lectura de Logs',ignore=False,zonaDestino='zona-procesados',origen='Logs')
 
@@ -166,7 +173,7 @@ for file in lista:
     print('_________   ' + file+ '   __________')
     filename=str(file).split('/')[-1]
     path_log=str(settings.LOG_CONTAINER+'/'+file).replace(filename,'')
-    iteracion=azureConnection.download_file_to_dataframe(settings.LOG_CONTAINER,file)
+    iteracion=azureConnection.download_file_to_dataframe(settings.LOG_CONTAINER,file,sep="|")
     if iteracion is None:
         continue
     iteracion['log_timestamp']=filename.split('.')[0]
