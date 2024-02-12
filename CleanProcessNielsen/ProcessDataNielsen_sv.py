@@ -164,9 +164,10 @@ class CleanProcess():
             #print('paso test')
             #Para validar la data
             #print(df.head(20))
+            dbutils.widgets.text("ingest_date", pd.to_datetime(self.actual_date), "Ingest Date")
 
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-
+            
             # Process to save data in zona-procesados
             df_parquet = self.df.to_parquet(index=False)
 
