@@ -1,22 +1,28 @@
 # Databricks notebook source
-# MAGIC %pip install pandas==2.1.0
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pyarrow
-# MAGIC %pip install fastparquet
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install azure-storage-blob
+%pip install fastparquet
+%pip install openpyxl
+%pip install pyarrow
+%pip install pandas
+%pip install fsspec
 
 # COMMAND ----------
 
+from azure.storage.blob import BlobClient, BlobServiceClient
+import fsspec
 import pandas as pd
 import io
 import os
 import sys
 import time
-import fsspec
-import logging
-from generales import GlobalLog
-from datetime import date,datetime
-from azure.storage.blob import BlobClient, BlobServiceClient
+# Variables
+from azureconnection import AzureConnection
+from librarytools import GlobalLog
+warnings.simplefilter("ignore")
 
 # COMMAND ----------
 
@@ -35,17 +41,16 @@ class Settings():
     LOG_FILE     =  os.environ.get('LOG_FILE')
 
 settings = Settings()
-actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,
-                    LOG_CONTAINER=settings.LOG_CONTAINER,
-                    LOG_FILE=settings.LOG_FILE,
-                    filename = "bf_ysdtbmto0000437",
-                    actual_date=actual_date,
-                    fuente= "Catálogo de oficina de ventas")
+GLOBALLOG = GlobalLog(filename="bf_ysdtbmto0000437",
+                      fuente='Catálogo de oficina de ventas',
+                      dl_connection=settings.DLBELIVDATA_CONNECTION,
+                      log_container=settings.LOG_CONTAINER,
+                      log_file=settings.LOG_FILE,
+                      zona='zona-procesados',
+                      origen='zona-crudos')
 
-GLOBALLOG.info(msg='Inicio de procesamiento de catálogo de oficina de ventas',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
-actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+GLOBALLOG.info('Inicio de procesamiento de catálogo de oficina de ventas', ignore=False)
 
 # COMMAND ----------
 
@@ -102,4 +107,4 @@ transformData()
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin de procesamiento de catálogo de oficina de ventas',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Fin de procesamiento de catálogo de oficina de ventas', ignore=False)

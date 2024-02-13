@@ -1,10 +1,16 @@
 # Databricks notebook source
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install msoffcrypto-tool
-# MAGIC %pip install fastparquet
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pyarrow
-# MAGIC %pip install pandas
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install azure-storage-blob
+%pip install msoffcrypto-tool
+%pip install fastparquet
+%pip install openpyxl
+%pip install pyarrow
+%pip install pandas
+%pip install fsspec
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
@@ -13,11 +19,11 @@ from datetime import datetime,date
 import logging,warnings
 import pandas as pd
 import sys,io,os
+import fsspec
 import json
-
 # Variables
-from generales import AzureConnection
-from generales import GlobalLog
+from azureconnection import AzureConnection
+from librarytools import GlobalLog
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
@@ -37,15 +43,16 @@ class Settings():
     bunker= "bunker/"
 
 settings = Settings()
-actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,
-                    LOG_CONTAINER=settings.LOG_CONTAINER,
-                    LOG_FILE=settings.LOG_FILE,
-                    actual_date=actual_date,
-                    fuente='Bunker')
+GLOBALLOG = GlobalLog(filename="Bunker",
+                      fuente='Bunker',
+                      dl_connection=settings.DLBELIVDATA_CONNECTION,
+                      log_container=settings.LOG_CONTAINER,
+                      log_file=settings.LOG_FILE,
+                      zona='zona-procesados',
+                      origen='zona-crudos')
 
-GLOBALLOG.info(msg='Inicio de procesamiento Bunker',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Inicio de procesamiento Bunker', ignore=False)
 
 # COMMAND ----------
 
@@ -680,4 +687,4 @@ for file in lista:
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin de procesamiento Bunker',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Fin de procesamiento Bunker', ignore=False)

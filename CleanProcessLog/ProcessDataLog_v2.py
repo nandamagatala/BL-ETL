@@ -264,16 +264,8 @@ df_sourceFlow=df_sourceFlow.withColumn('ingest_date',F.current_date())
 # COMMAND ----------
 
 columnas_incrementales_status=['source']
-df_sourceFlow = df_sourceFlow.drop("null_first(log_timestamp)",
-                                   "null_first(date_complete)",
-                                   "null_first(percentage)",
-                                   "nan_first(log_timestamp)",
-                                   "nan_first(date_complete)",
-                                   "nan_first(percentage)",
-                                   "sharepoint_first(log_timestamp)",
-                                   "sharepoint_first(date_complete)",
-                                   "sharepoint_first(percentage)",
-                                   )
+columns_list=["source","zona-crudos_log_timestamp","zona-crudos_date_complete","zona-crudos_percentage","zona-procesados_log_timestamp","zona-procesados_date_complete","zona-procesados_percentage","zona-resultados_log_timestamp","zona-resultados_date_complete","zona-resultados_percentage","ingest_date"]
+df_sourceFlow = df_sourceFlow.select(columns_list)
 df_sourceFlow = uniformidad_tipos(df_sourceFlow,schema_status)
 funcion_incremental_spark(df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS_PROD)
 df_sourceFlow.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_STATUS_PROD)
