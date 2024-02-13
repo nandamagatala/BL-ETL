@@ -9,20 +9,21 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pyarrow
 %pip install pandas
 %pip install fsspec
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
 from azure.storage.blob import BlobClient, BlobServiceClient
-import fsspec
+from datetime import date,datetime
 import pandas as pd
+import fsspec
+import time
+import sys
 import io
 import os
-import sys
-import time
 # Variables
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
-warnings.simplefilter("ignore")
 
 # COMMAND ----------
 
@@ -58,7 +59,6 @@ class CleanProcess():
     def extractFile(self, container,path_file):
         try:
             blob_client = BlobClient.from_connection_string(conn_str=settings.dl_connection_apex, container_name=container,  blob_name=path_file)
-            print(path_file,container)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
             blob_data.download_to_stream(bytes_data)
@@ -78,8 +78,6 @@ class CleanProcess():
             df = df_raw.rename(columns=columns)
             actual_date = datetime.today().strftime('%Y/%m/%d')
 
-            df['ingest_date'] = pd.to_datetime(actual_date)
-            df['year'] = pd.to_datetime(actual_date).year
             blob_service_client = BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
 
             # Process to save data in zona-procesados

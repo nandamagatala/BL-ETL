@@ -4,11 +4,11 @@ repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install azure-storage-blob
+%pip install fastparquet
 %pip install openpyxl
+%pip install pyarrow
 %pip install pandas
 %pip install fsspec
-%pip install pyarrow
-%pip install fastparquet
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -83,8 +83,6 @@ class CleanProcess():
             df = df.rename(columns=columns)
 
             actual_date = datetime.today().strftime('%Y/%m/%d')
-            df['ingest_date'] = pd.to_datetime(actual_date)
-            df['year'] = pd.to_datetime(actual_date).year
 
             blob_service_client = BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
 
