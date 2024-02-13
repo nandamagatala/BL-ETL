@@ -24,12 +24,11 @@ from datetime import datetime, date
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, connection_string_beliv, connection_string_apex, in_container, out_container, bronze_container, actual_date, globallog):
+    def __init__(self, connection_string_beliv, connection_string_apex, in_container, out_container, actual_date, globallog):
         self.dl_connection = connection_string_beliv
         self.dl_connection_apex = connection_string_apex
         self.in_container = in_container
         self.out_container = out_container
-        self.bronze_container = bronze_container
         self.actual_date = actual_date
         self.globallog = globallog
         
@@ -44,20 +43,23 @@ class CleanProcess():
             print(container, path_file_in)
             self.globallog.error(f'Error al obtener el documento del container origen', optExcInfo = sys.exc_info())
     
-    def process_sap_tables(self, path_msku_apex, path_data):
+    def process_sap_tables(self, tables_name, path_data):
         try:
-            df_msku = pd.read_parquet(self.extractFile(path_msku_apex, self.in_container))
+            table_msku = tables_name['msku']
+            df_msku = spark.sql(f'SELECT MATNR, WERKS, CHARG, KUNNR, SOBKZ, KULAB, KUINS, KUUML, KUEIN FROM {table_msku};')
             
-            df_t001w = spark.sql('select WERKS, LAND1 from bronze_prd.sap_ecc.t001w;').toPandas()
+            table_t001w = tables_name['t001w']
+            df_t001w = spark.sql(f'select WERKS, LAND1 from {table_t001w};')
             
-            df_mara = spark.sql('select MATNR,MATKL,MTART from bronze_prd.sap_ecc.mara;').toPandas()
-
-            df_marm = spark.sql('select MATNR, MEINH, UMREZ, UMREN from bronze_prd.sap_ecc.marm;').toPandas()
-
-        
-            df_t001w = df_t001w.drop_duplicates()
-            df_mara = df_mara.drop_duplicates()
-            df_marm = df_marm.drop_duplicates()
+            table_mara = tables_name['mara']
+            df_mara = spark.sql(f'select MATNR,MATKL,MTART from {table_mara};')
+            
+            table_marm = tables_name['marm']
+            df_marm = spark.sql(f'select MATNR, MEINH, UMREZ, UMREN from {table_marm};')
+            
+            df_t001w = df_t001w.dropDuplicates()
+            df_mara = df_mara.dropDuplicates()
+            df_marm = df_marm.dropDuplicates()
             df_msku = self.msku_process(df_msku, df_t001w, df_mara, df_marm)
             print(len(df_msku))
         
@@ -67,11 +69,11 @@ class CleanProcess():
             
     def msku_process(self, df_msku, df_t001w, df_mara, df_marm):
         try:
-            dataframe = df_msku.set_index('WERKS').join(df_t001w.set_index('WERKS'), how='inner').reset_index()
-            dataframe = dataframe.set_index('MATNR').join(df_marm.set_index('MATNR'), how='inner').reset_index()
-            dataframe = dataframe.set_index('MATNR').join(df_mara.set_index('MATNR'), how='inner').reset_index()
-        
-            dataframe = dataframe[['MATNR', 'WERKS', 'CHARG', 'KUNNR', 'SOBKZ', 'KULAB', 'KUINS', 'KUUML', 'LAND1', 'MEINH', 'UMREZ', 'UMREN', 'MATKL', 'MTART', 'KUEIN']]
+            dataframe = df_msku.join(df_t001w, ['WERKS'], 'inner')
+            dataframe = dataframe.join(df_marm, ['MATNR'], 'inner')
+            dataframe = dataframe.join(df_mara, ['MATNR'], 'inner')
+
+            dataframe = dataframe.select('MATNR', 'WERKS', 'CHARG', 'KUNNR', 'SOBKZ', 'KULAB', 'KUINS', 'KUUML', 'LAND1', 'MEINH', 'UMREZ', 'UMREN', 'MATKL', 'MTART', 'KUEIN').toPandas()
         
             columns = {
                 'MATNR':'sku_code'
@@ -130,7 +132,8 @@ class CleanProcess():
             print(path_data + self.actual_date + '/MSKU.parquet')
             df_parquet = dataframe.to_parquet(index=False)
 
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(path_data + self.actual_date + '/MSKU.parquet'))
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(f'{path_data}{self.actual_date}/MSKU.parquet'))
+
             blob_client.upload_blob(df_parquet, overwrite=True)
             return dataframe
         except Exception as e:
@@ -141,24 +144,27 @@ class CleanProcess():
 def transformData():
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
-    path_msku_apex = os.environ.get('BLOB_BASE_MSKU_APEX')
     path_data = os.environ.get('BLOB_BASE_INVENTARIOS_MSKU_BELIV')
-    bronze_container = os.environ.get('BRONZE_CONTAINER')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
 
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+    tables_name = {
+        "msku" : os.environ.get('msku_table'),
+        "t001w" : os.environ.get('t001w_table'),
+        "mara" : os.environ.get('mara_table'),
+        "marm" : os.environ.get('marm_table')"
+    }
+
+    actual_date = datetime.today().strftime('%Y/%m/%d')
     
     log = GlobalLog('MSKU.parquet', 'MSKU', dl_connection, log_container, log_file, 'zona-procesados', 'SAP')
     
-    path_msku_apex_file = path_msku_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/MSKU.parquet'
-    
-    clean_process = CleanProcess(dl_connection, dl_connection_apex, in_container, out_container, bronze_container, actual_date, log)
+    clean_process = CleanProcess(dl_connection, dl_connection_apex, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento de Inventarios CBC - MSKU', ignore=False)
-    clean_process.process_sap_tables(path_msku_apex_file, path_data)
+    clean_process.process_sap_tables(tables_name, path_data)
     log.info('Fin de Procesamiento de Inventarios CBC - MSKU', ignore=False)
 
 # COMMAND ----------
