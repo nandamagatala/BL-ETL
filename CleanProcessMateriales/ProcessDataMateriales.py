@@ -203,7 +203,7 @@ def transformData():
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file = in_container + '/' + path + actual_date + '/SKU.xlsx'
-    log = GlobalLog('SKU.xlsx', 'SKU Finanzas', dl_connection_prod, log_container, log_file, 'zona-procesados', 'Sharepoint')
+    log = GlobalLog('SKU.xlsx', 'SKU Finanzas', dl_connection_prod, log_container, log_file, 'zona-procesados', 'zona-crudos')
 
     clean_process = CleanProcess(path, dl_connection_prod, dl_connection_dev, in_container, out_container, actual_date, log)
 
