@@ -142,20 +142,20 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
-    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
-    path_data = os.environ.get('BLOB_BASE_INVENTARIOS_MSKU_BELIV')
-    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    log_container = os.environ.get('LOG_CONTAINER')
-    log_file =  os.environ.get('LOG_FILE')
-
     tables_name = {
         "msku" : os.environ.get('msku_table'),
         "t001w" : os.environ.get('t001w_table'),
         "mara" : os.environ.get('mara_table'),
-        "marm" : os.environ.get('marm_table')"
+        "marm" : os.environ.get('marm_table')
     }
+
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
+    path_data = os.environ.get('BLOB_BASE_INVENTARIOS_MSKU_BELIV')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    log_container = os.environ.get('LOG_CONTAINER')
+    log_file =  os.environ.get('LOG_FILE')
 
     actual_date = datetime.today().strftime('%Y/%m/%d')
     

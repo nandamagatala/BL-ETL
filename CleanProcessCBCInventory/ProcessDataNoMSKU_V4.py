@@ -285,15 +285,6 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
-    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
-    path_data = os.environ.get('BLOB_BASE_INVENTARIOS_NO_MSKU_BELIV')
-    bronze_container = os.environ.get('BRONZE_CONTAINER')
-    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    log_container = os.environ.get('LOG_CONTAINER')
-    log_file =  os.environ.get('LOG_FILE')
-
     tables_name = {
         "no_msku": os.environ.get('no_msku_table'),
         "mkol" : os.environ.get('mkol_table'),
@@ -302,8 +293,17 @@ def transformData():
         "mard" : os.environ.get('mard_table'),
         "t001" : os.environ.get('t001_table'),
         "mara" : os.environ.get('mara_table'),
-        "marm" : os.environ.get('marm_table')"
+        "marm" : os.environ.get('marm_table')
     }
+
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
+    path_data = os.environ.get('BLOB_BASE_INVENTARIOS_NO_MSKU_BELIV')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    bronze_container = os.environ.get('BRONZE_CONTAINER')
+    log_container = os.environ.get('LOG_CONTAINER')
+    log_file =  os.environ.get('LOG_FILE')
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
