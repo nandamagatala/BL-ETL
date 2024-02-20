@@ -34,15 +34,15 @@ warnings.simplefilter("ignore")
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
-    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_NAME           = os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION = os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+    DLBELIVDATA_CONNECTION     = os.environ.get('DLBELIVDATA_CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
-    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
-    LOG_FILE     =  os.environ.get('LOG_FILE')
+    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
+    LOG_FILE      = os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     merica      =f"{DIRECCION_ALMACENAMIENTO}/grupo_merica/"
@@ -378,9 +378,9 @@ diccionario_merica={
 
 diccionario_diccionario={
     'sku'                        :['internal_sku',str],
-    'codigo_sku_externo'         :['external_sku',str],             # sku
+    'codigo_sku_externo'         :['external_sku',str],             # external_sku
     'distribuidor'               :['external_distributor',str],
-    'descripcion_sku_externo'    :['external_sku_description',str], # sku_description
+    'descripcion_sku_externo'    :['external_sku_description',str], # external_sku_description
     'descripcion_sku'            :['internal_sku_description',str],
     'categoria'                  :['internal_category',str],
     'marca'                      :['internal_brand',str],
@@ -1293,7 +1293,7 @@ lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_N
 file = [x for x in lista if 'diccionario_ventas' in x][0]
 print('________   ' + file+ '   ________')
 lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-diccionario = main(file,lecture)
+diccionario = main(file,lecture)        
 diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
 diccionario['sku'] = diccionario['sku'].str.upper()
 diccionario['sku_description'] = diccionario['sku_description'].str.upper()
@@ -1340,31 +1340,13 @@ print('________   ' + file+ '   ________')
 diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
 diccionarioCode['external_client_code']=diccionarioCode['external_client_code'].astype(str)
 diccionarioCode['distributor'] = diccionarioCode['distributor'].str.upper()
-diccionarioCode = diccionarioCode.rename(columns={'distributor':'distributor_channel','external_client_code':'external_client_code_channel'})
+diccionarioCode['distributor'] = diccionarioCode['distributor'].replace('IMPADOEL','IMPA DOEL')
+diccionarioCode['Region'] = diccionarioCode['Region'].str.upper()
+diccionarioCode = diccionarioCode.rename(columns={'distributor':'distributor_channel','external_client_code':'external_client_code_channel','Region':'region'})
 for col in diccionarioCode.columns:
     if diccionarioCode[col].dtype == 'object':
         diccionarioCode[col] = diccionarioCode[col].str.strip()
 diccionarioCode = diccionarioCode.drop_duplicates(subset=['distributor_channel','external_client_code_channel'], keep='first')
-print('salida shape : '+ str(diccionarioCode.shape))
-print('outputPath: '+'zona-procesados/'+ str(file))
-azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ### Diccionario Regiones
-
-# COMMAND ----------
-
-lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
-file = [x for x in lista if 'diccionario_regiones' in x][0]
-print('________   ' + file+ '   ________')
-diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-diccionarioCode['distributor'] = diccionarioCode['distributor'].str.upper()
-diccionarioCode = diccionarioCode.rename(columns={'distributor':'distributor_region','area':'area_region','region':'address_client'})
-for col in diccionarioCode.columns:
-    if diccionarioCode[col].dtype == 'object':
-        diccionarioCode[col] = diccionarioCode[col].str.strip()
 print('salida shape : '+ str(diccionarioCode.shape))
 print('outputPath: '+'zona-procesados/'+ str(file))
 azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)

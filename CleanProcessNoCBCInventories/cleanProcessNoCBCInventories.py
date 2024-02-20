@@ -285,6 +285,7 @@ def limpieza_feduro(df_feduro,filename):
     df_feduro = df_feduro.iloc[1:]
     filename=str(filename).lower()
     ###############################################################################
+    filename=filename.replace("inv.beliv","Inv. beliv")
     filename_t=str(filename.replace(filename.split(' ')[0],'').replace(filename.split(' ')[1],'')).strip()
     filename_t=filename_t.replace('.xlsx','')
     meses={'enero':'january','febrero':'february','marzo':'march','abril':'april','mayo':'may','junio':'june','julio':'july','agosto':'august','septiembre':'september','octubre':'october','noviembre':'november','diciembre':'december'}

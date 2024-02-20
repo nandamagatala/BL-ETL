@@ -425,11 +425,3 @@ for file in lista:
             azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
         except:
             print("No data correcta")
-
-# COMMAND ----------
-
-
-
-# COMMAND ----------
-
-

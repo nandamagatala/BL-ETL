@@ -3,11 +3,11 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas
 %pip install azure-storage-blob
-%pip install openpyxl
+%pip install pandas
 %pip install fsspec
 %pip install pyarrow
+%pip install openpyxl
 %pip install fastparquet
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
@@ -31,15 +31,15 @@ from azureconnection import AzureConnection
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
-    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_NAME           = os.environ.get('DLBELIVDATA_NAME')
+    DLBELIVDATA_KEY_CONNECTION = os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+    DLBELIVDATA_CONNECTION     = os.environ.get('DLBELIVDATA_CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
-    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
-    LOG_FILE     =  os.environ.get('LOG_FILE')
+    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
+    LOG_FILE      = os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
     diccionario =os.environ.get('BLOB_BASE_NO_CBC_DICCIONARIOS')
 
@@ -176,7 +176,7 @@ def main(filename,esquema):
 
 filename="diccionario_ventas.xlsx"
 diccionario,path_almacenamiento = main(filename,diccionario_clientes)
-#diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
+diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
 azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
@@ -204,4 +204,4 @@ azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCES
 
 # COMMAND ----------
 
-
+GLOBALLOG.info('Fin de actualización de diccionarios No CBC a zona de procesados', ignore=False)
