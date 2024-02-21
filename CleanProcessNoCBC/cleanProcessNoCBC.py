@@ -376,21 +376,6 @@ diccionario_merica={
     'DELEGACION':["delegacion", str]                    # delegacion          # Exist
 }
 
-diccionario_diccionario={
-    'sku'                        :['internal_sku',str],
-    'codigo_sku_externo'         :['external_sku',str],             # external_sku
-    'distribuidor'               :['external_distributor',str],
-    'descripcion_sku_externo'    :['external_sku_description',str], # external_sku_description
-    'descripcion_sku'            :['internal_sku_description',str],
-    'categoria'                  :['internal_category',str],
-    'marca'                      :['internal_brand',str],
-    'tamano_ml'                  :['internal_ml_per_unit',str],
-    'empaque'                    :['internal_package',str],
-    'sabor'                      :['internal_flavor',str],
-    'unidades_caja'              :['internal_units_per_box',float],
-    'relacion'                   :['relation',float],
-}
-
 # COMMAND ----------
 
 # MAGIC %md
@@ -908,7 +893,6 @@ def main(filename,df_entrada,fechaPath=None):
         return None,pd.DataFrame([]),None
 
     # Se asigna un diccionario relacionado con el distribuidor de origen, estos diccionarios estan declarados arriba
-    flagDiccionary=True
     if sourceOrigin == 'corripio':
         diccionario=diccionario_corripio
     elif sourceOrigin == 'refresco':
@@ -938,24 +922,19 @@ def main(filename,df_entrada,fechaPath=None):
             diccionario=diccionario_impadoel_historico
         elif ('historico' not in file_name):
             diccionario=diccionario_transmundi
-    elif sourceOrigin == 'diccionario':
-        diccionario=diccionario_diccionario
 
     # Se realiza una limpieza pocamente diferente para el diccionario
-    if flagDiccionary:
-        limpieza=No_CBC()
-        # Llama a la clase de limpieza
-        df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name,fechaPath)
-        print('salida shape : '+ str(df_nocbc.shape))
-        print('outputPath: '+'zona-procesados/'+ str(filename))
-        if 'sales_date' in df_nocbc.columns:
-            df_nocbc['year']=df_nocbc['sales_date'].dt.year
-            df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
-        if ("original_company" not in df_nocbc.columns) and ("company" in df_nocbc.columns):
-            df_nocbc["original_company"] = df_nocbc["company"]
-        return df_nocbc
-    else:
-        print("Posiblemente la inserción de una carpeta")
+    limpieza=No_CBC()
+    # Llama a la clase de limpieza
+    df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name,fechaPath)
+    print('salida shape : '+ str(df_nocbc.shape))
+    print('outputPath: '+'zona-procesados/'+ str(filename))
+    if 'sales_date' in df_nocbc.columns:
+        df_nocbc['year']=df_nocbc['sales_date'].dt.year
+        df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
+    if ("original_company" not in df_nocbc.columns) and ("company" in df_nocbc.columns):
+        df_nocbc["original_company"] = df_nocbc["company"]
+    return df_nocbc
 
 # COMMAND ----------
 
@@ -1276,100 +1255,6 @@ for file in lista:
 #     df_nocbc = main(file,lecture)
 #     print(df_nocbc)
 #     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ## Diccionarios
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ### Diccionario Sku's
-
-# COMMAND ----------
-
-lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
-file = [x for x in lista if 'diccionario_ventas' in x][0]
-print('________   ' + file+ '   ________')
-lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-diccionario = main(file,lecture)        
-diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
-diccionario['sku'] = diccionario['sku'].str.upper()
-diccionario['sku_description'] = diccionario['sku_description'].str.upper()
-diccionario['external_distributor'] = diccionario['external_distributor'].str.upper()
-for col in diccionario.columns:
-    if diccionario[col].dtype == 'object':
-        diccionario[col] = diccionario[col].str.strip()
-azureConnection.upload_dataframe(diccionario,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ### Diccionario Clientes
-
-# COMMAND ----------
-
-lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
-file = [x for x in lista if 'diccionario_clientes' in x][0]
-print('________   ' + file+ '   ________')
-diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-diccionarioCode = diccionarioCode.rename(columns={'Distributor':'distributor_dict','Company':'company_dict','client_code':'client_code_company'})
-
-diccionarioCode = diccionarioCode.dropna(subset=['client_code_company'])
-diccionarioCode['distributor_dict'] = diccionarioCode['distributor_dict'].str.upper()
-diccionarioCode['company_dict'] = diccionarioCode['company_dict'].str.upper()
-diccionarioCode['client_code_company'] = diccionarioCode['client_code_company'].astype(int)
-for col in diccionarioCode.columns:
-    if diccionarioCode[col].dtype == 'object':
-        diccionarioCode[col] = diccionarioCode[col].str.strip()
-print('salida shape : '+ str(diccionarioCode.shape))
-print('outputPath: '+'zona-procesados/'+ str(file))
-azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ### Diccionario Canales
-
-# COMMAND ----------
-
-lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
-file = [x for x in lista if 'diccionario_canales' in x][0]
-print('________   ' + file+ '   ________')
-diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-diccionarioCode['external_client_code']=diccionarioCode['external_client_code'].astype(str)
-diccionarioCode['distributor'] = diccionarioCode['distributor'].str.upper()
-diccionarioCode['distributor'] = diccionarioCode['distributor'].replace('IMPADOEL','IMPA DOEL')
-diccionarioCode['Region'] = diccionarioCode['Region'].str.upper()
-diccionarioCode = diccionarioCode.rename(columns={'distributor':'distributor_channel','external_client_code':'external_client_code_channel','Region':'region'})
-for col in diccionarioCode.columns:
-    if diccionarioCode[col].dtype == 'object':
-        diccionarioCode[col] = diccionarioCode[col].str.strip()
-diccionarioCode = diccionarioCode.drop_duplicates(subset=['distributor_channel','external_client_code_channel'], keep='first')
-print('salida shape : '+ str(diccionarioCode.shape))
-print('outputPath: '+'zona-procesados/'+ str(file))
-azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ### Diccionario Divisas
-
-# COMMAND ----------
-
-lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.diccionario,extension='xlsx')
-file = [x for x in lista if 'diccionario_divisas' in x][0]
-print('________   ' + file+ '   ________')
-diccionarioCode = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-diccionarioCode['distributor'] = diccionarioCode['distributor'].str.upper()
-diccionarioCode = diccionarioCode.rename(columns={'distributor':'distributor_currency','moneda':'currency'})
-for col in diccionarioCode.columns:
-    if diccionarioCode[col].dtype == 'object':
-        diccionarioCode[col] = diccionarioCode[col].str.strip()
-print('salida shape : '+ str(diccionarioCode.shape))
-print('outputPath: '+'zona-procesados/'+ str(file))
-azureConnection.upload_dataframe(diccionarioCode,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
