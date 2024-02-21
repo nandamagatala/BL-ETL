@@ -7,7 +7,6 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install openpyxl
 %pip install fsspec
 %pip install pandas
-%pip install xlrd
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -52,20 +51,17 @@ class Settings():
     LOG_TABLE_PROD        = "beliv_prd.utilities.execution_logs"
     LOG_TABLE_STATUS_PROD = "beliv_prd.utilities.execution_logs_status"
 
-
 settings = Settings()
-actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
-print(datetime.today())
 
 GLOBALLOG = GlobalLog(filename="Process Logs",
                       fuente='Process Logs',
                       dl_connection=settings.DLBELIVDATA_CONNECTION,
                       log_container=settings.LOG_CONTAINER,
                       log_file=settings.LOG_FILE,
-                      zona='zona-procesados',
-                      origen='zona-crudos')
+                      zona='zona-resultados',
+                      origen='zona-procesados')
 
-#GLOBALLOG.info(msg='Inicio de lectura de Logs',ignore=False,zonaDestino='zona-procesados',origen='Logs')
+GLOBALLOG.info('Inicio de disponibilización Process Logs', ignore=False)
 
 pz = pytz.timezone('America/Guatemala')
 horas_diff = int(pz.utcoffset(datetime.now()).total_seconds() / 3600) * -1
@@ -269,3 +265,7 @@ df_sourceFlow = df_sourceFlow.select(columns_list)
 df_sourceFlow = uniformidad_tipos(df_sourceFlow,schema_status)
 funcion_incremental_spark(df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS_PROD)
 df_sourceFlow.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_STATUS_PROD)
+
+# COMMAND ----------
+
+GLOBALLOG.info('Fin de disponibilización Process Logs', ignore=False)
