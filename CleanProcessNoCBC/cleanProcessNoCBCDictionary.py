@@ -13,20 +13,19 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-import os
-import sys
-import fsspec
-import pandas as pd
-
-from typing import Dict, Any, Optional
-from datetime import datetime
-from datetime import date
-from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, regexp_replace,col,when
 from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
-from librarytools import GlobalLog
+from pyspark.sql.functions import lit, year, to_date, regexp_replace,col,when
+from pyspark.sql.dataframe import DataFrame
+from typing import Dict, Any, Optional
+from datetime import datetime,date
+import pandas as pd
+import numpy as np
+import fsspec
+import sys
+import os
+# Variables
 from azureconnection import AzureConnection
-
+from librarytools import GlobalLog
 pd.set_option('display.max_columns', None)
 
 # COMMAND ----------
@@ -97,41 +96,20 @@ diccionario_divisas={
 diccionario_canales={
   "distributor"  :["distributor_channel",str],
   "external_client_code"  :["external_client_code_channel",str],
-  "channel"  :["channel",str],
-  "Region"   :["region",str]
+  "channel"      :["channel",str],
+  "Region"       :["region",str]
 }
 
 diccionario_china={
 	"First item_product_attributes"	:["sku_description",str],
-	"Quantity":["quantity",int],
-	"Combo name":["combo_name",str]
+	"Quantity"   :["quantity",int],
+	"Combo name" :["combo_name",str]
 	
 }
-
-
 
 # COMMAND ----------
 
 class No_CBC:
-    def limpieza_personalizada(self,columna,nombre_columna):
-        try:
-            columna=columna.astype(str).str.strip()
-            if nombre_columna=='ml_per_unit':
-                columna=columna.astype(str).str.strip()
-                columna=columna.replace('ml','',regex=True)
-                columna=columna.replace('Ml','',regex=True)
-                columna=columna.replace('ML','',regex=True)
-                columna=columna.replace('ML','',regex=True)
-                columna=columna.replace('LT','',regex=True)
-                columna=columna.astype(str).str.strip()
-                columna=columna.astype(int)
-            if nombre_columna=="internal_units_per_box":
-                columna=columna.replace('', np.nan)
-                columna=columna.fillna(0)
-            return columna
-        except Exception as e:
-            print('error',e)
-
     def funcion_limpieza(self,file,diccionario_columnas):
         try:
             try:
@@ -184,6 +162,11 @@ def main(filename,esquema):
 filename="diccionario_ventas.xlsx"
 diccionario_ventas,path_almacenamiento = main(filename,diccionario_sku)
 diccionario_ventas = diccionario_ventas.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
+diccionario_ventas['internal_ml_per_unit'] = diccionario_ventas['internal_ml_per_unit'].replace({'ML':''}, regex=True)
+diccionario_ventas['internal_ml_per_unit'] = diccionario_ventas['internal_ml_per_unit'].astype(float)
+diccionario_ventas["internal_ml_per_unit"] = diccionario_ventas["internal_ml_per_unit"].astype("Int64")
+diccionario_ventas["relation"].fillna(1,inplace=True)
+diccionario_ventas['relation'] = diccionario_ventas['relation'].astype(float)
 azureConnection.upload_dataframe(diccionario_ventas,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
@@ -194,10 +177,10 @@ azureConnection.upload_dataframe(diccionario_ventas,path_almacenamiento,settings
 # COMMAND ----------
 
 filename="diccionario_clientes.xlsx"
-diccionario_clientes,path_almacenamiento = main(filename,diccionario_clientes)
-diccionario_clientes = diccionario_clientes.dropna(subset=['client_code_company'])
-diccionario_clientes = diccionario_clientes.drop(columns=['Unnamed: 4'])
-azureConnection.upload_dataframe(diccionario_clientes,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+df_dic_clientes,path_almacenamiento = main(filename,diccionario_clientes)
+df_dic_clientes = df_dic_clientes.dropna(subset=['client_code_company'])
+df_dic_clientes = df_dic_clientes.drop(columns=['Unnamed: 4'])
+azureConnection.upload_dataframe(df_dic_clientes,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -207,8 +190,8 @@ azureConnection.upload_dataframe(diccionario_clientes,path_almacenamiento,settin
 # COMMAND ----------
 
 filename="diccionario_divisas.xlsx"
-diccionario_divisas,path_almacenamiento = main(filename,diccionario_divisas)
-azureConnection.upload_dataframe(diccionario_divisas,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+df_dic_divisas,path_almacenamiento = main(filename,diccionario_divisas)
+azureConnection.upload_dataframe(df_dic_divisas,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -218,13 +201,17 @@ azureConnection.upload_dataframe(diccionario_divisas,path_almacenamiento,setting
 # COMMAND ----------
 
 filename="diccionario_canales.xlsx"
-diccionario_canales,path_almacenamiento = main(filename,diccionario_canales)
-azureConnection.upload_dataframe(diccionario_canales,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+df_dic_canales,path_almacenamiento = main(filename,diccionario_canales)
+df_dic_canales['distributor_channel'] = df_dic_canales['distributor_channel'].replace('IMPADOEL','IMPA DOEL')
+df_dic_canales['external_client_code_channel'] = df_dic_canales['external_client_code_channel'].astype(float)
+df_dic_canales["external_client_code_channel"] = df_dic_canales["external_client_code_channel"].astype("Int64")
+df_dic_canales = df_dic_canales.drop_duplicates(subset=['distributor_channel','external_client_code_channel'], keep='first')
+azureConnection.upload_dataframe(df_dic_canales,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ###Diccionario China Sales
+# MAGIC ### Diccionario China Sales
 # MAGIC
 
 # COMMAND ----------
