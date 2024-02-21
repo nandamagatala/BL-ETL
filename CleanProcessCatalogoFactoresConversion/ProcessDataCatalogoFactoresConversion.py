@@ -106,7 +106,7 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
+    table_name = os.environ.get('TABLE_NAME_MARM')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_FACTORES_CONVERSION_BELIV')
     path_t006a = os.environ.get('BLOB_BASE_CATALOGO_UNIDADES_MEDIDA')
     dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
@@ -115,7 +115,7 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    
+
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     
     path_t006a = path_t006a + str(date.today().year) + "/" + date.today().strftime("%m") + "/01/" + 'T006A.parquet'
