@@ -27,6 +27,8 @@ from pyspark.sql.types import StructType, StructField, StringType, FloatType, Da
 from librarytools import GlobalLog
 from azureconnection import AzureConnection
 
+pd.set_option('display.max_columns', None)
+
 # COMMAND ----------
 
 class Settings():
@@ -66,33 +68,37 @@ except Exception as e:
 # COMMAND ----------
 
 diccionario_sku={
-	"sku"						:["internal_sku",str],
-	"codigo_sku_externo"		:["external_sku",str], #sku
-	"distribuidor"				:["external_distributor",str],
-	"descripcion_sku_externo"	:["external_sku_description",str], #sku_description
-	"descripcion_sku"			:["internal_sku_description",str],
-	"categoria"					:["internal_category",str],
-	"marca"						:["internal_brand",str],
-	"tamano_ml"					:["internal_ml_per_unit",str],
-	"empaque"					:["internal_package",str],
-	"sabor"						:["internal_flavor",str],
-	"unidades_caja"				:["internal_units_per_box",float],
-	"relacion"					:["relation",float]
+  "sku"                :["internal_sku",str],
+  "codigo_sku_externo" :["external_sku",str], #sku
+  "distribuidor"       :["external_distributor",str],
+  "descripcion_sku_externo" :["external_sku_description",str], #sku_description
+  "descripcion_sku"    :["internal_sku_description",str],
+  "categoria"          :["internal_category",str],
+  "marca"              :["internal_brand",str],
+  "tamano_ml"          :["internal_ml_per_unit",str],
+  "empaque"            :["internal_package",str],
+  "sabor"              :["internal_flavor",str],
+  "unidades_caja"      :["internal_units_per_box",float],
+  "relacion"           :["relation",float]
 }
 
 diccionario_clientes={
-	"sku"						:["internal_sku",str],
-	"codigo_sku_externo"		:["external_sku",str], #sku
-	"distribuidor"				:["external_distributor",str],
-	"descripcion_sku_externo"	:["external_sku_description",str], #sku_description
-	"descripcion_sku"			:["internal_sku_description",str],
-	"categoria"					:["internal_category",str],
-	"marca"						:["internal_brand",str],
-	"tamano_ml"					:["internal_ml_per_unit",str],
-	"empaque"					:["internal_package",str],
-	"sabor"						:["internal_flavor",str],
-	"unidades_caja"				:["internal_units_per_box",float],
-	"relacion"					:["relation",float]
+  "Distributor"  :["distributor_dict",str],
+  "Company"      :["company_dict",str],
+  "client_code"  :["client_code_company",int],
+  "sap_name"     :["sap_name",str]
+}
+
+diccionario_divisas={
+  "distributor" :["distributor_currency",str],
+  "moneda"      :["currency",str]
+}
+
+diccionario_canales={
+  "distributor"  :["distributor_channel",str],
+  "external_client_code"  :["external_client_code_channel",str],
+  "channel"  :["channel",str],
+  "Region"   :["region",str]
 }
 
 diccionario_china={
@@ -101,6 +107,8 @@ diccionario_china={
 	"Combo name":["combo_name",str]
 	
 }
+
+
 
 # COMMAND ----------
 
@@ -155,7 +163,6 @@ def main(filename,esquema):
     file = [x for x in lista if filename in x][0]
     print('________   ' + file+ '   ________')
     df_entrada = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-
     try:
         print('Entrada shape: '+ str(df_entrada.shape))
     except:
@@ -175,20 +182,44 @@ def main(filename,esquema):
 # COMMAND ----------
 
 filename="diccionario_ventas.xlsx"
-diccionario,path_almacenamiento = main(filename,diccionario_clientes)
-diccionario = diccionario.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
-azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+diccionario_ventas,path_almacenamiento = main(filename,diccionario_sku)
+diccionario_ventas = diccionario_ventas.rename(columns={'external_sku':'sku','external_sku_description':'sku_description'})
+azureConnection.upload_dataframe(diccionario_ventas,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ### Diccionario de clientes
+# MAGIC ### Diccionario Clientes
 
 # COMMAND ----------
 
 filename="diccionario_clientes.xlsx"
-diccionario,path_almacenamiento = main(filename,diccionario_sku)
-azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+diccionario_clientes,path_almacenamiento = main(filename,diccionario_clientes)
+diccionario_clientes = diccionario_clientes.dropna(subset=['client_code_company'])
+diccionario_clientes = diccionario_clientes.drop(columns=['Unnamed: 4'])
+azureConnection.upload_dataframe(diccionario_clientes,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Diccionario Divisas
+
+# COMMAND ----------
+
+filename="diccionario_divisas.xlsx"
+diccionario_divisas,path_almacenamiento = main(filename,diccionario_divisas)
+azureConnection.upload_dataframe(diccionario_divisas,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Diccionario Canales
+
+# COMMAND ----------
+
+filename="diccionario_canales.xlsx"
+diccionario_canales,path_almacenamiento = main(filename,diccionario_canales)
+azureConnection.upload_dataframe(diccionario_canales,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
