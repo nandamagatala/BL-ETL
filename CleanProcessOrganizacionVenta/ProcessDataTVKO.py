@@ -92,7 +92,7 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
+    table_name = os.environ.get('TABLE_NAME_TVKO')
     path_data = os.environ.get('BLOB_BASE_ORGANIZACIONES_VENTAS_BELIV')
     dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
