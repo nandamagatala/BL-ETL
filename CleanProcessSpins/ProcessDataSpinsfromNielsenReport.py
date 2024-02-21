@@ -18,11 +18,87 @@ import sys
 from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, when
+from pyspark.sql.functions import lit, year, to_date, when, split
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
 # COMMAND ----------
+
+class CleanProcess():
+    def __init__(self, dl_connection: str, in_container: str, out_container: str, actual_date: str, globallog: GlobalLog):
+        dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in dl_connection.split(';')) }
+        self.storage_account_name = dl_connection_dict['AccountName']
+        self.storage_account_access_key = dl_connection_dict['AccountKey']
+        self.in_container = in_container
+        self.out_container = out_container
+        self.actual_date = actual_date
+        self.globallog = globallog
+
+    def configureSpark(self):
+        try:
+            spark.conf.set(
+                f'fs.azure.account.key.{self.storage_account_name}.dfs.core.windows.net',
+                self.storage_account_access_key
+            )
+        except Exception as e:
+            self.globallog.error(
+                f'Error al configurar spark', optExcInfo=sys.exc_info())
+            
+    def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
+        try:
+            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
+            return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
+        except Exception as e:
+            self.globallog.error(
+                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info(), exit=False)
+    
+    def dfAddRequiredColumns(self, df: DataFrame, year_column: str) -> DataFrame:
+        try:
+            df = df.select(
+                *[c for c in df.columns],
+                to_date(lit(self.actual_date), 'yyyy/MM/dd').alias('ingest_date'),
+                lit(year(df[year_column])).cast(LongType()).alias('year')
+            )
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
+    
+    def dfChangeColumnNames(self, df: DataFrame, new_column_names: str) -> DataFrame:
+        try:
+            df = df.toDF(*new_column_names)
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
+            
+    def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
+        try:
+            df = df.toDF(*[c.lower() for c in df.columns])
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
+            
+    def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
+        try:
+            for key, value in columns.items():
+                df = df.withColumn(key, df[key].cast(value))
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
+    
+    def saveFile(self, df: DataFrame, path: str):
+        try:
+            file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
+            df.write.parquet(file_path, mode='overwrite')
+        except Exception as e:
+            self.globallog.error(
+                f'Error al guardar {path}', optExcInfo=sys.exc_info())
+
+# COMMAND ----------
+
 
 schema = StructType([
 StructField('Markets',StringType(), True),
@@ -200,185 +276,249 @@ StructField('Price Decr Only CWW of %ACV YA', FloatType(), True)
 
 # COMMAND ----------
 
-# COMMAND ----------
-
 new_column_names = [
+    'Geography Level',
+    'PERIODS',
+    'Brand',
+    'UPC',
+    'product_description',
+    'Brand Position',
     'level_3',
-    'geography_level',
-    'geography',
-    'time_period',
-    'period_ending',
-    'reporting_level',
-    'department',
     'category',
     'subcategory',
-    'brand',
-    'upc',
-    'product_description',
-    'pack_count',
-    'company',
-    'positioning_group',
-    'brand_position',
-    'unit_of_measure',
-    'product_type',
+    'PACK_SIZE',
+    'PACK_TYPE',
     'size',
     'form',
     'functional_ingredient',
     'health_focus',
     'labeled_organic',
-    'labeled_gluten_free',
-    'flavor',
+    'Flavor',
     'storage',
     'packaging',
+    'product_type',
     'dollars',
     'yago_dollars',
+    'dollars_promo_any',
+    'yago_dollars_promo_any',
+    'dollars base',
+    'yago_dollars_base',
+    'dollars_incremental',
+    'yago_dollars_incremental',
+    'dollars_base_promo_any',
+    'yago_dollars_base_promo_any',
+    'dollars_promo_no',
+    'yago_dollars_promo_no',
+    'dollars_feat_only',
+    'yago_dollars_feat_only',
+    'dollars_disp_only',
+    'yago_dollars_disp_only',
+    'dollars_feat_disp',
+    'yago_dollars_feat_disp',
+    'dollars_base_feat_disp',
+    'yago_dollars_base_feat_disp',
+    'dollars_base_feat_only',
+    'yago_dollars_base_feat_only',
+    'dollars_base_disp_only',
+    'yago_dollars_base_disp_only',
+    'dollars_tpr_only',
+    'yago_dollars_tpr_only',
+    'dollars_base_tpr_only',
+    'yago_dollars_base_tpr_only',
+    'dollars_incremental_tpr_only',
+    'yago_dollars_incremental_tpr_only',
+    'dollars_incremental_feat_and_disp',
+    'yago_dollars_incremental_feat_and_disp',
+    'dollars_incremental_feat_only',
+    'yago_dollars_incremental_feat_only',
+    'dollars_incremental_disp_only',
+    'yago_dollars_incremental_disp_only',
+    'average_weekly_dollars_per_store_selling',
+    'yago_average_weekly_dollars_per_store_selling',
     'units',
     'yago_units',
+    'units_base',
+    'yago_units_base',
+    'yago_units_incremental',
+    'units_incremental',
+    'units_promo_any',
+    'yago_units_promo_any',
+    'units_base_promo_any',
+    'yago_units_base_promo_any',
+    'units_promo_no',
+    'yago_units_promo_no',
+    'units_feat_disp',
+    'yago_units_feat_disp',
+    'units_feat_only',
+    'yago_units_feat_only',
+    'units_disp_only',
+    'yago_units_disp_only',
+    'units_tpr_only',
+    'yago_units_tpr_only',
+    'units_base_feat_disp',
+    'yago_units_base_feat_disp',
+    'units_base_feat_only',
+    'yago_units_base_feat_only',
+    'units_base_disp_only',
+    'yago_units_base_disp_only',
+    'units_base_tpr_only',
+    'yago_units_base_tpr_only',
+    'units_incremental_tpr_only',
+    'yago_units_incremental_tpr_only',
+    'units_incremental_feat_and_disp',
+    'yago_units_incremental_feat_and_disp',
+    'units_incremental_feat_only',
+    'yago_units_incremental_feat_only',
+    'units_incremental_disp_only',
+    'yago_units_incremental_disp_only',
     'eq_units',
     'yago_eq_units',
+    'average_weekly_units_per_store_selling',
+    'yago_average_weekly_units_per_store_selling',
     'pct_acv_avg',
     'yago_pct_acv_avg',
     'pct_acv_max',
     'yago_pct_acv_max',
-    'tdp',
-    'yago_tdp',
-    'average_items_carried',
-    'yago_average_items_carried',
-    'weeks_selling',
-    'yago_weeks_selling',
-    'weighted_weeks',
-    'yago_weighted_weeks',
-    'first_week_sold',
-    'dollars_promo_any',
-    'yago_dollars_promo_any',
-    'dollars_promo_no',
-    'yago_dollars_promo_no',
-    'units_promo_any',
-    'yago_units_promo_any',
-    'units_promo_no',
-    'yago_units_promo_no',
     'pct_acv_promo_any',
     'yago_pct_acv_promo_any',
-    'pct_acv_promo_no',
-    'yago_pct_acv_promo_no',
-    'pct_acv_max_promo_any',
-    'yago_pct_acv_max_promo_any',
-    'pct_acv_max_promo_no',
-    'yago_pct_acv_max_promo_no',
-    'tdp_promo_any',
-    'yago_tdp_promo_any',
-    'weighted_weeks_promo_any',
-    'yago_weighted_weeks_promo_any',
-    'weighted_weeks_promo_no',
-    'yago_weighted_weeks_promo_no',
-    'dollars_base',
-    'yago_dollars_base',
-    'units_base',
-    'yago_units_base',
-    'dollars_incremental',
-    'yago_dollars_incremental',
-    'units_incremental',
-    'yago_units_incremental',
-    'number_of_stores',
-    'yago_number_of_stores',
-    'number_of_stores_selling',
-    'yago_number_of_stores_selling',
-    'average_weekly_dollars_per_store_selling',
-    'yago_average_weekly_dollars_per_store_selling',
-    'average_weekly_units_per_store_selling',
-    'yago_average_weekly_units_per_store_selling',
-    'dollars_disp_only',
-    'yago_dollars_disp_only',
-    'dollars_feat_only',
-    'yago_dollars_feat_only',
-    'dollars_feat_disp',
-    'yago_dollars_feat_disp',
-    'dollars_tpr_only',
-    'yago_dollars_tpr_only',
-    'units_disp_only',
-    'yago_units_disp_only',
-    'units_feat_only',
-    'yago_units_feat_only',
-    'units_feat_disp',
-    'yago_units_feat_disp',
-    'units_tpr_only',
-    'yago_units_tpr_only',
-    'pct_acv_disp_only',
-    'yago_pct_acv_disp_only',
-    'pct_acv_feat_only',
-    'yago_pct_acv_feat_only',
-    'pct_acv_feat_disp',
-    'yago_pct_acv_feat_disp',
-    'pct_acv_tpr_only',
-    'yago_pct_acv_tpr_only',
-    'pct_acv_max_disp_any',
-    'yago_pct_acv_max_disp_any',
-    'pct_acv_max_feat_any',
-    'yago_pct_acv_max_feat_any',
-    'pct_acv_max_disp_only',
-    'yago_pct_acv_max_disp_only',
     'pct_acv_max_feat_only',
     'yago_pct_acv_max_feat_only',
+    'pct_acv_max_disp_only',
+    'yago_pct_acv_max_disp_only',
     'pct_acv_max_feat_disp',
     'yago_pct_acv_max_feat_disp',
     'pct_acv_max_tpr_only',
     'yago_pct_acv_max_tpr_only',
+    'pct_acv_tpr_only',
+    'yago_pct_acv_tpr_only',
+    'pct_acv_feat_disp',
+    'yago_pct_acv_feat_disp',
+    'pct_acv_feat_only',
+    'yago_pct_acv_feat_only',
+    'pct_acv_disp_only',
+    'yago_pct_acv_disp_only',
+    'pct_acv_promo_no',
+    'yago_pct_acv_promo_no',
+    'pct_acv_max_promo_no',
+    'yago_pct_acv_max_promo_no',
+    'pct_acv_max_feat_any',
+    'yago_pct_acv_max_feat_any',
+    'pct_acv_max_disp_any',
+    'yago_pct_acv_max_disp_any',
+    'pct_acv_max_promo_any',
+    'yago_pct_acv_max_promo_any',
+    'tdp',
+    'yago_tdp',
     'tdp_disp_only',
     'yago_tdp_disp_only',
-    'tdp_feat_disp',
-    'yago_tdp_feat_disp',
     'tdp_feat_only',
     'yago_tdp_feat_only',
+    'tdp_feat_disp',
+    'yago_tdp_feat_disp',
     'tdp_tpr_only',
     'yago_tdp_tpr_only',
+    'tdp_promo_any',
+    'yago_tdp_promo_any',
+    'number_of_stores',
+    'yago_number_of_stores',
+    'number_of_stores_selling',
+    'yago_number_of_stores_selling',
+    'weeks_selling',
+    'yago_weeks_selling',
+    'average_items_carried',
+    'yago_average_items_carried',
+    'weighted_weeks',
+    'yago_weighted_weeks',
+    'weighted_weeks_promo_any',
+    'yago_weighted_weeks_promo_any',
+    'weighted_weeks_promo_no',
+    'yago_weighted_weeks_promo_no',
+    'weighted_weeks_feat_only',
+    'yago_weighted_weeks_feat_only',
     'weighted_weeks_disp_only',
     'yago_weighted_weeks_disp_only',
     'weighted_weeks_feat_disp',
     'yago_weighted_weeks_feat_disp',
-    'weighted_weeks_feat_only',
-    'yago_weighted_weeks_feat_only',
     'weighted_weeks_tpr_only',
-    'yago_weighted_weeks_tpr_only',
-    'dollars_base_promo_any',
-    'yago_dollars_base_promo_any',
-    'units_base_promo_any',
-    'yago_units_base_promo_any',
-    'dollars_base_disp_only',
-    'yago_dollars_base_disp_only',
-    'dollars_base_feat_only',
-    'yago_dollars_base_feat_only',
-    'dollars_base_feat_disp',
-    'yago_dollars_base_feat_disp',
-    'dollars_base_tpr_only',
-    'yago_dollars_base_tpr_only',
-    'units_base_disp_only',
-    'yago_units_base_disp_only',
-    'units_base_feat_only',
-    'yago_units_base_feat_only',
-    'units_base_feat_disp',
-    'yago_units_base_feat_disp',
-    'units_base_tpr_only',
-    'yago_units_base_tpr_only',
-    'dollars_incremental_disp_only',
-    'yago_dollars_incremental_disp_only',
-    'dollars_incremental_feat_only',
-    'yago_dollars_incremental_feat_only',
-    'dollars_incremental_feat_and_disp',
-    'yago_dollars_incremental_feat_and_disp',
-    'dollars_incremental_tpr_only',
-    'yago_dollars_incremental_tpr_only',
-    'units_incremental_disp_only',
-    'yago_units_incremental_disp_only',
-    'units_incremental_feat_only',
-    'yago_units_incremental_feat_only',
-    'units_incremental_feat_and_disp',
-    'yago_units_incremental_feat_and_disp',
-    'units_incremental_tpr_only',
-    'yago_units_incremental_tpr_only',
-    'household',
-    'yago_household',
-    'population',
-    'yago_population'
+    'yago_weighted_weeks_tpr_only'
 ]
 
 # COMMAND ----------
+
+
+def transformData():
+    path = os.environ.get('BLOB_BASE_SPINS_WEEKLY_WITH_YAGO')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    log_container = os.environ.get('LOG_CONTAINER')
+    log_file = os.environ.get('LOG_FILE')
+    
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+
+    log = GlobalLog(None, 'Spins Weekly With Yago', dl_connection, log_container, log_file, out_container, in_container)
+
+    clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
+
+    log.info('Inicio de Procesamiento Spins Weekly With Yago', ignore=False)
+    
+    #Se configura spark
+    clean_process.configureSpark()
+    
+    #Se extrae, procesa y guarda 
+    df = clean_process.extractFiles(path, 'csv', schema, {
+        'header': True,
+        'dateFormat': 'M/d/y'
+    })
+
+    if df:
+        # Se eliminan las columnas que no tienen match
+        df = df.drop('TOTAL STORE')
+        df = df.drop('PRODUCT CLAIM')
+        df = df.drop('Any Promo Incr $')
+        df = df.drop('Any Promo Incr $ YA')
+        df = df.drop('Any Promo Incr Units')
+        df = df.drop('Any Promo Incr Units YA')
+        df = df.drop('First Wk Selling')
+
+        
+        # Se cambian los nombres de todas las columnas
+        df = clean_process.dfChangeColumnNames(df, new_column_names)
+
+
+        # Se trasforma la columna PERIODS para obtener  Time Period / Time Period End Date
+        df = df.select(
+            split(df['PERIODS'], ' ').getItem(2).alias('Period_ending'),
+            when(split(df['PERIODS'], ' ').getItem(1) == 'w/e', lit('WEEK')).otherwise(None).alias('Time_period')
+        )
+        df = df.drop('PERIODS') # Posterior a la trasnformación se elimina 
+
+
+        # Se trasforma la columnas OUTER PACK SIZE y PACK TYPE para obtener el pack_count
+        pack_count_expr = when(df['PACK_TYPE'] == 'SINGLE PACK', 1) \
+                    .otherwise(df['PACK_SIZE'].split()[0]) # Obtiene la primera parte del PACK_SIZE
+
+        # Agregar la nueva columna pack_count al DataFrame
+        df = df.withColumn('pack_count', pack_count_expr)
+        df = df.drop('PACK_TYPE') # Posterior a la trasnformación se elimina 
+        df = df.drop('PACK_SIZE') # Posterior a la trasnformación se elimina 
+
+        # Se agregan las columnas calculadas (data_source, product_universe)
+        df = df.select(
+            lit('NIELSEN DAAP').alias('data_source'), #Se agrega que la fuente es el reporte DAAP
+            lit('TPL').alias('product_universe')
+        )
+
+        df.printSchema()
+        df = clean_process.dfAddRequiredColumns(df, 'period_ending')
+        clean_process.saveFile(df, path)
+    else:
+        msg = f'No hay ningún archivo en {in_container} para guardar en {out_container}'
+        print(msg)
+        log.info(msg, ignore=False)
+
+    log.info('Fin de Procesamiento Spins Weekly With Yago', ignore=False)
+
+# COMMAND ----------
+
+transformData()
