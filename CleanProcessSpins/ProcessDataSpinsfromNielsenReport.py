@@ -14,9 +14,10 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 import os
 import sys
+import io
+import pandas as pd
 
-
-from azure.storage.blob import BlobServiceClient
+from azure.storage.blob import BlobClient, BlobServiceClient
 from io import BytesIO
 from typing import Dict, Any, Optional
 from datetime import datetime
@@ -30,12 +31,14 @@ from librarytools import GlobalLog
 class CleanProcess():
     def __init__(self, dl_connection: str, in_container: str, out_container: str, actual_date: str, globallog: GlobalLog):
         dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in dl_connection.split(';')) }
+        self.dl_connection = dl_connection
         self.storage_account_name = dl_connection_dict['AccountName']
         self.storage_account_access_key = dl_connection_dict['AccountKey']
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
         self.globallog = globallog
+        self.file_daap =""
 
     def configureSpark(self):
         try:
@@ -47,6 +50,21 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
             
+    def extactFilePandas(self):# -> DataFrame:
+        try:
+            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
+            file_path =file_path+'/'+'DAAP_test.xlsx'
+            print(file_path)
+            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=self.in_container,  blob_name=file_path)
+            blob_data = blob_client.download_blob()
+            bytes_data = io.BytesIO()
+            blob_data.download_to_stream(bytes_data)
+            self.file_daap = blob_data
+            print('Se guardo el archivo desde el blob')
+        except Exception as e:
+            self.globallog.error(
+            f'Error al obtener los documentos del container {self.in_container}: {str(e)}', optExcInfo=sys.exc_info(), exit=False)
+    
     def extractFiles(self, path: str, sheet_name: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
@@ -504,6 +522,10 @@ def transformData():
         'skipRows':7,
         'dateFormat': 'M/d/y'
     })
+
+    clean_process.extactFilePandas()
+    df_pandas = pd.read_excel(clean_process.file_daap, skiprows="A8")
+    df_pandas.info()
     
     if df:
         # Se eliminan las columnas que no tienen match
