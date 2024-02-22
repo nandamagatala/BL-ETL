@@ -50,17 +50,16 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
             
-    def extactFilePandas(self):# -> DataFrame:
+    def extactFilePandas(self,path: str):# -> DataFrame:
         try:
-            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
-            file_path =file_path+'/'+'DAAP_test.xlsx'
+            file_path = f'/{path}/{self.actual_date}'
+            file_path =file_path+'/'+'DAAP.xlsx'
             print(file_path)
             blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=self.in_container,  blob_name=file_path)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            self.file_daap = blob_data
-            print('Se guardo el archivo desde el blob')
+            blob_data.download_to_stream(bytes_data)            
+            self.file_daap =bytes_data
         except Exception as e:
             self.globallog.error(
             f'Error al obtener los documentos del container {self.in_container}: {str(e)}', optExcInfo=sys.exc_info(), exit=False)
@@ -139,6 +138,66 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al guardar {path}', optExcInfo=sys.exc_info())
+            
+    def processData(self,path: str):
+        try:
+           df_panda= pd.read_excel(self.file_daap,skiprows=8)
+           # Convertir el DataFrame de pandas a DataFrame de Spark
+           df = spark.createDataFrame(df_panda)
+            # Mostrar el DataFrame de Spark
+           #df.printSchema()
+           
+           if df:
+               for field in schema.fields:
+                   df = df.withColumn(field.name, col(field.name).cast(field.dataType))
+               # Se eliminan las columnas que no tienen match
+               df = df.drop('TOTAL STORE')
+               df = df.drop('PRODUCT CLAIM')
+               df = df.drop('Any Promo Incr $')
+               df = df.drop('Any Promo Incr $ YA')
+               df = df.drop('Any Promo Incr Units')
+               df = df.drop('Any Promo Incr Units YA')
+               df = df.drop('First Wk Selling')
+               df = self.dfChangeColumnNames(df, new_column_names)
+               print('Se cambiaron los nombres')
+               #df.printSchema()
+               
+               df = df.withColumn("geography", lit("Nielsen Report DAAP"))
+               df = df.withColumn("Period_ending", to_date(split(col("PERIODS"), ' ').getItem(2), "MM/dd/yy"))
+
+                # Mostrar el resultado
+               df.select("Period_ending", "PERIODS").show(10)
+                
+               # Agregar la columna 'Time_period'
+               df = df.withColumn("Time_period", when(split(df['PERIODS'], ' ').getItem(1) == 'w/e', lit('WEEK')).otherwise(None))
+
+               df = df.withColumn("pack_count", 
+                        when(col('PACK_TYPE') == 'SINGLE PACK', 1)
+                        .when(col('PACK_TYPE') == 'MULTI PACK', 
+                                split(col('PACK_SIZE'), ' ').getItem(0))
+                        .otherwise(0).cast(IntegerType()))
+                        
+               df = df.withColumn("data_source", lit('NIELSEN DAAP')) \
+            .withColumn("product_universe", lit('TPL'))        
+
+               print('Agregó las columnas ', df.show(1))# .select('Period_ending','pack_count','Time_period','data_source','product_universe').show(5))
+                    
+               df = df.drop('PACK_TYPE') # Posterior a la trasnformación se elimina 
+               df = df.drop('PACK_SIZE') # Posterior a la trasnformación se elimina 
+               df = df.drop('PERIODS') # Posterior a la trasnformación se elimina 
+
+               df = self.dfAddRequiredColumns(df, 'period_ending')
+               self.saveFile(df, path)
+               df.printSchema()
+
+           else:
+               msg = f'No hay ningún archivo en {self.in_container} para guardar en {self.out_container}'
+               print(msg)
+               self.globallog.info(msg, ignore=False)
+               
+        except Exception as e:
+            self.globallog.error(
+                f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
@@ -320,12 +379,12 @@ StructField('Price Decr Only CWW of %ACV YA', FloatType(), True)
 # COMMAND ----------
 
 new_column_names = [
-    'Geography Level',
+    'Geography_Level',
     'PERIODS',
     'Brand',
     'UPC',
     'product_description',
-    'Brand Position',
+    'Brand_Position',
     'level_3',
     'category',
     'subcategory',
@@ -344,7 +403,7 @@ new_column_names = [
     'yago_dollars',
     'dollars_promo_any',
     'yago_dollars_promo_any',
-    'dollars base',
+    'dollars_base',
     'yago_dollars_base',
     'dollars_incremental',
     'yago_dollars_incremental',
@@ -514,63 +573,10 @@ def transformData():
     log.info('Inicio de Procesamiento Spins Weekly With Yago', ignore=False)
     
     #Se configura spark
-    clean_process.configureSpark()
-    
-    #Se extrae, procesa y guarda 
-    df = clean_process.extractFiles(path, 'xlsx', schema, {
-        'header': True,
-        'skipRows':7,
-        'dateFormat': 'M/d/y'
-    })
-
-    clean_process.extactFilePandas()
-    df_pandas = pd.read_excel(clean_process.file_daap, skiprows="A8")
-    df_pandas.info()
-    
-    if df:
-        # Se eliminan las columnas que no tienen match
-        df = df.drop('TOTAL STORE')
-        df = df.drop('PRODUCT CLAIM')
-        df = df.drop('Any Promo Incr $')
-        df = df.drop('Any Promo Incr $ YA')
-        df = df.drop('Any Promo Incr Units')
-        df = df.drop('Any Promo Incr Units YA')
-        df = df.drop('First Wk Selling')
-
-        #print(df.show(10))
-        #print('Se eliminaron las 7 filas')
-        #df.printSchema()
-        # Se cambian los nombres de todas las columnas
-        df = clean_process.dfChangeColumnNames(df, new_column_names)
-        print('Se cambiaron los nombres')
-        df.printSchema()
-
-        df = df.withColumn("Period_ending", split(df['PERIODS'], ' ').getItem(2))        
-        # Agregar la columna 'Time_period'
-        df = df.withColumn("Time_period", when(split(df['PERIODS'], ' ').getItem(1) == 'w/e', lit('WEEK')).otherwise(None))
-
-        df = df.withColumn("pack_count", 
-                   when(col('PACK_TYPE') == 'SINGLE PACK', 1)
-                   .when(col('PACK_TYPE') == 'MULTI PACK', 
-                         split(col('PACK_SIZE'), ' ').getItem(0))
-                   .otherwise(None))
-                
-        df = df.withColumn("data_source", lit('NIELSEN DAAP')) \
-       .withColumn("product_universe", lit('TPL'))        
-
-        print('Agregó las columnas ', df.show(1))# .select('Period_ending','pack_count','Time_period','data_source','product_universe').show(5))
-               
-        df = df.drop('PACK_TYPE') # Posterior a la trasnformación se elimina 
-        df = df.drop('PACK_SIZE') # Posterior a la trasnformación se elimina 
-        df = df.drop('PERIODS') # Posterior a la trasnformación se elimina 
-
-        df = clean_process.dfAddRequiredColumns(df, 'period_ending')
-        clean_process.saveFile(df, path)
-        df.printSchema()
-    else:
-        msg = f'No hay ningún archivo en {in_container} para guardar en {out_container}'
-        print(msg)
-        log.info(msg, ignore=False)
+    clean_process.configureSpark() 
+    clean_process.extactFilePandas(path)
+    clean_process.processData(path) 
+   
 
     log.info('Fin de Procesamiento Spins Weekly With Yago', ignore=False)
 
