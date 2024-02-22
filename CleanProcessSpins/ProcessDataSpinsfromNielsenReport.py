@@ -15,10 +15,13 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 import os
 import sys
 
+
+from azure.storage.blob import BlobServiceClient
+from io import BytesIO
 from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, when, split
+from pyspark.sql.functions import lit, year, to_date, when, split,col
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType
 from librarytools import GlobalLog
 
@@ -44,13 +47,34 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
             
-    def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
+    def extractFiles(self, path: str, sheet_name: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
-            return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
+            file_path =file_path+'/'+'DAAP_test.xlsx'
+            print(file_path)
+            #df = spark.read.format("com.crealytics.spark.excel").option("header", "true").option("dateFormat", "M/d/y").load(file_path)
+            # Definir el rango de celdas a leer (por ejemplo, de A8 en adelante)
+            #range = "A8:ZZ"  # Ajusta el rango según sea necesario
+            
+           # Cargar el archivo Excel comenzando desde la celda A8
+            df = spark.read.format("com.crealytics.spark.excel") \
+                     .option("header", "true") \
+                     .option("dateFormat", "M/d/y") \
+                     .option("startCell", "A12") \
+                     .load(file_path)
+            
+            print("Archivo cargado exitosamente:", file_path)  # Imprimir que el archivo se ha cargado exitosamente
+            
+            columnas_a_eliminar = df.columns[:7]  # Obtiene los nombres de las primeras 7 columnas
+            df_sin_columnas = df.drop(*columnas_a_eliminar)  # Elimina las columnas
+
+            #print("Estructura del DataFrame:")
+            #df.printSchema()
+            #return spark.read.options(**opts).option("header", "true").option("inferSchema", "true").excel(file_path, sheet_name)
+            return df
         except Exception as e:
             self.globallog.error(
-                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info(), exit=False)
+            f'Error al obtener los documentos del container {self.in_container}: {str(e)}', optExcInfo=sys.exc_info(), exit=False)
     
     def dfAddRequiredColumns(self, df: DataFrame, year_column: str) -> DataFrame:
         try:
@@ -92,6 +116,7 @@ class CleanProcess():
     def saveFile(self, df: DataFrame, path: str):
         try:
             file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
+            print('Path donde escribir el parque ',file_path)
             df.write.parquet(file_path, mode='overwrite')
         except Exception as e:
             self.globallog.error(
@@ -447,30 +472,39 @@ new_column_names = [
 
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_SPINS_WEEKLY_WITH_YAGO')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    log_container = os.environ.get('LOG_CONTAINER')
-    log_file = os.environ.get('LOG_FILE')
+    #path = os.environ.get('BLOB_BASE_SPINS_WEEKLY_WITH_YAGO')
+    #dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    #in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    #out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    #log_container = os.environ.get('LOG_CONTAINER')
+    #log_file = os.environ.get('LOG_FILE')
     
-    actual_date = datetime.today().strftime('%Y/%m/%d')
+    path = "spins/DAAP_REPORT"
+    dl_connection = "DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
+    in_container = "zona-crudos"
+    out_container = "zona-procesados"
+    log_container = "logs"
+    log_file = "log_"
 
-    log = GlobalLog(None, 'Spins Weekly With Yago', dl_connection, log_container, log_file, out_container, in_container)
+    #actual_date = datetime.today().strftime('%Y/%m/%d')
+    actual_date ='2024/02/21'
+    print(actual_date)
+
+    log = GlobalLog(None, 'Spins Weekly With Yago from Nielsen Report', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
-
     log.info('Inicio de Procesamiento Spins Weekly With Yago', ignore=False)
     
     #Se configura spark
     clean_process.configureSpark()
     
     #Se extrae, procesa y guarda 
-    df = clean_process.extractFiles(path, 'csv', schema, {
+    df = clean_process.extractFiles(path, 'xlsx', schema, {
         'header': True,
+        'skipRows':7,
         'dateFormat': 'M/d/y'
     })
-
+    
     if df:
         # Se eliminan las columnas que no tienen match
         df = df.drop('TOTAL STORE')
@@ -481,37 +515,36 @@ def transformData():
         df = df.drop('Any Promo Incr Units YA')
         df = df.drop('First Wk Selling')
 
-        
+        #print(df.show(10))
+        #print('Se eliminaron las 7 filas')
+        #df.printSchema()
         # Se cambian los nombres de todas las columnas
         df = clean_process.dfChangeColumnNames(df, new_column_names)
+        print('Se cambiaron los nombres')
+        df.printSchema()
 
+        df = df.withColumn("Period_ending", split(df['PERIODS'], ' ').getItem(2))        
+        # Agregar la columna 'Time_period'
+        df = df.withColumn("Time_period", when(split(df['PERIODS'], ' ').getItem(1) == 'w/e', lit('WEEK')).otherwise(None))
 
-        # Se trasforma la columna PERIODS para obtener  Time Period / Time Period End Date
-        df = df.select(
-            split(df['PERIODS'], ' ').getItem(2).alias('Period_ending'),
-            when(split(df['PERIODS'], ' ').getItem(1) == 'w/e', lit('WEEK')).otherwise(None).alias('Time_period')
-        )
-        df = df.drop('PERIODS') # Posterior a la trasnformación se elimina 
+        df = df.withColumn("pack_count", 
+                   when(col('PACK_TYPE') == 'SINGLE PACK', 1)
+                   .when(col('PACK_TYPE') == 'MULTI PACK', 
+                         split(col('PACK_SIZE'), ' ').getItem(0))
+                   .otherwise(None))
+                
+        df = df.withColumn("data_source", lit('NIELSEN DAAP')) \
+       .withColumn("product_universe", lit('TPL'))        
 
-
-        # Se trasforma la columnas OUTER PACK SIZE y PACK TYPE para obtener el pack_count
-        pack_count_expr = when(df['PACK_TYPE'] == 'SINGLE PACK', 1) \
-                    .otherwise(df['PACK_SIZE'].split()[0]) # Obtiene la primera parte del PACK_SIZE
-
-        # Agregar la nueva columna pack_count al DataFrame
-        df = df.withColumn('pack_count', pack_count_expr)
+        print('Agregó las columnas ', df.show(1))# .select('Period_ending','pack_count','Time_period','data_source','product_universe').show(5))
+               
         df = df.drop('PACK_TYPE') # Posterior a la trasnformación se elimina 
         df = df.drop('PACK_SIZE') # Posterior a la trasnformación se elimina 
+        df = df.drop('PERIODS') # Posterior a la trasnformación se elimina 
 
-        # Se agregan las columnas calculadas (data_source, product_universe)
-        df = df.select(
-            lit('NIELSEN DAAP').alias('data_source'), #Se agrega que la fuente es el reporte DAAP
-            lit('TPL').alias('product_universe')
-        )
-
-        df.printSchema()
         df = clean_process.dfAddRequiredColumns(df, 'period_ending')
         clean_process.saveFile(df, path)
+        df.printSchema()
     else:
         msg = f'No hay ningún archivo en {in_container} para guardar en {out_container}'
         print(msg)
@@ -522,3 +555,7 @@ def transformData():
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
