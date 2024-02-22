@@ -3,7 +3,8 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
+%pip install fsspec
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -19,6 +20,7 @@ import sys
 import time
 import logging
 import re
+import fsspec
 
 from datetime import date
 from datetime import datetime
@@ -32,7 +34,15 @@ from pyspark.sql import Window
 
 # COMMAND ----------
 
-sql = f'select lock_status_code, lock_status_description from beliv_prd.catalogs_private.lock_status;'
+sql = f'''SELECT lock_status_code, lock_status_description
+            FROM (
+                SELECT SPRAS,
+                    MMSTA AS lock_status_code,
+                    MTSTB AS lock_status_description,
+                    ROW_NUMBER() OVER (PARTITION BY MMSTA ORDER BY CASE WHEN SPRAS = 'S' THEN 2 WHEN SPRAS = 'E' THEN 1 ELSE 0 END DESC) AS row_num
+                FROM beliv_dev.sap_ecc.tbl_mm_t141t
+            ) sorted_and_numbered
+            WHERE row_num = 1;'''
 df_spark = spark.sql(sql)
 df_lock_status = df_spark.toPandas()
 
@@ -176,9 +186,10 @@ class CleanProcess():
             
     def saveCatalog(self, dataframe,path_data):
         try:
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-
-            df_parquet = dataframe.to_parquet(index=False)
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)            
+            dataframe.to_parquet("memory://temp.parquet",index=False)
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                df_parquet = file.read()
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(path_data + self.actual_date + '/CATALOGO_MATERIALES_SAP_Dev.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
@@ -243,11 +254,11 @@ def transformData():
     df_zmm_skus = df_zmm_skus.toPandas()
 
 
-    df_brand_ext = spark.sql("""SELECT COD_EXT, DES_EXT FROM beliv_dev.sap_ecc.ymmtbact0000900""")
+    df_brand_ext = spark.sql("""SELECT COD_EXT, DES_EXT FROM beliv_dev.sap_ecc.tbl_sd_ymmtbact0000900""")
     df_brand_ext = df_brand_ext.toPandas()
 
 
-    df_content = spark.sql("""SELECT COD_VOLUMEN, DES_VOLUMEN FROM beliv_dev.sap_ecc.ymmtbact0000896""")
+    df_content = spark.sql("""SELECT COD_VOLUMEN, DES_VOLUMEN FROM beliv_dev.sap_ecc.tbl_sd_ymmtbact0000896""")
     df_content = df_content.toPandas()
 
 
@@ -267,7 +278,7 @@ def transformData():
     df_twewt = clean_process.languageFilter(df_twewt, 'EXTWG')
 
 
-    df_t179t = spark.sql("""SELECT PRODH, VTEXT, SPRAS FROM beliv_dev.sap_ecc.t179t""")
+    df_t179t = spark.sql("""SELECT PRODH, VTEXT, SPRAS FROM beliv_dev.sap_ecc.tbl_fi_t179t""")
     df_t179t = df_t179t.toPandas()
     df_t179t = clean_process.languageFilter(df_t179t, 'PRODH')
     
