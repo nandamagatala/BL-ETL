@@ -295,10 +295,6 @@ def transformData():
     df_material_catalog['lock_status_description'] = df_material_catalog['lock_status_code'].map(df_lock_status.set_index("lock_status_code")["lock_status_description"])
     
     df_material_catalog['lock_status_description'] = df_material_catalog['lock_status_code'].map(df_lock_status.set_index("lock_status_code")["lock_status_description"])
-            
-    # Columnas para partición y manejo de fechas
-    df_material_catalog['ingest_date'] = pd.to_datetime(actual_date)
-    df_material_catalog['year'] = pd.to_datetime(actual_date).year
     
     # Almacenamiento de información final
     clean_process.saveCatalog(df_material_catalog,path_data)
