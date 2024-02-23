@@ -9,6 +9,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install openpyxl
 %pip install pyarrow
 %pip install fastparquet
+%pip install Office365-REST-Python-Client
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -262,7 +263,8 @@ def transformData():
     df_content = df_content.toPandas()
 
 
-    df_zskus = spark.sql("""SELECT MATNR, CONV_A_BOTELLAS FROM bronze_prd.sap_ecc.tbl_gn_zskus""")
+    #df_zskus = spark.sql("""SELECT MATNR, CONV_A_BOTELLAS FROM bronze_prd.sap_ecc.tbl_gn_zskus""")
+    df_zskus = spark.sql("""SELECT MATNR, CONV_A_BOTELLAS FROM bw_migracion_prd.bronze.tbl_sd_zskus""")
     df_zskus = df_zskus.toPandas()
 
 
