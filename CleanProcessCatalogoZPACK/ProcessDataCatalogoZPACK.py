@@ -108,9 +108,6 @@ class CleanProcess():
 
             df = df[["sales_organization_code", "combo_code", "sku_code", "combo_quantity", "units_case", "split_apo", "royalty", "commercial_factor", "invoiced_factor", "logistic_factor"]]
 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
-
             print(df[df['combo_code']=='BA015026'])
 
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
