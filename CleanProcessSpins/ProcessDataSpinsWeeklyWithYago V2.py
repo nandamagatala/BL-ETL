@@ -451,8 +451,8 @@ schema = StructType([
     StructField('# of Stores Selling', FloatType(), True),
     StructField('# of Stores Selling, Yago', FloatType(), True),
     #Acá va % of Stores Selling
-    StructField(f'% of Stores Selling', FloatType(),True),
-    StructField(f'% of Stores Selling, Yago', FloatType(),True),
+    StructField('% of Stores Selling', FloatType(),True),
+    StructField('% of Stores Selling, Yago', FloatType(),True),
     StructField('Average Weekly Dollars Per Store Selling Per Item', FloatType(),True),
     StructField('Average Weekly Dollars Per Store Selling Per Item, Yago', FloatType(),True),
     StructField('Average Weekly Units Per Store Selling Per Item', FloatType(),True),
