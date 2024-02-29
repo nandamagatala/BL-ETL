@@ -141,7 +141,7 @@ class CleanProcess():
             df['period'] = pd.to_datetime(df['period'])          
 
             df['per_tag'] = df['per_tag'].apply(self.getPerTag)
-            df['geographical_base'] = "one shot sv"
+            df['geographical_base'] = "one shot gt 2023 June"
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             #df['year'] = df.apply(self.getYear, axis=1, result_type='expand').transpose().values
 
@@ -176,12 +176,12 @@ class CleanProcess():
             # Process to save data in zona-procesados
             df_parquet = self.df.to_parquet(index=False)
 
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/NIELSEN_SV_AGUAS.parquet'))
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/NIELSEN_GT_AGUAS.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
             
         except Exception as e:
             self.globallog.error(
-                f'Error al procesar Nielsen one shot sv aguas', optExcInfo=sys.exc_info())
+                f'Error al procesar Nielsen one shot gt aguas', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
@@ -195,14 +195,14 @@ def transformData():
     actual_date = f'{str(date.today().year)}/{str(date.today().month):0>2}/{str(date.today().day):0>2}'
     path_file = in_container + '/' + path + actual_date + '/data.csv'
     print('path', path_file)
-    log = GlobalLog('Nielsen one shot sv aguas', 'Nielsen one shot sv aguas', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen one shot sv aguas')
+    log = GlobalLog('Nielsen one shot gt aguas', 'Nielsen one shot gt aguas', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen one shot sv aguas')
     
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento Nielsen one shot sv aguas', ignore=False)
+    log.info('Inicio de Procesamiento Nielsen one shot gt aguas', ignore=False)
     clean_process.extractFile(path_file)
     clean_process.processData()
-    log.info('Fin de Procesamiento Nielsen one shot sv aguas', ignore=False)
+    log.info('Fin de Procesamiento Nielsen one shot gt aguas', ignore=False)
 
 # COMMAND ----------
 
