@@ -575,20 +575,13 @@ schema = StructType([
 # COMMAND ----------
 
 def transformData():
-    #path = os.environ.get('BLOB_BASE_SPINS_WEEKLY_WITH_YAGO')
-    #dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
-    #in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    #out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    #log_container = os.environ.get('LOG_CONTAINER')
-    #log_file = os.environ.get('LOG_FILE')
-
-    path = "spins/SPINS_WEEKLY_WITH_YAGO/"
-    dl_connection = "DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
-    in_container = "zona-crudos"
-    out_container = "zona-procesados"
-    log_container = "logs"
-    log_file = "log_"
-
+    path = os.environ.get('BLOB_BASE_SPINS_WEEKLY_WITH_YAGO')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    log_container = os.environ.get('LOG_CONTAINER')
+    log_file = os.environ.get('LOG_FILE')    
+    
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
