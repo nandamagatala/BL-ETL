@@ -26,7 +26,16 @@ from librarytools import GlobalLog
 
 # COMMAND ----------
 
-sql = f'select lock_status_code, lock_status_description from beliv_prd.catalogs_private.lock_status;'
+sql = f'''SELECT    lock_status_code, 
+                    lock_status_description
+            FROM (
+                SELECT  SPRAS,
+                        MMSTA AS lock_status_code,
+                        MTSTB AS lock_status_description,
+                        ROW_NUMBER() OVER (PARTITION BY MMSTA ORDER BY CASE WHEN SPRAS = 'S' THEN 2 WHEN SPRAS = 'E' THEN 1 ELSE 0 END DESC) AS row_num
+                FROM beliv_dev.sap_ecc.tbl_mm_t141t
+            ) sorted_and_numbered
+            WHERE row_num = 1;'''
 df_spark = spark.sql(sql)
 df_lock_status = df_spark.toPandas()
 

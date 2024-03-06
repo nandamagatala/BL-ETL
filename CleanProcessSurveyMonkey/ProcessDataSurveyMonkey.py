@@ -1,9 +1,14 @@
 # Databricks notebook source
-# MAGIC %pip install pandas
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pyarrow
-# MAGIC %pip install fastparquet
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install pandas
+%pip install azure-storage-blob
+%pip install openpyxl
+%pip install pyarrow
+%pip install fastparquet
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
@@ -17,77 +22,12 @@ import time
 import logging
 import re
 import json
+import fsspec
 
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
+from librarytools import GlobalLog
 DATE = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-
-# COMMAND ----------
-
-class GlobalLog:
-
-    def __init__(self, filename, actual_date, fuente, dl_connection, log_container, log_file):
-        self.filename = filename
-        self.log = self.get_logger_debug(
-            f'Inicio de Función CleanProcess {filename}')
-        self.dl_connection = dl_connection
-        self.log_container = log_container
-        self.log_file = log_file + str(int(time.time())) + ".csv"
-        self.path = actual_date + "/" + self.log_file
-        blob_service_client = BlobServiceClient.from_connection_string(
-            self.dl_connection)
-        self.blob_client = blob_service_client.get_blob_client(
-            container=self.log_container, blob=self.path)
-        self.df = pd.DataFrame(columns=['timestamp', 'zona', 'origen', 'fuente', 'tipo',
-                               'archivo', 'codigo_fuente', 'linea', 'excepcion', 'mensaje', 'contenido'])
-        self.fuente = fuente
-
-    def get_logger_debug(self, msg):
-        logger = logging.getLogger(msg)
-
-        logger.setLevel(logging.INFO)
-
-        return logger
-
-    def add_log(self, msg, exit, tipo, optExcInfo=None):
-        filename = None
-        line_number = None
-        exception_type = None
-        exception_object = None
-        exception_traceback = None
-        if optExcInfo:
-            exception_type, exception_object, exception_traceback = sys.exc_info()
-            filename = exception_traceback.tb_frame.f_code.co_filename
-            line_number = exception_traceback.tb_lineno
-        self.df = pd.concat([self.df, pd.DataFrame({
-            "timestamp": [str(int(time.time()))],
-            "zona": ["zona-procesados"],
-            "origen": ["Sharepoint"],
-            "fuente":[self.fuente],
-            "tipo":[tipo],
-            "archivo":[self.filename if self.filename else "N/A"],
-            "codigo_fuente": [filename if filename else "N/A"],
-            "linea":[line_number if line_number else "N/A"],
-            "excepcion": [exception_type.__name__ if exception_type else "N/A"],
-            "mensaje": [msg],
-            "contenido":[str(exception_object)[:200] if exception_object else "N/A"],
-        })], ignore_index=True)
-        self.blob_client.upload_blob(self.df.to_csv(
-            sep="|", header=True, index=False, encoding='utf-8'), overwrite=True)
-        if exit:
-            sys.exit()
-
-    def error(self, msg, ignore=False, exit=True, optExcInfo=None):
-        self.log.error(msg)
-        if ignore:
-            return
-        self.add_log(msg, exit, "error", optExcInfo)
-
-    def info(self, msg, ignore=True, optExcInfo=None):
-        self.log.info(msg)
-        if ignore:
-            return
-        self.add_log(msg, False, "info", optExcInfo)
 
 # COMMAND ----------
 
@@ -220,8 +160,9 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
+
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    log = GlobalLog('Survey Monkey', actual_date, 'Survey Monkey', dl_connection, log_container, log_file)
+    log = GlobalLog('Survey Monkey', 'Survey Monkey', dl_connection, log_container, log_file, out_container, in_container)
     
     log.info('Inicio de Procesamiento', ignore=False)
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
@@ -244,11 +185,15 @@ def transformData():
         clean_process.processData(detail_title)
 
     # Process to save data in zona-procesados
-    df_parquet = clean_process.df.to_parquet(index=False)
-
     blob_service_client = BlobServiceClient.from_connection_string(clean_process.dl_connection)
     blob_client = blob_service_client.get_blob_client(container=clean_process.out_container, blob=(clean_process.path + clean_process.actual_date + '/SURVEY_MONKEY.parquet'))
-    blob_client.upload_blob(df_parquet, overwrite=True)
+
+    df_parquet = clean_process.df
+
+    df_parquet.to_parquet("memory://temp.parquet",index=False)
+    with fsspec.open("memory://temp.parquet", 'rb') as file:
+        df = file.read()
+        blob_client.upload_blob(df, overwrite=True)
 
     log.info('Fin de Procesamiento', ignore=False)
 

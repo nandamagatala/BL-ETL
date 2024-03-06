@@ -133,6 +133,21 @@ new_column_names = [
     'yago_units',
     'eq_units',
     'yago_eq_units',
+        #Acá va Dol Shr, Department
+    'dollars_shr_dept',
+    'yago_dollars_shr_dept',
+    'units_shr_dept',
+    'yago_units_shr_dept',
+    'eq_units_shr_dept',
+    'yago_eq_units_shr_dept',
+    'dollars_shr_cat',
+    'yago_dollars_shr_cat',
+    'dollars_shr_sub_cat',
+    'yago_dollars_shr_sub_cat',
+    'units_shr_cat',
+    'yago_units_shr_cat',
+    'units_shr_sub_cat',
+    'yago_units_shr_sub_cat', #Fin de nuevas cols
     'pct_acv_avg',
     'yago_pct_acv_avg',
     'pct_acv_max',
@@ -146,6 +161,11 @@ new_column_names = [
     'weighted_weeks',
     'yago_weighted_weeks',
     'first_week_sold',
+    #Acá Va ARP
+    'arp',
+    'yago_arp',
+    'eq_units_arp',
+    'yago_eq_units_arp', #Fin de nuevas cols
     'dollars_promo_any',
     'yago_dollars_promo_any',
     'dollars_promo_no',
@@ -154,6 +174,13 @@ new_column_names = [
     'yago_units_promo_any',
     'units_promo_no',
     'yago_units_promo_no',
+    #Acá va EQ Units, Promo
+    'eq_units_promo_any',
+    'yago_eq_units_promo_any',
+    'eq_units_promo_no',
+    'yago_eq_units_promo_no',
+    'pct_eq_units_promo_any',
+    'yago_pct_eq_units_promo_any',#Fin de nuevas cols
     'pct_acv_promo_any',
     'yago_pct_acv_promo_any',
     'pct_acv_promo_no',
@@ -176,14 +203,40 @@ new_column_names = [
     'yago_dollars_incremental',
     'units_incremental',
     'yago_units_incremental',
+    #Acá va APR, Promo
+    'arp_promo_any',
+    'yago_arp_promo_any',
+    'arp_promo_no',
+    'yago_arp_promo_no',#Fin de nuevas cols
     'number_of_stores',
     'yago_number_of_stores',
     'number_of_stores_selling',
     'yago_number_of_stores_selling',
+    #Acá va % of Stores Selling, Yago
+    'pct_number_of_stores_selling',
+    'yago_pct_number_of_stores_selling',
+    'average_weekly_dollars_per_store_selling_per_item',
+    'yago_average_weekly_dollars_per_store_selling_per_item',
+    'average_weekly_units_per_store_selling_per_item',
+    'yago_average_weekly_units_per_store_selling_per_item',
+    'average_weekly_dollars',
+    'yago_average_weekly_dollars',#Fin de nuevas cols
     'average_weekly_dollars_per_store_selling',
     'yago_average_weekly_dollars_per_store_selling',
+    #Acá va Average Weekly Units
+    'average_weekly_units',
+    'yago_average_weekly_units',#Fin de nuevas cols
     'average_weekly_units_per_store_selling',
     'yago_average_weekly_units_per_store_selling',
+    #Acá va Dollars per Store Selling
+    'dollars_per_store_selling',
+    'yago_dollars_per_store_selling',
+    'dollars_per_store_selling_per_item',
+    'yago_dollars_per_store_selling_per_item',
+    'units_per_store_selling',
+    'yago_units_per_store_selling',
+    'units_per_store_selling_per_item',
+    'yago_units_per_store_selling_per_item',#Fin de nuevas cols
     'dollars_disp_only',
     'yago_dollars_disp_only',
     'dollars_feat_only',
@@ -275,7 +328,10 @@ new_column_names = [
     'household',
     'yago_household',
     'population',
-    'yago_population'
+    'yago_population',
+    #Acá va Market ACV
+    'mkt_acv',
+    'yago_mkt_acv',#Fin de nuevas cols
 ]
 
 # COMMAND ----------
@@ -315,6 +371,21 @@ schema = StructType([
     StructField('Units, Yago', FloatType(), True),
     StructField('EQ Units', FloatType(), True),
     StructField('EQ Units, Yago', FloatType(), True),
+    #Acá va Dol Shr, Department
+    StructField('Dol Shr, Department', FloatType(),True),
+    StructField('Dol Shr, Department, Yago', FloatType(),True),
+    StructField('Unit Shr, Department', FloatType(),True),
+    StructField('Unit Shr, Department, Yago', FloatType(),True),
+    StructField('EQ Unit Shr, Department', FloatType(),True),
+    StructField('EQ Unit Shr, Department, Yago', FloatType(),True),
+    StructField('Dol Shr, Category', FloatType(),True),
+    StructField('Dol Shr, Category, Yago', FloatType(),True),
+    StructField('Dol Shr, Sub-Cat', FloatType(),True),
+    StructField('Dol Shr, Sub-Cat, Yago', FloatType(),True),
+    StructField('Unit Shr, Category', FloatType(),True),
+    StructField('Unit Shr, Category, Yago', FloatType(),True),
+    StructField('Unit Shr, Sub-Cat', FloatType(),True),
+    StructField('Unit Shr, Sub-Cat, Yago', FloatType(),True), #Fin de nuevas cols
     StructField('Avg % ACV', FloatType(), True),
     StructField('Avg % ACV, Yago', FloatType(), True),
     StructField('Max % ACV', FloatType(), True),
@@ -328,6 +399,11 @@ schema = StructType([
     StructField('Weight Weeks', FloatType(), True),
     StructField('Weight Weeks, Yago', FloatType(), True),
     StructField('First Week Selling', DateType(), True),
+    #Acá Va ARP
+    StructField('ARP', FloatType(),True),
+    StructField('ARP, Yago', FloatType(),True),
+    StructField('ARP, EQ Units', FloatType(),True),
+    StructField('ARP, EQ Units, Yago', FloatType(),True), #Fin de nuevas cols
     StructField('Dollars, Promo', FloatType(), True),
     StructField('Dollars, Promo, Yago', FloatType(), True),
     StructField('Dollars, Non-Promo', FloatType(), True),
@@ -336,6 +412,13 @@ schema = StructType([
     StructField('Units, Promo, Yago', FloatType(), True),
     StructField('Units, Non-Promo', FloatType(), True),
     StructField('Units, Non-Promo, Yago', FloatType(), True),
+    #Acá va EQ Units, Promo
+    StructField('EQ Units, Promo', FloatType(),True),
+    StructField('EQ Units, Promo, Yago', FloatType(),True),
+    StructField('EQ Units, Non-Promo', FloatType(),True),
+    StructField('EQ Units, Non-Promo, Yago', FloatType(),True),
+    StructField('EQ Units, % Promo', FloatType(),True),
+    StructField('EQ Units, % Promo, Yago', FloatType(),True), #Fin de nuevas cols
     StructField('Avg % ACV, Any Promo', FloatType(), True),
     StructField('Avg % ACV, Any Promo, Yago', FloatType(), True),
     StructField('Avg % ACV, Non-Promo', FloatType(), True),
@@ -358,14 +441,40 @@ schema = StructType([
     StructField('Incr Dollars, Yago', FloatType(), True),
     StructField('Incr Units', FloatType(), True),
     StructField('Incr Units, Yago', FloatType(), True),
+    #Acá va APR, Promo
+    StructField('ARP, Promo', FloatType(),True),
+    StructField('ARP, Promo, Yago', FloatType(),True),
+    StructField('ARP, Non-Promo', FloatType(),True),
+    StructField('ARP, Non-Promo, Yago', FloatType(),True), #Fin de nuevas cols
     StructField('# of Stores', FloatType(), True),
     StructField('# of Stores, Yago', FloatType(), True),
     StructField('# of Stores Selling', FloatType(), True),
     StructField('# of Stores Selling, Yago', FloatType(), True),
+    #Acá va % of Stores Selling
+    StructField('% of Stores Selling', FloatType(),True),
+    StructField('% of Stores Selling, Yago', FloatType(),True),
+    StructField('Average Weekly Dollars Per Store Selling Per Item', FloatType(),True),
+    StructField('Average Weekly Dollars Per Store Selling Per Item, Yago', FloatType(),True),
+    StructField('Average Weekly Units Per Store Selling Per Item', FloatType(),True),
+    StructField('Average Weekly Units Per Store Selling Per Item, Yago', FloatType(),True),
+    StructField('Average Weekly Dollars', FloatType(),True),
+    StructField('Average Weekly Dollars, Yago', FloatType(),True), #Fin de nuevas cols
     StructField('Average Weekly Dollars per Store Selling', FloatType(), True),
     StructField('Average Weekly Dollars per Store Selling, Yago', FloatType(), True),
+    #Acá va Average Weekly Units
+    StructField('Average Weekly Units', FloatType(),True),
+    StructField('Average Weekly Units, Yago', FloatType(),True), #Fin de nuevas cols
     StructField('Average Weekly Units per Store Selling', FloatType(), True),
     StructField('Average Weekly Units per Store Selling, Yago', FloatType(), True),
+    #Acá va Dollars per Store Selling
+    StructField('Dollars per Store Selling', FloatType(),True),
+    StructField('Dollars per Store Selling, Yago', FloatType(),True),
+    StructField('Dollars Per Store Selling per Item', FloatType(),True),
+    StructField('Dollars Per Store Selling per Item, Yago', FloatType(),True),
+    StructField('Units per Store Selling', FloatType(),True),
+    StructField('Units per Store Selling, Yago', FloatType(),True),
+    StructField('Units Per Store Selling Per Item', FloatType(),True),
+    StructField('Units Per Store Selling Per Item, Yago', FloatType(),True), #Fin de nuevas cols
     StructField('Dollars, Display Only', FloatType(), True),
     StructField('Dollars, Display Only, Yago', FloatType(), True),
     StructField('Dollars, Feature Only', FloatType(), True),
@@ -457,7 +566,10 @@ schema = StructType([
     StructField('Household', FloatType(), True),
     StructField('Household, Yago', FloatType(), True),
     StructField('Population', FloatType(), True),
-    StructField('Population, Yago', FloatType(), True)
+    StructField('Population, Yago', FloatType(), True),
+    #Acá va Market ACV
+    StructField('Market ACV', FloatType(),True),
+    StructField('Market ACV, Yago', FloatType(),True)
 ])
 
 # COMMAND ----------
@@ -468,7 +580,8 @@ def transformData():
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
-    log_file = os.environ.get('LOG_FILE')
+    log_file = os.environ.get('LOG_FILE')    
+    
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
