@@ -203,6 +203,9 @@ azureConnection.upload_dataframe(df_dic_divisas,path_almacenamiento,settings.PRO
 filename="diccionario_canales.xlsx"
 df_dic_canales,path_almacenamiento = main(filename,diccionario_canales)
 df_dic_canales['distributor_channel'] = df_dic_canales['distributor_channel'].replace('IMPADOEL','IMPA DOEL')
+df_dic_canales['external_client_code_channel'] = df_dic_canales['external_client_code_channel'].str.replace('-','')
+df_dic_canales['external_client_code_channel'] = df_dic_canales['external_client_code_channel'].replace('',float('nan'))
+df_dic_canales = df_dic_canales.dropna(subset=['external_client_code_channel'])
 df_dic_canales['external_client_code_channel'] = df_dic_canales['external_client_code_channel'].astype(float)
 df_dic_canales["external_client_code_channel"] = df_dic_canales["external_client_code_channel"].astype("Int64")
 df_dic_canales = df_dic_canales.drop_duplicates(subset=['distributor_channel','external_client_code_channel'], keep='first')
