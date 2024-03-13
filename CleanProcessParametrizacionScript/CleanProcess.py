@@ -2,6 +2,8 @@
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+parametrizacion_branch = dbutils.secrets.get(scope='kvBelivDataProd', key='PARAMETRIZACION-SCRIPT-BRANCH')
+parametrizacion_repo = dbutils.secrets.get(scope='kvBelivDataProd', key='PARAMETRIZACION-SCRIPT-REPO')
 
 %pip install azure-storage-blob
 %pip install openpyxl
@@ -9,6 +11,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pandas
 %pip install fastparquet
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
+%pip install git+https://{token}@dev.azure.com/{parametrizacion_repo}@{parametrizacion_branch}
 
 # COMMAND ----------
 
@@ -20,9 +23,9 @@ import fsspec
 
 import pandas as pd
 from librarytools import GlobalLog
+from parametrizaciongeneral import JsonToObject
 from typing import Dict, Any, Optional
 from datetime import datetime
-from librarytools import GlobalLog
 from azure.storage.blob import BlobServiceClient, BlobClient
 
 # COMMAND ----------
@@ -41,8 +44,12 @@ class CleanProcess():
     def getFilePath(self, in_out = "in"):
         if in_out == "in":
             file_path = f"{self.info['in_path']}"
-            if self.info["in_date"]:
+            
+            if "historical_date" in self.info.keys() and self.info["historical_date"] != "":
+                file_path += f'{self.info["historical_date"].replace("-","/")}/'
+            elif self.info["in_date"]:
                 file_path += f"{self.actual_date}/"
+
             if self.info["in_file_name"] != "":
                 file_path += self.info["in_file_name"]
             return file_path
@@ -89,9 +96,7 @@ class CleanProcess():
         print(df.columns)
         return df
     
-    ###### Ends read files ######
-
-    
+    ###### Process the file ######
     def processFile(self, file_path):
         format = self.info["format"]
         read_options = self.info["read_options"] if "read_options" in self.info.keys() else None
@@ -115,50 +120,47 @@ class CleanProcess():
 
         dataframe = dataframe.rename(columns=columns_rename)
         dataframe = dataframe[select_columns]
+        if "historical_date" in self.info.keys() and self.info["historical_date"] != "":
+            dataframe["report_date"] = self.info["historical_date"].replace("/","-")
+        else:
+            dataframe["report_date"] = self.actual_date.replace("/","-")
+
         print(dataframe.shape, "*********")
 
         blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
         out_file = self.getFilePath("out")
         blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=out_file)
         
+        # Process to save data in zona-procesados
         dataframe.to_parquet("memory://temp.parquet",index=False)
         with fsspec.open("memory://temp.parquet", 'rb') as file:
             df_parquet = file.read()
             blob_client.upload_blob(df_parquet, overwrite=True)
-        # Process to save data in zona-procesados
-
-
-
-
+        
 
 # COMMAND ----------
 
 def transformData():
-    # file = open("option.json")
-    file = open("../../ParametrizacionScriptGeneral/config.json")
-
+    name_file = os.enviroment.get("CONFIG_FILE_NAME")
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     work_name = os.environ.get('WORK_NAME')
     log_container = os.environ.get("LOG_CONTAINER")
     log_file = os.environ.get("LOG_FILE")
-    
-    # dl_connection = "DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
-    # work_name = "Modelos_Finanzas"
-    # log_container = "logs"
-    # log_file="log_"
+
+    file = JsonToObject(name_file)
 
     actual_date = datetime.today().strftime('%Y/%m/%d')
-    files_data = json.load(file)
-    # files_data = json.loads(json_to_read)
-    print("----------------")
+    files_data = file.getObject()
+
+    print("content file:")
     print(files_data)
-    print("----------------")
+
 
     log = GlobalLog(file, work_name, dl_connection, log_container, log_file, files_data[0]["out_container"], files_data[0]["in_container"])
 
-    log.info(f"Inicio de Resultados {work_name}", ignore=False)
+    log.info(f"Inicio de Resultados {name_file}", ignore=False)
     for work_info in files_data:
-        log.info(f"Inicio del archivo {work_info['in_file_name']}", ignore=False)
+        log.info(f"Inicio del archivo {name_file['in_file_name']}", ignore=False)
 
         in_container = work_info['in_container']
         out_container = work_info['out_container']
@@ -168,61 +170,7 @@ def transformData():
         clean_process.processFile(in_file)
         print(work_info)
         
-    log.info(f"Fin de Resultados {work_name}", ignore=False)
-
-# COMMAND ----------
-
-json_to_read = '''
-[
-    {    
-    "in_container":"zona-crudos",
-    "in_path":"tmp/",
-    "in_date": false,
-    "in_file_name":"test.csv",
-    "format":"csv",
-    "read_options":{
-      "delimiter":"|",
-      "encoding": "UTF-16"
-    },
-    "rename_columns":[
-      ["Fecha_Documento","fecha_documento","string"],
-      ["Fecha_de_entrega","fecha_entrega", "string"],
-      ["Codigo_Cliente","codigo_cliente", "string"],
-      ["Nombre_Cliente","nombre_cliente", "string"]
-    ],
-    "estructure":["First item_product_attributes","Quantity","Combo name"],      
-    "out_container":"zona-procesados",
-    "out_path":"tmp/",
-    "out_date":false,
-    "out_name":"out.parquet",      
-    "required_columns":true,
-    "table":"beliv_dev.catalogs.dic1",
-    "write_mode":"append"    
-  },
-  {
-    "in_container":"zona-crudos",
-    "in_path":"tmp/",
-    "in_date": false,
-    "in_file_name":"tstClientes.xlsx",
-    "format":"xlsx",
-    "sheet":"DATA",
-    "rename_columns":[
-      ["Código_SAP","codigo_sap","string"],
-      ["Nombre SAP","nombre_sap", "string"],
-      ["Cliente","cliente", "string"],
-      ["C. Unico","codigo_unico", "string"]
-    ],
-    "estructure":["First item_product_attributes","Quantity","Combo name"],      
-    "out_container":"zona-procesados",
-    "out_path":"tmp/",
-    "out_date":false,
-    "out_name":"out_xlsx.parquet",      
-    "required_columns":true,
-    "table":"beliv_dev.catalogs.dic2",
-    "write_mode":"append"   
-  }
-]
-'''
+    log.info(f"Fin de Resultados {name_file}", ignore=False)
 
 # COMMAND ----------
 
