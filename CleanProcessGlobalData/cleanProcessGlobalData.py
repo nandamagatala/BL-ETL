@@ -239,15 +239,15 @@ lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER
 
 # COMMAND ----------
 
-list_file_Channel_Volume = ["Soft_Drink_Completo_Channel_Volume_and_Value"]
-list_file_Packing_Volume = ["Soft_Drink_Packaging_Volume"]
-list_file_SoftDrinks     = ["Data_Soft_Drink_Complete","Soft_Drink_Granularidad_Completa"]
-list_file_IPC            = ["Data_Macroeconomics_IPC",'Macroeconomics_IPC']
-list_file_Population     = ["Data_Macroeconomics_Population_Ages","Macroeconomics_Population_Ages"]
+list_file_Channel_Volume = ["soft_drink_channel_volume_and_value"]
+list_file_Packing_Volume = ["soft_drink_packaging_volume"]
+list_file_SoftDrinks     = ["soft_drink_cagr","soft_drink_valuedollars","soft_drink_volume"]
+list_file_IPC            = ["data_macroeconomics_ipc"]
+list_file_Population     = ["data_macroeconomics_population_ages"]
 
 for file in lista:
     print('_________   ' + file+ '   __________')
-    if any(file_Channel_Volume.lower() in str(file).lower() for file_Channel_Volume in list_file_Channel_Volume):
+    if any(file_Channel_Volume in str(file).lower() for file_Channel_Volume in list_file_Channel_Volume):
         indicatorName='Channel_Volume/'
         df_Channel_Volume=azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
         df_Channel_Volume_transformada=transformacionChannelVolume(df_Channel_Volume)
@@ -255,7 +255,7 @@ for file in lista:
         print('.........   ' +change_name)
         azureConnection.upload_dataframe(df_Channel_Volume_transformada,change_name,settings.PROCESADOS_CONTAINER_NAME)
     #######################################################################################z#####
-    if any(file_Packing_Volume.lower() in str(file).lower() for file_Packing_Volume in list_file_Packing_Volume):
+    if any(file_Packing_Volume in str(file).lower() for file_Packing_Volume in list_file_Packing_Volume):
         indicatorName='Packing_Volume/'
         df_Packing_Volume=azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
         df_Packing_Volume_transformada=transformacionPackingVolume(df_Packing_Volume)
@@ -263,7 +263,7 @@ for file in lista:
         print('.........   ' +change_name)
         azureConnection.upload_dataframe(df_Packing_Volume_transformada,change_name,settings.PROCESADOS_CONTAINER_NAME)
     #######################################################################################
-    if any(file_SoftDrinks.lower() in str(file).lower() for file_SoftDrinks in list_file_SoftDrinks):
+    if any(file_SoftDrinks in str(file).lower() for file_SoftDrinks in list_file_SoftDrinks):
         indicatorName='Soft_Drinks/'
         df_SoftDrinks=azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
         indicador=['~3yr CAGR (%)','~3yr CAGR M Liters (%)','~Value M US Dollars','~Volume M Liters','~VolumeMLitres']
@@ -273,7 +273,7 @@ for file in lista:
         print('.........   ' +change_name)
         azureConnection.upload_dataframe(df_SoftDrinks_transformada,change_name,settings.PROCESADOS_CONTAINER_NAME)
     #######################################################################################
-    if any(file_IPC.lower() in str(file).lower() for file_IPC in list_file_IPC):
+    if any(file_IPC in str(file).lower() for file_IPC in list_file_IPC):
         indicatorName='IPC/'
         df_IPC=azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
         df_IPC_transformada=transformacionIPC(df_IPC)
@@ -281,7 +281,7 @@ for file in lista:
         print('.........   ' +change_name)
         azureConnection.upload_dataframe(df_IPC_transformada,change_name,settings.PROCESADOS_CONTAINER_NAME)
     #######################################################################################
-    if any(file_Population.lower() in str(file).lower() for file_Population in list_file_Population):
+    if any(file_Population in str(file).lower() for file_Population in list_file_Population):
         indicatorName='Population/'
         df_Population = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
         df_Population_transformada=transformacionPopulation(df_Population)

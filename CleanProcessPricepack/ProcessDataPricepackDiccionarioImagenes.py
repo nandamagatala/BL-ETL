@@ -41,11 +41,9 @@ class Settings():
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
     # DICIONARIOS
-    dic_nielsen_img_path  = "creado_interno/base_pricepack/base_pricepack_nielsen/"
-    dic_pricepack_img_path= "creado_interno/base_pricepack_beliv/"
+    dic_images_path = "creado_interno/base_pricepack_images/diccionario_imagenes/"
     # RUTA IMAGENES
-    imagenes_franchise='creado_interno/base_pricepack_images/base_pricepack_franchise_images/'
-    imagenes_nielsen='creado_interno/base_pricepack_images/base_pricepack_nielsen_images/'
+    images_path='creado_interno/base_pricepack_images/base_pruebas/'
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d')
@@ -70,17 +68,17 @@ except Exception as e:
 
 # COMMAND ----------
 
-lista_franchise = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.imagenes_franchise,extension='jpg')
-lista_nielsen = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.imagenes_nielsen,extension='png')
+list_images_jpg = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.images_path,extension='jpg')
+list_images_png = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.images_path,extension='png')
 
-lista = lista_franchise + lista_nielsen
+list_images = list_images_jpg + list_images_png
 # usar la funcion de azure connection de descargar en memoria
 array_images = []
 images_names = []
 tipo = []
 # Lectura de las imágenes en memoria
 print("Lectura de las imágenes en memoria")
-for blob in lista:
+for blob in list_images:
     # comprobar el tipo de imagen
     image_type=(blob.split('/')[-1]).split('.')[-1]
     if image_type == 'png':
@@ -114,84 +112,42 @@ df_images['image_meta_data_type'] = tipo
 
 # COMMAND ----------
 
+df_images
+
+# COMMAND ----------
+
 # Diccionario Imagenes Nielsen
-lista_nielsen = azureConnection.blobs_from(dias=75,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dic_nielsen_img_path,extension='xlsx')
+lista_nielsen = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dic_images_path,extension='xlsx')
 # Diccionario Imagenes Pricepack
-lista_pricepack=azureConnection.blobs_from(dias=10,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dic_pricepack_img_path,extension='xlsx')
-
-dic_nielsen_path=lista_nielsen[0]
-dic_pricepack_path=lista_pricepack[0]
+# lista_pricepack=azureConnection.blobs_from(dias=10,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dic_pricepack_img_path,extension='xlsx')
+df_dic_images_path=lista_nielsen[0]
 
 # COMMAND ----------
 
 # Descargar el diccionario de imágenes
-df_nielsen_imagenes_dic = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=dic_nielsen_path)
-# Eliminar las columnas
-df_nielsen_imagenes_dic.drop(["Posición",'Share of Market', 'Share of Segment', 'PTC-Price to Consumer x U','Precio Promedio PTC x U','Precio Promedio PTC x U - DTT', 'PTR-Price to Retail x Cj','DP','DN','ID 2','ID'],axis=1,inplace=True)
+df_dic_images = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=df_dic_images_path)
 # Renombrar las columnas
-df_nielsen_imagenes_dic.rename(columns={'País':'country',
-                                        'Canal':'channel',
-                                        'Categoría':'main_segment',
-                                        'Segmento':'occasion',
-                                        'Marca':'brand',
-                                        'ML x Unidad':'size_in_ml',
-                                        'Unidades x Caja':'units_per_case',
-                                        'Tipo Empaque':'container',
-                                        'Empresa':'producer',
-                                        'ID Imagen':'title_image'},inplace=True)
+df_dic_images.rename(columns={'PAIS':'country',
+                              'MKT TAG':'mkt_tag',
+                              'SEGMENTO':'segment',
+                              'MARCA':'brand',
+                              'SUBMARCA':'sub_brand',
+                              'CONTENEDOR':'container',
+                              'TAMAÑO':'size_in_ml',
+                              'SABOR':'flavor',
+                              'RETORNABILIDAD':'returnability',
+                              'NOMBRE IMAGEN':'title_image'},inplace=True)
 # Eliminar duplicados
-df_nielsen_imagenes_dic.drop_duplicates(inplace=True)
+df_dic_images.drop_duplicates(inplace=True)
 # detele nulls in title_image
-df_nielsen_imagenes_dic.dropna(subset=['title_image'],inplace=True)
-# Pasar a mayúsculas las columnas country,channel,brand,main_segment,container
-df_nielsen_imagenes_dic['brand'] = df_nielsen_imagenes_dic['brand'].str.upper()
-df_nielsen_imagenes_dic['country'] = df_nielsen_imagenes_dic['country'].str.upper()
-df_nielsen_imagenes_dic['channel'] = df_nielsen_imagenes_dic['channel'].str.upper()
-df_nielsen_imagenes_dic['occasion'] = df_nielsen_imagenes_dic['occasion'].str.upper()
-df_nielsen_imagenes_dic['container'] = df_nielsen_imagenes_dic['container'].str.upper()
-df_nielsen_imagenes_dic['main_segment'] = df_nielsen_imagenes_dic['main_segment'].str.upper()
-
-# COMMAND ----------
-
-# Descargar el diccionario de imágenes
-df_pricepack_imagenes_dic = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=dic_pricepack_path)
-#df_pricepack_imagenes_dic
-df_pricepack_imagenes_dic.drop(["Posición",'Share of Market', 'Share of Segment', 'PTC-Price to Consumer x U','Precio Promedio PTC x U','Precio Promedio PTC x U - DTT', 'PTR-Price to Retail x Cj','DP','DN','ID 2','ID', 'Censo Oferta','Nuevo Precio PTC','Nuevo Precio PTR'],axis=1,inplace=True)
-
-df_pricepack_imagenes_dic.rename(columns={'País':'country',
-                                          'Canal':'channel',
-                                          'Categoría':'main_segment',
-                                          'Segmento':'occasion',
-                                          'Marca':'brand',
-                                          'ML x Unidad':'size_in_ml',
-                                          'Unidades x Caja':'units_per_case',
-                                          'Tipo Empaque':'container',
-                                          'Empresa':'producer',
-                                          'ID Imagen':'title_image'},inplace=True)
-
-df_pricepack_imagenes_dic.drop_duplicates(inplace=True)
-df_pricepack_imagenes_dic.dropna(subset=['title_image'],inplace=True)
-# Pasar a mayúsculas las columnas country,channel,brand,main_segment,container
-df_pricepack_imagenes_dic['brand'] = df_pricepack_imagenes_dic['brand'].str.upper()
-df_pricepack_imagenes_dic['country'] = df_pricepack_imagenes_dic['country'].str.upper()
-df_pricepack_imagenes_dic['channel'] = "TRADICIONAL"
-df_pricepack_imagenes_dic['occasion'] = df_pricepack_imagenes_dic['occasion'].str.upper()
-df_pricepack_imagenes_dic['container'] = df_pricepack_imagenes_dic['container'].str.upper()
-df_pricepack_imagenes_dic['main_segment'] = df_pricepack_imagenes_dic['main_segment'].str.upper()
-
-# COMMAND ----------
-
-df_dic_imagenes = pd.concat([df_nielsen_imagenes_dic,df_pricepack_imagenes_dic])
-df_dic_imagenes.drop_duplicates(inplace=True)
-
-# COMMAND ----------
-
-df_dic_imagenes
+df_dic_images.dropna(subset=['title_image'],inplace=True)
+# Pasar todas las columnas a mayusculas
+df_dic_images = df_dic_images.apply(lambda x: x.astype(str).str.upper())
 
 # COMMAND ----------
 
 # Unir el dataframe de las imagenes con el dataframe de los productos
-df_images_gt = df_dic_imagenes.merge(df_images,how='left',left_on='title_image',right_on='name')
+df_images_gt = df_dic_images.merge(df_images,how='left',left_on='title_image',right_on='name')
 # Eliminar las columnas ['title_image','name']
 df_images_gt.drop(['title_image'],axis=1,inplace=True)
 # Cargar el dataframe a azure
@@ -201,4 +157,11 @@ df_images_gt["image_meta_data_hex"]=df_images_gt["image_meta_data_hex"].str[2:-1
 df_images_gt["image_meta_data_base64"]=df_images_gt["image_meta_data_base64"].str[2:-1]
 df_images_gt["image_meta_data_hex"] = "data:image/"+df_images_gt["image_meta_data_type"]+";base64,"+df_images_gt["image_meta_data_hex"]
 df_images_gt["image_meta_data_base64"] = "data:image/"+df_images_gt["image_meta_data_type"]+";base64,"+df_images_gt["image_meta_data_base64"]
-azureConnection.upload_dataframe(df_images_gt,"creado_interno/pricepack/diccionario_imagenes/dic_imagenes",settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+display(df_images_gt)
+
+# COMMAND ----------
+
+azureConnection.upload_dataframe(df_images_gt,"creado_interno/base_pricepack_images/diccionario_imagenes/dic_imagenes",settings.PROCESADOS_CONTAINER_NAME)
