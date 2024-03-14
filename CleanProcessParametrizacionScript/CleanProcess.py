@@ -22,6 +22,7 @@ import json
 import fsspec
 
 import pandas as pd
+import numpy as np
 from librarytools import GlobalLog
 from parametrizaciongeneral import JsonToObject
 from typing import Dict, Any, Optional
@@ -126,6 +127,8 @@ class CleanProcess():
             dataframe["report_date"] = self.actual_date.replace("/","-")
 
         print(dataframe.shape, "*********")
+        dataframe=dataframe.astype(str)
+        dataframe=dataframe.replace('nan', np.nan)
 
         blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
         out_file = self.getFilePath("out")
@@ -141,7 +144,7 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    name_file = os.enviroment.get("CONFIG_FILE_NAME")
+    name_file = os.environ.get("CONFIG_FILE_NAME")
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     work_name = os.environ.get('WORK_NAME')
     log_container = os.environ.get("LOG_CONTAINER")
@@ -156,11 +159,11 @@ def transformData():
     print(files_data)
 
 
-    log = GlobalLog(file, work_name, dl_connection, log_container, log_file, files_data[0]["out_container"], files_data[0]["in_container"])
+    log = GlobalLog(name_file, work_name, dl_connection, log_container, log_file, files_data[0]["out_container"], files_data[0]["in_container"])
 
     log.info(f"Inicio de Resultados {name_file}", ignore=False)
     for work_info in files_data:
-        log.info(f"Inicio del archivo {name_file['in_file_name']}", ignore=False)
+        log.info(f"Inicio del archivo {name_file}", ignore=False)
 
         in_container = work_info['in_container']
         out_container = work_info['out_container']
