@@ -54,13 +54,6 @@ class CleanProcess():
             
             df = df_raw.rename(columns=columns)
 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
-
-            #Transformación previa del tipo de dato timestamp
-            df['ingest_date'] = pd.to_datetime(df['ingest_date']).astype('datetime64[ms]')
-            df['year'] = pd.to_datetime(df['year'], format='%Y').dt.year
-
             return df
                        
         except Exception as e:
