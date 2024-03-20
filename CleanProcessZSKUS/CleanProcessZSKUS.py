@@ -97,7 +97,7 @@ def transformData():
     df_zskus = df_zskus.toPandas()   
 
     df = clean_process.processData(df_zskus)
-    display(df)
+    print(df)
 
     # Almacenamiento de información final
     clean_process.saveCatalog(df,path_data)
