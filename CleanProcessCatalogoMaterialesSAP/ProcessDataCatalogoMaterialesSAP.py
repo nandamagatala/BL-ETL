@@ -41,7 +41,7 @@ sql = f'''SELECT lock_status_code, lock_status_description
                     MMSTA AS lock_status_code,
                     MTSTB AS lock_status_description,
                     ROW_NUMBER() OVER (PARTITION BY MMSTA ORDER BY CASE WHEN SPRAS = 'S' THEN 2 WHEN SPRAS = 'E' THEN 1 ELSE 0 END DESC) AS row_num
-                FROM beliv_dev.sap_ecc.tbl_mm_t141t
+                FROM beliv_prd.sap_ecc.tbl_mm_t141t
             ) sorted_and_numbered
             WHERE row_num = 1;'''
 df_spark = spark.sql(sql)
@@ -255,11 +255,11 @@ def transformData():
     df_zmm_skus = df_zmm_skus.toPandas()
 
 
-    df_brand_ext = spark.sql("""SELECT COD_EXT, DES_EXT FROM beliv_dev.sap_ecc.tbl_sd_ymmtbact0000900""")
+    df_brand_ext = spark.sql("""SELECT COD_EXT, DES_EXT FROM beliv_prd.sap_ecc.tbl_sd_ymmtbact0000900""")
     df_brand_ext = df_brand_ext.toPandas()
 
 
-    df_content = spark.sql("""SELECT COD_VOLUMEN, DES_VOLUMEN FROM beliv_dev.sap_ecc.tbl_sd_ymmtbact0000896""")
+    df_content = spark.sql("""SELECT COD_VOLUMEN, DES_VOLUMEN FROM beliv_prd.sap_ecc.tbl_sd_ymmtbact0000896""")
     df_content = df_content.toPandas()
 
 
@@ -280,7 +280,7 @@ def transformData():
     df_twewt = clean_process.languageFilter(df_twewt, 'EXTWG')
 
 
-    df_t179t = spark.sql("""SELECT PRODH, VTEXT, SPRAS FROM beliv_dev.sap_ecc.tbl_fi_t179t""")
+    df_t179t = spark.sql("""SELECT PRODH, VTEXT, SPRAS FROM beliv_prd.sap_ecc.tbl_fi_t179t""")
     df_t179t = df_t179t.toPandas()
     df_t179t = clean_process.languageFilter(df_t179t, 'PRODH')
     
