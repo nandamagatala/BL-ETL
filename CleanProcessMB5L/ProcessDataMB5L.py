@@ -33,11 +33,12 @@ class CleanProcess():
         self.globallog = globallog
         self.df_mb5l = ""
     
-    def process_sap_tables(self):
+    def process_sap_tables(self, sap_tables):
         try:
             #Extract information from SAP Table
             ## MBEW
-            df_mbew = spark.read.table("beliv_dev.sap_ecc.tbl_mm_mbew").select("BWKEY","MATNR","LBKUM","VERPR","STPRS","SALK3","BKLAS","TIMESTAMP")
+            mbew_table = sap_tables["mbew"]
+            df_mbew = spark.read.table(mbew_table).select("BWKEY","MATNR","LBKUM","VERPR","STPRS","SALK3","BKLAS","TIMESTAMP")
             df_mbew = df_mbew.dropDuplicates(["MATNR","BWKEY", "LBKUM"])
             
             df_mbew = df_mbew.withColumn("TIMESTAMP",df_mbew.TIMESTAMP.cast(StringType()))
@@ -48,13 +49,16 @@ class CleanProcess():
             df_mbew = df_mbew.withColumn("registry_date",to_date(col("date"), "yyyy/MM/dd"))
 
             ## T030
-            df_t030 = spark.sql("select KTOPL,BWMOD,BKLAS,KONTS from beliv_dev.sap_ecc.tbl_fi_t030 where KTOSL = 'BSX'")
+            t030_table = sap_tables["t030"]
+            df_t030 = spark.sql(f"select KTOPL,BWMOD,BKLAS,KONTS from {t030_table} where KTOSL = 'BSX'")
 
             ## T001
-            df_t001 = spark.sql('select BUKRS as organization_code_, WAERS as currency_code, KTOPL as chart_account from bronze_prd.sap_ecc.t001')
+            t001_table = sap_tables["t001"]
+            df_t001 = spark.sql(f'select BUKRS as organization_code_, WAERS as currency_code, KTOPL as chart_account from {t001_table}')
 
             ## T001K
-            df_t001k = spark.sql('select BWKEY as valuation_area, BUKRS as organization_code, BWMOD as valuation_grouping_code from bronze_prd.sap_ecc.t001k')
+            t001k_table = sap_tables["t001k"]
+            df_t001k = spark.sql(f'select BWKEY as valuation_area, BUKRS as organization_code, BWMOD as valuation_grouping_code from {t001k_table}')
         except Exception as e:
             self.globallog.error(f'Error al leer la de las tablas SAP', optExcInfo = sys.exc_info())
         
@@ -95,10 +99,12 @@ def transformData():
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
-
-    actual_date = datetime.today().strftime('%Y/%m/%d')
-    mbew_path_beliv = "SAP/SAP_ECC/MBEW_Valoracion_Materiales/" + actual_date + "/"
-    mbew_path_apex = "/maestros/materiales/bf_mbew.parquet"
+    sap_tables{
+        "mbew": os.environ.get('TABLE_NAME_MBEW'),
+        "t030" : os.environ.get('TABLE_NAME_T030'),
+        "T001" : os.environ.get('TABLE_NAME_T001'),
+        "T001K" : os.environ.get('TABLE_NAME_T001K')
+    }
 
     log = GlobalLog('MB5L.parquet', 'MB5L', dl_connection, log_container, log_file, 'zona-procesados', 'SAP')
 
@@ -106,7 +112,7 @@ def transformData():
 
     process_data = CleanProcess(dl_connection, dl_connection_apex, in_container, actual_date, log)
     
-    process_data.process_sap_tables()
+    process_data.process_sap_tables(sap_tables)
     process_data.realing_sap_tables()
     process_data.save_delta_table()
 
