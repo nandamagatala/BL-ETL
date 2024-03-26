@@ -99,11 +99,14 @@ def transformData():
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
-    sap_tables{
+
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+
+    sap_tables = {
         "mbew": os.environ.get('TABLE_NAME_MBEW'),
         "t030" : os.environ.get('TABLE_NAME_T030'),
-        "T001" : os.environ.get('TABLE_NAME_T001'),
-        "T001K" : os.environ.get('TABLE_NAME_T001K')
+        "t001" : os.environ.get('TABLE_NAME_T001'),
+        "t001k" : os.environ.get('TABLE_NAME_T001K')
     }
 
     log = GlobalLog('MB5L.parquet', 'MB5L', dl_connection, log_container, log_file, 'zona-procesados', 'SAP')
