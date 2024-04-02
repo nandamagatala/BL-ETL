@@ -31,13 +31,13 @@ warnings.simplefilter("ignore")
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_CONNECTION    = os.environ.get('DLBELIVDATA_CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
-    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
-    LOG_FILE     =  os.environ.get('LOG_FILE')
+    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
+    LOG_FILE      = os.environ.get('LOG_FILE')
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')

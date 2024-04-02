@@ -795,7 +795,8 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'distributor','VOLIO')
                     file=self.agregar_columnas_especifico(file,'company','VOLIO')
                 if nombre_fuente=='feduro' and 'historico' not in filename:
-                    filename=str(filename).lower().replace('cierre','01')
+                    filename=str(filename).lower().replace('cierre',' 01')
+                    filename=str(filename).lower().replace('  ',' ')
                     filename=str(filename).lower().replace('setiembre','septiembre')
                     file=limpieza_feduro(file,filename)
                     file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
