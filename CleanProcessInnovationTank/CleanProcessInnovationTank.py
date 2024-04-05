@@ -7,10 +7,11 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
+import sys
 import fsspec
 import pandas as pd
 from pymongo import MongoClient
-# from librarytools import GlobalLog
+from librarytools import GlobalLog
 from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 
@@ -69,7 +70,7 @@ columns=[['_id','id'],
 ['companyId','company_id'],
 ['createdAt','created_at'],
 ['createdUserId','created_user_id'],
-['updateAt','update_at'],
+['updatedAt','updated_at'],
 ['belivResults','beliv_results'],
 ['regulation','regulation'],#object
 ['url','url'],
@@ -157,10 +158,33 @@ def convertObjects(obj_name, id_innovation, dict_obj):
 
 # COMMAND ----------
 
-# myquery = { "name": "Coconut water" }
-# myquery = {'name':'Aquapowder'}
-# mydoc = collection.find(myquery)
-mydoc = collection.find(limit=1000)
+created = None
+try:
+    dates = spark.sql("select max(created_at) as created, max(update_at) as updated from beliv_dev.`r&d`.innovation;")
+    for row in dates.collect():
+        created = row["created"]
+        updated = row["updated"]
+
+    print(created, updated)
+except Exception as e:
+    print(e)
+    # sys.exc_info()
+    
+if created:
+    created_da = datetime.strptime("2023-01-01", "%Y-%m-%d")
+    updated_da = datetime.strptime(updated, "%Y-%m-%d %H:%M:%S") if updated else datetime.now()
+    selected_date = created_da if created_da < updated_da else updated_da
+    selected_date = selected_date.strftime('%Y-%m-%d')
+    myquery = { 
+               "$or" : [
+                   {"createdAt": {"$gt": selected_date}},
+                   {"updatedAt": {"$gt": selected_date}}
+                   ]
+               }
+    mydoc = collection.find(myquery)
+else:
+    mydoc = collection.find()
+
 docs = list(mydoc)
 print(len(docs))
 result=[]
@@ -183,7 +207,6 @@ for documento in docs:
             new_doc[column[1]] = None
     result.append(new_doc)
 
-    
 
 # COMMAND ----------
 
@@ -196,7 +219,7 @@ print(len(types))
 
 # COMMAND ----------
 
-# def convertDictToDF():
+
 result_df = pd.DataFrame(result)
 print(result_df.shape)
 
