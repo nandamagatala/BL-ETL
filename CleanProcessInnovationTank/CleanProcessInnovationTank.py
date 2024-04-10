@@ -7,6 +7,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
+import os
 import sys
 import fsspec
 import pandas as pd
@@ -18,23 +19,25 @@ from azure.storage.blob import BlobClient, BlobServiceClient
 # COMMAND ----------
 
 # Configura para Mongodb
-host = 'beliv-cosmos-dev.mongo.cosmos.azure.com'
-port = 10255 
-database_name = 'beliv'
-collection_name = 'innovation'
-cosmosMasterKey = "5nYdOwVPl45c0SXSANxpsSwj3DTPXU1BkbsV3adUyuY3WYjmKYrS9knef6TjwRCazjjWnKkbqzlbAgR09iXdLQ=="
+host = os.environ.get('COSMOS_HOST')#'beliv-cosmos.mongo.cosmos.azure.com'
+port = os.environ.get('COSMOS_PORT')#10255 
+database_name = os.environ.get('COSMOS_DATABASE_NAME')#'beliv'
+collection_name = os.environ.get('COSMOS_COLLECTION_NAME')#'innovation'
+cosmosMasterKey = os.environ.get("COSMOS_MASTER_KEY")
 uri = f"mongodb://{host}:{port}/?ssl=true"
+cosmos_username=os.environ.get('COSMOS_USERNAME')#"beliv-cosmos"
 
-client = MongoClient(uri, username='beliv-cosmos-dev', password=cosmosMasterKey)
+client = MongoClient(uri, username=cosmos_username, password=cosmosMasterKey)
 db = client[database_name]
 collection = db[collection_name]
 
 #Configuraciones adicionales:
-container= "zona-procesados"
-path_data="ryd/tech/innovation/"
+container= os.environ.get('CONTAINER_NAME')#"zona-procesados"
+path_data=os.environ.get('PATH_DATA')#"ryd/tech/innovation/"
 actual_date = datetime.today().strftime('%Y/%m/%d')
-dl_connection_data= "DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
+dl_connection_data= os.environ.get('DL_CONNECTION_DATA')#"DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
 blob_service_client = BlobServiceClient.from_connection_string(dl_connection_data)
+innovation_table_name="beliv_dev.`r&d`.innovation"
 
 
 # COMMAND ----------
@@ -160,7 +163,7 @@ def convertObjects(obj_name, id_innovation, dict_obj):
 
 created = None
 try:
-    dates = spark.sql("select max(created_at) as created, max(update_at) as updated from beliv_dev.`r&d`.innovation;")
+    dates = spark.sql(f"select max(created_at) as created, max(update_at) as updated from {innovation_table_name}")
     for row in dates.collect():
         created = row["created"]
         updated = row["updated"]
@@ -171,7 +174,7 @@ except Exception as e:
     # sys.exc_info()
     
 if created:
-    created_da = datetime.strptime("2023-01-01", "%Y-%m-%d")
+    created_da = datetime.strptime(created, "%Y-%m-%d")
     updated_da = datetime.strptime(updated, "%Y-%m-%d %H:%M:%S") if updated else datetime.now()
     selected_date = created_da if created_da < updated_da else updated_da
     selected_date = selected_date.strftime('%Y-%m-%d')
