@@ -50,38 +50,7 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z")
-
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
-
-#             columns = {
-#                 "Material":"sku",
-#                 "Descripción":"description",
-#                 "Categoría":"category",
-#                 "Abr. Categoría":"abr_category",
-#                 "Sub-Categoría":"sub_category",
-#                 "Cluster 3X":"cluster_3x",
-#                 "Frentes":"fronts",
-#                 "Marca":"brand",
-#                 "Sabor":"flavor",
-#                 "Material BPC":"sku_bpc",
-#                 "Cantidad":"content",
-#                 "Unidad de Medida":"um",
-#                 "Envase":"packaging",
-#                 "Composición":"composition",
-#                 "Clasificación":"pot_model",
-#                 "Factor  8oz":"factor_8oz",
-#                 "Un x caja":"units_per_case",
-#                 "Franquiciador":"franchisor",
-#                 "Owner":"owner",
-#                 "Segmento":"segment",
-#                 "Cluster Cat":"category_cluster",
-#                 "TIPO2":"type",
-#                 "Cajas x tarima":"cases_per_pallet",
-#                 "Planta":"manufactures"
-#             }
-            
+            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z")            
             columns = {
                 "Material":"sku",
                 "Descripción_B":"description",
@@ -118,31 +87,6 @@ class CleanProcess():
             print(len(df))
             df = df[df.sku != 'Material'].copy()
             print(len(df))
-            
-#             df['sku'] = df['sku'].astype(str)
-#             df['description'] = df['description'].astype(str)
-#             df['category'] = df['category'].astype(str)
-#             df['abr_category'] = df['abr_category'].astype(str)
-#             df['sub_category'] = df['sub_category'].astype(str)
-#             df['cluster_3x'] = df['cluster_3x'].astype(str)
-#             df['fronts'] = df['fronts'].astype(str)
-#             df['brand'] = df['brand'].astype(str)
-#             df['flavor'] = df['flavor'].astype(str)
-#             df['sku_bpc'] = df['sku_bpc'].astype(str)
-#             df['content'] = df['content'].astype(str)
-#             df['um'] = df['um'].astype(str)
-#             df['packaging'] = df['packaging'].astype(str)
-#             df['composition'] = df['composition'].astype(str)
-#             df['pot_model'] = df['pot_model'].astype(str)
-#             df['factor_8oz'] = df['factor_8oz'].astype(str)
-#             df['units_per_case'] = df['units_per_case'].astype(str)
-#             df['franchisor'] = df['franchisor'].astype(str)
-#             df['owner'] = df['owner'].astype(str)
-#             df['segment'] = df['segment'].astype(str)
-#             df['category_cluster'] = df['category_cluster'].astype(str)
-#             df['type'] = df['type'].astype(str)
-#             df['cases_per_pallet'] = df['cases_per_pallet'].astype(str)
-#             df['manufactures'] = df['manufactures'].astype(str)
 
             df["sku"] = df["sku"].astype(str)
             df["description"] = df["description"].astype(str)
@@ -215,3 +159,7 @@ def transformData():
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
