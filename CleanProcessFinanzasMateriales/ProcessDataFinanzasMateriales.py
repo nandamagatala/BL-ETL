@@ -86,8 +86,7 @@ class CleanProcess():
             # remove row where condition is sku == 'Material'
             print(len(df))
             df = df[df.sku != 'Material'].copy()
-            print(len(df))
-
+            
             df["sku"] = df["sku"].astype(str)
             df["description"] = df["description"].astype(str)
             df["category"] = df["category"].astype(str)
@@ -116,13 +115,15 @@ class CleanProcess():
             df["type"] = df["type"].astype(str)
             
             # remove empty rows
-            df_empty_rows = df[(df['sku'] == '') | (df['description'] == '') | (df['category'] == '') | (df['abr_category'] == '') | (df['sub_category'] == '') | (df['cluster_3x'] == '') | (df['fronts'] == '') | (df['sku_bpc'] == '')].copy()
+            df_empty_rows = df[(df['sku'] == '') | (df['description'] == '')].copy()
             count = len(df_empty_rows)
+            print(count)
             if count > 0:
                 df = df[(df['sku'] != '') & (df['description'] != '') & (df['category'] != '') & (df['abr_category'] != '') & (df['sub_category'] != '') & (df['cluster_3x'] != '') & (df['fronts'] != '') & (df['sku_bpc'] != '')].copy()
                 self.globallog.info(f'Se removieron {count} filas', ignore=False)
                 print(df_empty_rows)
-            
+                
+            print(len(df))
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_dev)
 
             # Process to save data in zona-procesados
