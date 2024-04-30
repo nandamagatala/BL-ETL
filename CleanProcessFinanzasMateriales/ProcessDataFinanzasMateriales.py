@@ -119,7 +119,7 @@ class CleanProcess():
             count = len(df_empty_rows)
             print(count)
             if count > 0:
-                df = df[(df['sku'] != '') & (df['description'] != '') & (df['category'] != '') & (df['abr_category'] != '') & (df['sub_category'] != '') & (df['cluster_3x'] != '') & (df['fronts'] != '') & (df['sku_bpc'] != '')].copy()
+                df = df[(df['sku'] != '') & (df['description'] != '')].copy()
                 self.globallog.info(f'Se removieron {count} filas', ignore=False)
                 print(df_empty_rows)
                 
