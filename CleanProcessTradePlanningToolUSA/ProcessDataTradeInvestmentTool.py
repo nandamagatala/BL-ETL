@@ -95,7 +95,6 @@ class CleanProcess():
             df = pd.read_excel(self.file, sheet_name='Day Volume', names=['planning_customer','sku','product_group','month','product_cases','day','days_in_month','daily_volume_cases','units_cases','daily_volume_units','refresh_time_stamp'])
             df = df.astype({'daily_volume_units': 'string'})
             df = df.astype({'refresh_time_stamp': 'string'})
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
         
@@ -113,7 +112,6 @@ class CleanProcess():
         try:
             df = pd.read_excel(self.file, sheet_name=6, usecols='A,B,C,D,E,F,G,H,I,P:Q', skipfooter=1, names=['company','brand','product_group','product','oz_unit','unit_case','gallons_case','case_price','cogs','hierarchy_check','unique_account_check'])
             df = df.dropna(how='all')
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             df = df.drop(labels=0, axis=0)
             
@@ -133,8 +131,7 @@ class CleanProcess():
         try:
             df = pd.read_excel(self.file, sheet_name=3, usecols='A,B,C,D,E,H,I', skipfooter=1, names=['parent_acount','account','region','channel','manager','hierarchy_check','unique_account_check'])
             df = df.dropna(how='all')
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            
+                        
             df = df.drop(labels=0, axis=0)
             
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
@@ -153,7 +150,6 @@ class CleanProcess():
         try:
             df = pd.read_excel(self.file, sheet_name=2, skipfooter=1, names=['contract_id_no','contract_line_id_no','contract_description','status','submitted_by','approved_by','start_date','end_date','duration_weeks','planning_customer','product_group','deal_type','offer_method','payment','allowance','cases','units','lift','spend','comments','aproval_comments','promo_offer','contract_reference'])
             df = df.dropna(how='all')
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             df = df.drop(labels=0, axis=0)
             
@@ -179,7 +175,6 @@ class CleanProcess():
             df = pd.read_excel(self.file, sheet_name=1, usecols='B,C,E:AC', header=2, skipfooter=1, names=['account','sku','check','jan_23','feb_23','mar_23','apr_23','may_23','jun_23','jul_23','aug_23','sep_23','oct_23','nov_23','dec_23','jan_24','feb_24','mar_24','apr_24','may_24','jun_24','jul_24','aug_24','sep_24','oct_24','nov_24','dec_24'])
             df = df.dropna(how='all')
             df = df.dropna(subset=['account'])
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
             
             # Process to save data in zona-procesados
@@ -193,10 +188,10 @@ class CleanProcess():
             self.globallog.error(f'Error al procesar la tabla Volume Planning', optExcInfo = sys.exc_info())
             
 def transformData():
-    path = os.environ.get('BLOB_BASE_TRADE_PLANNING_TOOL_USA') 
-    dl_connection = os.environ.get('STORAGE_DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('IN_CONTAINER')
-    out_container = os.environ.get('OUT_CONTAINER')
+    path = 'creado_interno/trade_planning_tool_usa/'
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file =  os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
