@@ -118,7 +118,7 @@ class CleanProcess():
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = df.apply(self.getYear, axis=1, result_type='expand').transpose().values
             df['hier_num'] = 1
-            df['hier_level_num'] = 9
+            df['hier_level_num'] = 6
             df['mkt_tag'] = 'T. GUATEMALA AUTOS + TRADIC'
             df['base'] = 'aguas'
             df['report_date'] = pd.to_datetime(dbutils.widgets.get("report_date"))
