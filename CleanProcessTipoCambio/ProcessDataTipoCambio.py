@@ -1,144 +1,82 @@
 # Databricks notebook source
-# MAGIC %pip install pandas
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pyarrow
-# MAGIC %pip install fastparquet
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install pandas
+%pip install azure-storage-blob
+%pip install openpyxl
+%pip install pyarrow
+%pip install fastparquet
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
 import pandas as pd
+import fsspec
 import io
 import os
 import sys
 import time
 import logging
-import fsspec
 
 from datetime import date
+from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
-
-# COMMAND ----------
-
-class GlobalLog:
-
-    def __init__(self, filename, actual_date, fuente, dl_connection, log_container, log_file):
-        self.filename = filename
-        self.log = self.get_logger_debug(
-            f'Inicio de Función CleanProcess {filename}')
-        self.dl_connection = dl_connection
-        self.log_container = log_container
-        self.log_file = log_file + str(int(time.time())) + ".csv"
-        self.path = actual_date + "/" + self.log_file
-        blob_service_client = BlobServiceClient.from_connection_string(
-            self.dl_connection)
-        self.blob_client = blob_service_client.get_blob_client(
-            container=self.log_container, blob=self.path)
-        self.df = pd.DataFrame(columns=['timestamp', 'zona', 'origen', 'fuente', 'tipo',
-                               'archivo', 'codigo_fuente', 'linea', 'excepcion', 'mensaje', 'contenido'])
-        self.fuente = fuente
-
-    def get_logger_debug(self, msg):
-        logger = logging.getLogger(msg)
-
-        logger.setLevel(logging.INFO)
-
-        return logger
-
-    def add_log(self, msg, exit, tipo, optExcInfo=None):
-        filename = None
-        line_number = None
-        exception_type = None
-        exception_object = None
-        exception_traceback = None
-        if optExcInfo:
-            exception_type, exception_object, exception_traceback = sys.exc_info()
-            filename = exception_traceback.tb_frame.f_code.co_filename
-            line_number = exception_traceback.tb_lineno
-        self.df = pd.concat([self.df, pd.DataFrame({
-            "timestamp": [str(int(time.time()))],
-            "zona": ["zona-procesados"],
-            "origen": ["Sharepoint"],
-            "fuente":[self.fuente],
-            "tipo":[tipo],
-            "archivo":[self.filename if self.filename else "N/A"],
-            "codigo_fuente": [filename if filename else "N/A"],
-            "linea":[line_number if line_number else "N/A"],
-            "excepcion": [exception_type.__name__ if exception_type else "N/A"],
-            "mensaje": [msg],
-            "contenido":[str(exception_object)[:200] if exception_object else "N/A"],
-        })], ignore_index=True)
-        self.blob_client.upload_blob(self.df.to_csv(
-            sep="|", header=True, index=False, encoding='utf-8'), overwrite=True)
-        if exit:
-            sys.exit()
-
-    def error(self, msg, ignore=False, exit=True, optExcInfo=None):
-        self.log.error(msg)
-        if ignore:
-            return
-        self.add_log(msg, exit, "error", optExcInfo)
-
-    def info(self, msg, ignore=True, optExcInfo=None):
-        self.log.info(msg)
-        if ignore:
-            return
-        self.add_log(msg, False, "info", optExcInfo)
+from librarytools import GlobalLog
+from pyspark.sql.functions import col,when,row_number
+from pyspark.sql import Window
 
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, path_apex, path_data, connection_string_apex, connection_string_data, in_container, out_container, actual_date, globallog):
-        self.path_apex = path_apex
+    def __init__(self,  path_data, dl_connection, in_container, out_container, actual_date, globallog):
         self.path_data = path_data
-        self.dl_connection_apex = connection_string_apex
-        self.dl_connection_data = connection_string_data
+        self.dl_connection = dl_connection
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
-        self.file = ""
         self.globallog = globallog
 
-    def extractFile(self, path_file):
+    def processData(self,dataframe):
         try:
-            path_file = path_file.replace((self.in_container + '/'), '')
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_apex, container_name=self.in_container,  blob_name=path_file)
-            print(path_file,self.dl_connection_apex,self.in_container)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            self.file = bytes_data
-        except Exception as e:
-            self.globallog.error(
-                f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
-
-    def processData(self):
-        try:
-            df = pd.read_parquet(self.file)
+            df = dataframe
             
             columns = {
-                "ESCENARIO":"scenery",
-                "CTADIVISA":"currency_account",
-                "FISCPER":"fisc_per",
-                "CURRENCY":"currency",
-                "FACTOR":"factor"
+                "escenario_cd":"scenery",                
+                "divisa_cd":"currency",
+                "tasa_val":"factor",
+                "periodo_mes_dt":"period",
+                "anio_cd":"year"
             }
             
             df = df.rename(columns=columns)
-            df['period'] = [pd.to_datetime(x[:4]+"/"+x[5:]+"/1") for x in df['fisc_per']]
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = [pd.to_datetime(x[:4]).year for x in df['fisc_per']]
+            df['currency_account'] = "AVG"
+            df['year'] = df['year'].astype(str)
+            #df['fisc_per'] = df['period'].dt.year.astype(str) + '0' + df['period'].dt.month.astype(str).str.zfill(2)
+            df['fisc_per'] = df['year']+ "0"+ df['mes_cd'].apply(lambda x: f"{x:02d}")
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
+            df = df.drop(columns=['mes_cd', 'unidad_cd'])
 
-            # Process to save data in zona-procesados
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/TIPO_CAMBIO.parquet'))
-
-            df.to_parquet("memory://temp.parquet",index=False)
-            with fsspec.open("memory://temp.parquet", 'rb') as file:
-                df_parquet = file.read()
-                blob_client.upload_blob(df_parquet, overwrite=True)
+            return df
+            
                 
+        except Exception as e:
+            self.globallog.error(
+                f'Error al procesar TIPO CAMBIO SAP', optExcInfo=sys.exc_info())
+    
+    def saveCatalog(self, dataframe,path_data):
+
+        try:
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
+            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False, version='2.0')
+
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
+
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/TIPO_CAMBIO.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar TIPO CAMBIO SAP', optExcInfo=sys.exc_info())
@@ -146,25 +84,36 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path_apex = os.environ.get('BLOB_BASE_TIPO_CAMBIO_APEX')
     path_data = os.environ.get('BLOB_BASE_TIPO_CAMBIO_BELIV')
-    dl_connection_apex = os.environ.get('DLBELIVAPEX_CONNECTION')
-    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file_apex = in_container + '/' + path_apex + 'bf_cv_yauixozm.parquet'
-    log = GlobalLog('bf_cv_yauixozm.parquet', actual_date, 'Tipo cambio SAP', dl_connection_data, log_container, log_file)
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    log = GlobalLog('TIPO_CAMBIO.parquet', 'Tipo cambio SAP', dl_connection, log_container, log_file, out_container, in_container)
 
-    clean_process = CleanProcess(path_apex, path_data, dl_connection_apex, dl_connection_data, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(path_data,dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento tipo cambio sap', ignore=False)
-    clean_process.extractFile(path_file_apex)
-    clean_process.processData()
-    log.info('Fin de Procesamiento tipo cambio sap', ignore=False)
+    log.info('Inicio de Procesamiento Tipo cambio SAP', ignore=False)
+
+    df_cambio = spark.sql("""SELECT * FROM commercial_prd.precios_public.maestro_divisas""")    
+    df_cambio = df_cambio.toPandas()   
+    
+    df = clean_process.processData(df_cambio)
+    print(df.dtypes)
+
+    # Almacenamiento de información final
+    clean_process.saveCatalog(df,path_data)
+    log.info('Fin de Procesamiento Tipo cambio SAP', ignore=False)
+
+    
+
 
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
