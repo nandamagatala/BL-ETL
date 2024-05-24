@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -22,6 +22,7 @@ import fsspec
 
 from librarytools import GlobalLog
 from datetime import date
+from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 
 # COMMAND ----------
@@ -92,9 +93,6 @@ class CleanProcess():
             
             df = df.rename(columns=columns)
 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
-
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_CENTROS.parquet'))
@@ -111,17 +109,17 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
+    table_name = os.environ.get('T001W_TABLE_NAME')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_CENTROS_BELIV')
-    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
 
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    log = GlobalLog(table_name, 'Catálogo de centros', dl_connection_data, log_container, log_file, out_container, table_name)
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    log = GlobalLog(table_name, 'Catálogo de centros', dl_connection, log_container, log_file, out_container, table_name)
 
-    clean_process = CleanProcess(path_data, dl_connection_data, out_container, actual_date, log)
+    clean_process = CleanProcess(path_data, dl_connection, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento catálogo de centros', ignore=False)
     clean_process.extractFile(table_name)
@@ -131,3 +129,7 @@ def transformData():
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
