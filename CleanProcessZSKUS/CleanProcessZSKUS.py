@@ -6,7 +6,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
-%pip install pyarrow==10.0.1
+%pip install pyarrow
 %pip install fastparquet
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
@@ -64,7 +64,7 @@ class CleanProcess():
 
         try:
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
-            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False, version='2.0')
+            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
 
             with fsspec.open("memory://temp.parquet", 'rb') as file:
                     df_parquet = file.read()
@@ -80,13 +80,13 @@ class CleanProcess():
 
 def transformData():
     path_data = os.environ.get('BLOB_BASE_CATALOGO_ZSKUS_BELIV')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = datetime.today().strftime('%Y/%m/%d')
-    log = GlobalLog('ZSKUS.parquet', 'Catálogo ZSKUS', dl_connection, log_container, log_file, 'zona-procesados', 'Catálogo ZSKUS')
+    log = GlobalLog('CATALOGO_ZSKUS.parquet', 'Catálogo ZSKUS', dl_connection, log_container, log_file, 'zona-procesados', 'Catálogo ZSKUS')
 
     clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
 
