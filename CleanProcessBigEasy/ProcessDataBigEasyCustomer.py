@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -21,7 +21,6 @@ import os
 import sys
 import time
 import logging
-
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
@@ -72,12 +71,6 @@ class CleanProcess():
             data_frame = data_frame.rename(columns=columns)
             df = data_frame.iloc[:-1 , :]
             
-            df['delivery_due_date'] = pd.to_datetime(df['delivery_due_date'])
-            
-            df['report_date'] = pd.to_datetime(self.actual_date)
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = [pd.to_datetime(date).year for date in list(df['delivery_due_date'])]
-            
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
 
             # Process to save data in zona-procesados
@@ -114,3 +107,7 @@ def transformData():
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+

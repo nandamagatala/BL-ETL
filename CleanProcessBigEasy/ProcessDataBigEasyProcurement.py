@@ -87,14 +87,6 @@ class CleanProcess():
             data_frame = data_frame.rename(columns=columns)
             df = data_frame.iloc[:-1 , :]
             
-            df['po_date'] = pd.to_datetime(df['po_date'])
-            df['expected_delivery_date'] = pd.to_datetime(df['expected_delivery_date'])
-            df['received_date'] = pd.to_datetime(df['received_date'])
-            
-            df['report_date'] = pd.to_datetime(self.actual_date)
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = [pd.to_datetime(date).year for date in list(df['po_date'])]
-            
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
 
             # Process to save data in zona-procesados
@@ -131,3 +123,7 @@ def transformData():
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
