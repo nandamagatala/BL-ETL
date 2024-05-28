@@ -66,9 +66,6 @@ class CleanProcess():
             
             df = df.rename(columns=columns)
 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
-
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_RELACIONCS.parquet'))
