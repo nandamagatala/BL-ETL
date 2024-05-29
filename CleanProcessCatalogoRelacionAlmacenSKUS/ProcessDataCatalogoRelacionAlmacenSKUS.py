@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0  
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -90,9 +90,7 @@ class CleanProcess():
 def transformData():
     
     path_data = os.environ.get('BLOB_BASE_CATALOGO_RELACION_ALMACEN_SKUS_BELIV')
-
-    # Variables de entorno para almacenamiento de configuraciones
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
