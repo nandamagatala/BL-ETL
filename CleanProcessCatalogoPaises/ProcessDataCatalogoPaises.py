@@ -71,7 +71,7 @@ class CleanProcess():
 
         try:
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
-            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False, version='2.0')
+            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
 
             with fsspec.open("memory://temp.parquet", 'rb') as file:
                     df_parquet = file.read()
@@ -87,7 +87,7 @@ class CleanProcess():
 
 def transformData():
     path_data = os.environ.get('BLOB_BASE_CATALOGO_PAISES_BELIV')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
@@ -99,10 +99,10 @@ def transformData():
 
     log.info('Inicio de Procesamiento Catálogo de países', ignore=False)
 
-    df_cambio = spark.sql("""SELECT * FROM bw_migracion_prd.smm.tbl_sd_t005t""")    
-    df_cambio = df_cambio.toPandas()   
+    df_paises = spark.sql("""SELECT * FROM bw_migracion_prd.smm.tbl_sd_t005t""")    
+    df_paises = df_paises.toPandas()   
     
-    df = clean_process.processData(df_cambio)
+    df = clean_process.processData(df_paises)
     print(df)
 
     # Almacenamiento de información final
