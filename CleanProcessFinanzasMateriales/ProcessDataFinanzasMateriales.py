@@ -13,6 +13,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import pandas as pd
+import fsspec
 import io
 import os
 import sys
@@ -23,6 +24,8 @@ from datetime import date
 from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from pyspark.sql.functions import col,when,row_number
+from pyspark.sql import Window
 
 # COMMAND ----------
 
@@ -39,7 +42,6 @@ class CleanProcess():
     def extractFileSharepoint(self, path_file):
         try:
             path_file = path_file.replace((self.in_container + '/'), '')
-            print(path_file)
             blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_prod, container_name=self.in_container,  blob_name=path_file)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
@@ -51,7 +53,6 @@ class CleanProcess():
 
     def processData(self):
         try:
-            #df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z")     
             df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z", engine='openpyxl')       
             columns = {
                 "Material":"sku",
@@ -126,10 +127,13 @@ class CleanProcess():
                 print(df_empty_rows)
                 
             print(len(df))
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_prod)
 
-            # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_prod)         
+            df.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
+
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/SKU_FINANZAS.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
