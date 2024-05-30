@@ -13,64 +13,35 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from azure.storage.blob import BlobClient, BlobServiceClient
-from datetime import date,datetime
 import pandas as pd
-import logging
 import fsspec
-import time
-import sys
 import io
 import os
-# Variables
-from azureconnection import AzureConnection
+import sys
+import time
+import logging
+
+from datetime import date
+from datetime import datetime
+from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
-
-# COMMAND ----------
-
-class Settings():
-    # PATH DE LECTURA Y ALMACENAMIENTO
-    path_apex = os.environ.get("BLOB_BASE_CATALOGO_TIPO_MATERIALES_APEX")
-    path_data = os.environ.get("BLOB_BASE_CATALOGO_REGIONES_BELIV")
-    # STORAGE CLOUD
-    dl_connection_apex = os.environ.get('DLBELIVAPEX_CONNECTION')
-    DLBELIVDATA_CONNECTION = os.environ.get('DLBELIVDATA_CONNECTION')
-    # CONTAINER
-    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
-    # LOG
-    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
-    LOG_FILE     =  os.environ.get('LOG_FILE')
-    
-settings = Settings()
-
-GLOBALLOG = GlobalLog(filename="bf_ysdtbmto0000436",
-                      fuente='Catálogo de Regiones Comerciales',
-                      dl_connection=settings.DLBELIVDATA_CONNECTION,
-                      log_container=settings.LOG_CONTAINER,
-                      log_file=settings.LOG_FILE,
-                      zona='zona-procesados',
-                      origen='zona-crudos')
-
-GLOBALLOG.info('Inicio de procesamiento de catálogo de Regiones Comerciales', ignore=False)
-actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+from pyspark.sql.functions import col,when,row_number
+from pyspark.sql import Window
 
 # COMMAND ----------
 
 class CleanProcess():
-    def extractFile(self, container,path_file):
-        try:
-            blob_client = BlobClient.from_connection_string(conn_str=settings.dl_connection_apex, container_name=container,  blob_name=path_file)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            return bytes_data
-        except Exception as e:
-            GLOBALLOG.error(f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
+    def __init__(self,  path_data, dl_connection, in_container, out_container, actual_date, globallog):
+        self.path_data = path_data
+        self.dl_connection = dl_connection
+        self.in_container = in_container
+        self.out_container = out_container
+        self.actual_date = actual_date
+        self.globallog = globallog
 
-    def processData(self,bytes_data,path_data):
+    def processData(self,dataframe):
         try:
-            df_raw = pd.read_parquet(bytes_data)
+            df_raw = dataframe
             df_all = df_raw[["MANDT","REGIO","SPRAS","REGION_NAME"]]
             df = df_all[df_all['SPRAS'] == 'S']
 
@@ -82,28 +53,54 @@ class CleanProcess():
             }
             df = df.rename(columns=columns)
 
-            actual_date = datetime.today().strftime('%Y/%m/%d')
+            return df
+        
+        except Exception as e:
+            self.globallog.error(
+                f'Error al procesar catálogo de Regiones Comerciales', optExcInfo=sys.exc_info())
+            
+    def saveCatalog(self, dataframe,path_data):
 
-            blob_service_client = BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
+        try:
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
+            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
 
-            # Process to save data in zona-procesados
-            df.to_parquet("memory://temp.parquet",index=False)
-            with fsspec.open("memory://temp.parquet","rb") as f:
-                df_parquet = f.read()
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
-            blob_client = blob_service_client.get_blob_client(container=settings.PROCESADOS_CONTAINER_NAME,
-                                                              blob=(path_data + actual_date + '/CATALOGO_REGIONES_COMERCIALES.parquet'))
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_REGIONES_COMERCIALES.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
-            GLOBALLOG.error(f'Error al procesar catálogo de Regiones Comerciales', optExcInfo=sys.exc_info())
+            self.globallog.error(
+                f'Error al procesar catálogo de Regiones Comerciales', optExcInfo=sys.exc_info())
+            
 
 # COMMAND ----------
 
 def transformData():
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    clean_process = CleanProcess()
-    bytes_data=clean_process.extractFile(settings.CRUDOS_CONTAINER_NAME,settings.path_apex + 'bf_ysdtbmto0000436.parquet')
-    clean_process.processData(bytes_data,settings.path_data)
+    path_data = os.environ.get("BLOB_BASE_CATALOGO_REGIONES_BELIV")
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    log_container = os.environ.get('LOG_CONTAINER')
+    log_file = os.environ.get('LOG_FILE')
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    log = GlobalLog('CATALOGO_REGIONES_COMERCIALES.parquet', 'Catálogo de Regiones Comerciales', dl_connection, log_container, log_file, out_container, in_container)
+
+    clean_process = CleanProcess(path_data,dl_connection, in_container, out_container, actual_date, log)
+
+    log.info('Inicio de Procesamiento Catálogo de Regiones Comerciales', ignore=False)
+
+    df_regiones = spark.sql("""SELECT * FROM bw_migracion_prd.bronze.tbl_sd_ysdtbmto0000436""")    
+    df_regiones = df_regiones.toPandas()   
+    
+    df = clean_process.processData(df_regiones)
+    print(df)
+
+    # Almacenamiento de información final
+    clean_process.saveCatalog(df,path_data)
+    log.info('Fin de Procesamiento Catálogo de Regiones Comerciales', ignore=False)
 
 # COMMAND ----------
 
@@ -111,4 +108,4 @@ transformData()
 
 # COMMAND ----------
 
-GLOBALLOG.info('Fin de procesamiento de catálogo de Regiones Comerciales', ignore=False)
+

@@ -3,11 +3,11 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
-%pip install fastparquet
+%pip install fastparquet  
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -20,16 +20,16 @@ import time
 import logging
 
 from datetime import date
+from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
 
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, path, connection_prod_string, connection_dev_string, in_container, out_container, actual_date, globallog):
+    def __init__(self, path, connection_prod_string, in_container, out_container, actual_date, globallog):
         self.path = path
-        self.dl_connection_prod = connection_prod_string
-        self.dl_connection_dev = connection_dev_string
+        self.dl_connection_prod = connection_prod_string        
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
@@ -39,6 +39,7 @@ class CleanProcess():
     def extractFileSharepoint(self, path_file):
         try:
             path_file = path_file.replace((self.in_container + '/'), '')
+            print(path_file)
             blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_prod, container_name=self.in_container,  blob_name=path_file)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
@@ -50,7 +51,8 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z")            
+            #df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z")     
+            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z", engine='openpyxl')       
             columns = {
                 "Material":"sku",
                 "Descripción_B":"description",
@@ -124,7 +126,7 @@ class CleanProcess():
                 print(df_empty_rows)
                 
             print(len(df))
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_dev)
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_prod)
 
             # Process to save data in zona-procesados
             df_parquet = df.to_parquet(index=False)
@@ -139,18 +141,17 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_SKU_BELIV')
-    dl_connection_prod = os.environ.get('DLBELIVDATA_CONNECTION')
-    dl_connection_dev = os.environ.get('DLBELIVDATA_CONNECTION')
+    path_data = os.environ.get('BLOB_BASE_SKU_BELIV')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file = in_container + '/' + path + actual_date + '/SKU.xlsx'
-    log = GlobalLog('SKU.xlsx', 'SKU Finanzas', dl_connection_prod, log_container, log_file, 'zona-procesados', 'zona-crudos')
+    path_file = in_container + '/' + path_data + actual_date + '/SKU.xlsx'
+    log = GlobalLog('SKU.xlsx', 'SKU Finanzas', dl_connection, log_container, log_file, 'zona-procesados', 'zona-crudos')
 
-    clean_process = CleanProcess(path, dl_connection_prod, dl_connection_dev, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento Sharepoint', ignore=False)
     clean_process.extractFileSharepoint(path_file)

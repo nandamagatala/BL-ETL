@@ -12,6 +12,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import pandas as pd
+import fsspec
 import io
 import os
 import sys
@@ -27,11 +28,10 @@ from azure.storage.blob import BlobClient, BlobServiceClient
 class CleanProcess():
     def __init__(self, path_data, connection_string_data, in_container, out_container, actual_date, globallog):
         self.path_data = path_data
-        self.dl_connection_data = connection_string_data
+        self.dl_connection = connection_string_data
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
-        self.file = ""
         self.globallog = globallog
 
     def extractFile(self, table_name):
@@ -62,13 +62,20 @@ class CleanProcess():
             
             df = df.rename(columns=columns)
 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al procesar Catálogo de almacenes', optExcInfo=sys.exc_info())
+    
+    def saveCatalog(self, dataframe,path_data):
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
+        try:
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
+            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
 
-            # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_ALMACENES.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
@@ -81,7 +88,7 @@ class CleanProcess():
 def transformData():
     table_t001l = os.environ.get('T001L_TABLE')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_ALMACENES_DESTINY')
-    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
@@ -89,15 +96,22 @@ def transformData():
 
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
-    log = GlobalLog(table_t001l, 'Catálogo de almacenes',dl_connection_data, log_container, log_file, out_container, in_container)
+    log = GlobalLog(table_t001l, 'Catálogo de almacenes',dl_connection, log_container, log_file, out_container, in_container)
 
-    clean_process = CleanProcess(path_data, dl_connection_data, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento Catálogo de almacenes', ignore=False)
     clean_process.extractFile(table_t001l)
-    clean_process.processData()
+    df = clean_process.processData()
+    clean_process.saveCatalog(df,path_data)
     log.info('Fin de Procesamiento Catálogo de almacenes', ignore=False)
+
+
 
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+

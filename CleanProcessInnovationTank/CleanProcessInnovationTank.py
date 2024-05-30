@@ -35,9 +35,9 @@ collection = db[collection_name]
 container= os.environ.get('CONTAINER_NAME')#"zona-procesados"
 path_data=os.environ.get('PATH_DATA')#"ryd/tech/innovation/"
 actual_date = datetime.today().strftime('%Y/%m/%d')
-dl_connection_data= os.environ.get('DL_CONNECTION_DATA')#"DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
+dl_connection_data= os.environ.get('DL_CONNECTION_DATA')
 blob_service_client = BlobServiceClient.from_connection_string(dl_connection_data)
-innovation_table_name="beliv_dev.`r&d`.innovation"
+innovation_table_name=os.environ.get('INNOVATION_TABLE_NAME')
 
 
 # COMMAND ----------

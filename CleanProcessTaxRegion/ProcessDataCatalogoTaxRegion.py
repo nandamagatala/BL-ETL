@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -13,46 +13,35 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import pandas as pd
+import fsspec
 import io
 import os
 import sys
 import time
 import logging
-import fsspec
 
 from datetime import date
+from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from pyspark.sql.functions import col,when,row_number
+from pyspark.sql import Window
 
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, path_apex, path_data, connection_string_data, in_container, out_container, actual_date, globallog):
-        self.path_apex = path_apex
+    def __init__(self,  path_data, dl_connection, in_container, out_container, actual_date, globallog):
         self.path_data = path_data
-        self.dl_connection_data = connection_string_data
+        self.dl_connection = dl_connection
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
-        self.file = ""
         self.globallog = globallog
 
-    def extractFile(self, path_file):
-        try:
-            path_file = path_file.replace((self.in_container + '/'), '')
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection_data, container_name=self.in_container,  blob_name=path_file)
-            print(path_file,self.dl_connection_data,self.in_container)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            self.file = bytes_data
-        except Exception as e:
-            self.globallog.error(
-                f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
 
-    def processData(self):
+    def processData(self,dataframe):
         try:
-            df_raw = pd.read_parquet(self.file)
+            df_raw = dataframe
             df_all = df_raw[["SPRAS", "LAND1", "BLAND", "BEZEI"]]
             
             df_all['prioridad'] = [2 if i == 'S' else (1 if i == 'E' else 0) for i in df_all['SPRAS']]
@@ -75,18 +64,24 @@ class CleanProcess():
             
             df = df.rename(columns=columns)
 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
+            return df
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
+        except Exception as e:
+            self.globallog.error(
+                f'Error al procesar catálogo de regiones fiscales', optExcInfo=sys.exc_info())
+            
+    def saveCatalog(self, dataframe,path_data):
+
+        try:
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
+            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False, version='2.0')
+
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_TAX_REGION.parquet'))
-            # Process to save data in zona-procesados
-            df.to_parquet("memory://temp.parquet",index=False)
-            with fsspec.open("memory://temp.parquet", 'rb') as file:
-                df_parquet = file.read()
-                blob_client.upload_blob(df_parquet, overwrite=True)
-
+            blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar catálogo de regiones fiscales', optExcInfo=sys.exc_info())
@@ -94,24 +89,33 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path_apex = os.environ.get('BLOB_BASE_CATALOGO_TAX_REGION_APEX')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_TAX_REGION_BELIV')
-    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file_apex = in_container + '/' + path_apex + str(date.today().year) + "/" + date.today().strftime("%m") + "/" + date.today().strftime("%d") + '/T005U.parquet'
-    log = GlobalLog('t005u.parquet', 'Catálogo de regiones fiscales', dl_connection_data, log_container, log_file, 'zona-procesados', 'Catálogo de regiones fiscales')
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    log = GlobalLog('CATALOGO_TAX_REGION.parquet', 'Catálogo de regiones fiscales', dl_connection, log_container, log_file, out_container, in_container)
 
-    clean_process = CleanProcess(path_apex, path_data, dl_connection_data, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(path_data,dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento catálogo de regiones fiscales', ignore=False)
-    clean_process.extractFile(path_file_apex)
-    clean_process.processData()
-    log.info('Fin de Procesamiento catálogo de regiones fiscales', ignore=False)
+    log.info('Inicio de Procesamiento Catálogo de regiones fiscales', ignore=False)
+
+    df_tax = spark.sql("""SELECT * FROM bronze_prd.sap_ecc.t005u""")    
+    df_tax = df_tax.toPandas()   
+    
+    df = clean_process.processData(df_tax)
+    print(df)
+
+    # Almacenamiento de información final
+    clean_process.saveCatalog(df,path_data)
+    log.info('Fin de Procesamiento Catálogo de regiones fiscales', ignore=False)
 
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+

@@ -165,8 +165,8 @@ def main(df_iteractive):
     df_iteractive.columns=df_iteractive.columns.str.lower().str.strip().str.replace('\xa0',' ')
     # convertir a str para poder reemplazar
     if "conversión" in df_iteractive.columns.to_list():
-        df_iteractive['conversión']=df_iteractive['conversión'].astype(str)
-        df_iteractive['conversión']=df_iteractive['conversión'].str.replace(',','.')
+        df_iteractive['conversion']=df_iteractive['conversión'].astype(str)
+        df_iteractive['conversion']=df_iteractive['conversión'].str.replace(',','.')
     # reemplazar , por . para poder convertir a float
     #df_iteractive['unidades originales']=df_iteractive['unidades originales'].astype(str)
     #df_iteractive["unidades originales"]=df_iteractive["unidades originales"].str.replace(',','.')
@@ -226,7 +226,7 @@ def CalculosDichter(df_iterative):
     na_values=df_iterative[df_iterative.lts.isnull()]
 
     # valor ml
-    #df_iterative['ml']=(df_iterative['lts']/df_iterative['original_units']/df_iterative['factor'])*1000
+    df_iterative['ml']=(df_iterative['lts']/df_iterative['original_units']/df_iterative['factor'])*1000
     # Calculo de fechas
     #df_iterative['date'] = df_iterative['year'].astype(str) + "-" + df_iterative['month'].apply(lambda x: '{0:0>2}'.format(x)) + "-01"
     df_iterative['date'] = pd.to_datetime(lecture['date'], format='%Y%m', errors='coerce')
@@ -240,7 +240,10 @@ Dias=20
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dichter,extension='csv')
 for file in lista:
     print('_________   ' + file+ '   __________')
-    lecture = main(azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file))
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    lecture.columns = lecture.columns.str.lower().str.replace('[', '')
+    lecture.columns = lecture.columns.str.lower().str.replace(']', '')
+    lecture = main(lecture)
     # drop month_name
     lecture.drop(columns=['chain_2'],inplace=True,errors='ignore')
     lecture.drop(columns=['category_2'],inplace=True,errors='ignore')
@@ -259,7 +262,6 @@ for file in lista:
     lecture.drop(columns=['brand_2'],inplace=True,errors='ignore')
     lecture.drop(columns=['quarter'],inplace=True,errors='ignore')
     lecture.drop(columns=['variety_2'],inplace=True,errors='ignore')
-
     df_process=CalculosDichter(lecture)
     azureConnection.upload_dataframe(df_process,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
 
