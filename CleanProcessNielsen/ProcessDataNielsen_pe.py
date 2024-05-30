@@ -188,7 +188,6 @@ class CleanProcess():
             # }
             # df['container'] = df['container'].map(d)
 
-            
             # df['per_tag'] = df.apply(self.formatDate, axis=1, result_type='expand').transpose().values
             df['period'] = df.apply(self.getDate, axis=1, result_type='expand').transpose().values
             df['geographical_base'] = "one shot pe"
@@ -238,7 +237,7 @@ def transformData():
     path_file = in_container + '/' + path + actual_date + '/data.csv'
     print('path', path_file)
     log = GlobalLog('Nielsen one shot sv', 'Nielsen one shot sv', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen one shot pe')
-    
+
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento Nielsen one shot sv', ignore=False)

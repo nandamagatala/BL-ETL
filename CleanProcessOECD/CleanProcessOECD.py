@@ -80,6 +80,7 @@ def main(df_entrada):
 	df_entrada=df_entrada[['indicator','subject','frequency','country','value','date']]
 	df_entrada.replace({'frequency': {'M': 'month'}},inplace=True)
 	df_entrada['year']=df_entrada['date'].dt.year
+	df_entrada=df_entrada[df_entrada['country'].notnull()]
 	return df_entrada
 
 # COMMAND ----------
