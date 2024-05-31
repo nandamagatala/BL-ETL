@@ -32,9 +32,9 @@ pd.set_option('display.max_columns', None)
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_NAME           = os.environ.get('DLBELIVDATA_NAME')
-    DLBELIVDATA_KEY_CONNECTION = os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    DLBELIVDATA_CONNECTION     = os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_NAME           = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-NAME')
+    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-KEY-CONNECTION')
+    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -126,7 +126,13 @@ class No_CBC:
                         print(f"Error {e}")
                 for j in file.columns.to_list():
                     if file[j].dtype=='object':
-                        file[j]=file[j].str.upper().str.strip()
+                       
+                        file[j]= file[j].str.upper().str.strip()
+                        # Convertir valores 'NAN' literales a NaN
+                        file[j] = file[j].replace('NAN', np.nan)
+                        # Convertir todos los NaN a None
+                        file[j] = file[j].apply(lambda x: x.upper().strip() if isinstance(x, str) else None)
+
             except Exception as e:
                 print(f"Descripción de error {e}")
             file.reset_index(drop=True,inplace=True)
@@ -226,3 +232,7 @@ azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCES
 # COMMAND ----------
 
 GLOBALLOG.info('Fin de actualización de diccionarios No CBC a zona de procesados', ignore=False)
+
+# COMMAND ----------
+
+
