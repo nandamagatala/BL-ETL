@@ -338,7 +338,7 @@ def transformData():
     # actual_date = "2022/11/21"
     # actual_date = "2023/3/23"
     # actual_date = "2023/5/27"
-    
+    # actual_date = "2024/4/1"
     log = GlobalLog('Nielsen', 'Nielsen', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen')
     
     log.info('Inicio de Procesamiento', ignore=False)
