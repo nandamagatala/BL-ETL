@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -21,6 +21,7 @@ import logging
 import fsspec
 
 from datetime import date
+from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
 
@@ -44,7 +45,7 @@ df_lock_status = df_spark.toPandas()
 class CleanProcess():
     def __init__(self, path_data, connection_string_data, in_container, out_container, actual_date, globallog):
         self.path_data = path_data
-        self.dl_connection_data = connection_string_data
+        self.dl_connection = connection_string_data
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
@@ -58,7 +59,7 @@ class CleanProcess():
             
         except Exception as e:
             self.globallog.error(
-                f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
+                f'Error al procesar catálogo relación Centros - SKUS', optExcInfo=sys.exc_info())
 
     def processData(self):
         global df_lock_status
@@ -90,17 +91,15 @@ class CleanProcess():
 
             df['lock_status_description'] = df['lock_status_code'].map(df_lock_status.set_index("lock_status_code")["lock_status_description"])
 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
+            df.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_RELACION_CENTROS_SKUS.parquet'))
-
-            df.to_parquet('memory://temp.parquet',index=False)
-            with fsspec.open('memory://temp.parquet', 'rb') as file:
-                df_parquet = file.read()
-                blob_client.upload_blob(df_parquet, overwrite=True)
+            blob_client.upload_blob(df_parquet, overwrite=True)
                 
         except Exception as e:
             self.globallog.error(
@@ -109,19 +108,18 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
+    table_name = os.environ.get('TABLA_MARC_ECC')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_RELACION_CENTRO_SKUS_BELIV')
-    dl_connection_data = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
-    in_container = os.environ.get('BRONZE_CONTAINER_NAME')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
 
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    
-    log = GlobalLog(table_name, 'Catálogo relación Centros - SKUS', dl_connection_data, log_container, log_file, 'zona-procesados', 'Catálogo relación Centros - SKUS')
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    log = GlobalLog('CATALOGO_RELACION_CENTROS_SKUS.parquet', 'Catálogo relación Centros - SKUS', dl_connection, log_container, log_file, 'zona-procesados', 'Catálogo relación Centros - SKUS')
 
-    clean_process = CleanProcess(path_data, dl_connection_data, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento catálogo relación Centros - SKUS', ignore=False)
     clean_process.extractFile(table_name)
@@ -131,3 +129,7 @@ def transformData():
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
