@@ -31,9 +31,9 @@ pd.set_option('display.max_columns', None)
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
-    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_NAME            = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-NAME") # os.environ.get('DLBELIVDATA_NAME') # DLBELIVDATA-CONNECTION
+    DLBELIVDATA_KEY_CONNECTION  = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-KEY-CONNECTION") # os.environ.get('DLBELIVDATA_KEY_CONNECTION')
+    DLBELIVDATA_CONNECTION      = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-CONNECTION") # os.environ.get('DLBELIVDATA_CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -166,7 +166,8 @@ def main(df_iteractive):
     # convertir a str para poder reemplazar
     if "conversión" in df_iteractive.columns.to_list():
         df_iteractive['conversion']=df_iteractive['conversión'].astype(str)
-        df_iteractive['conversion']=df_iteractive['conversión'].str.replace(',','.')
+        # df_iteractive['conversion']=df_iteractive['conversión'].str.replace(',','.')
+        df_iteractive['conversion']=df_iteractive['conversión'].apply(lambda item: str(item).replace(",", "."))
     # reemplazar , por . para poder convertir a float
     #df_iteractive['unidades originales']=df_iteractive['unidades originales'].astype(str)
     #df_iteractive["unidades originales"]=df_iteractive["unidades originales"].str.replace(',','.')
@@ -211,6 +212,13 @@ nombre_mes={1: 'Enero',
 # COMMAND ----------
 
 def CalculosDichter(df_iterative):
+
+    df_columns = list(df_iterative.columns)
+
+    if ("unidades originales" in df_columns):
+        df_iterative["original_units"] = df_iterative["unidades originales"].apply(lambda item: item)
+        df_iterative = df_iterative.drop("unidades originales", axis=1)
+
     # separar el content en content_value y unit_measure
     contenido = df_iterative["content"].str.split(" ", n = 1, expand = True)
     df_iterative['content_value'] = contenido[0]
@@ -220,13 +228,26 @@ def CalculosDichter(df_iterative):
     df_iterative['content_value'] = df_iterative['content_value'].replace('Otros', 0)
     df_iterative['content_value'] = df_iterative['content_value'].astype(float)
 
+    def calculate_lts(row):
+        if (pd.isna(row["unit_measure"])):
+            return 0
+        elif row['unit_measure'] in ['Ml', 'Gr']:
+            return row['content_value'] / 1000 * row['original_units']
+        else:
+            return row['content_value']
+
     # valor lts para unit_measure
-    df_iterative['lts'] = df_iterative.loc[(df_iterative['unit_measure'] == 'Ml') | (df_iterative['unit_measure'] == 'Gr')].content_value / 1000
-    df_iterative['lts'] = df_iterative['lts'] * df_iterative['original_units']
-    na_values=df_iterative[df_iterative.lts.isnull()]
+    df_iterative['lts'] = df_iterative.apply(calculate_lts, axis=1)
+    # na_values=df_iterative[df_iterative.lts.isnull()]
+
+    def calculate_ml(row):
+        if (pd.notna(row["lts"]) and row["original_units"] != 0 and row["factor"] != 0):
+            return (row['lts'] / row['original_units'] / row['factor']) * 1000
+        else:
+            return 0
 
     # valor ml
-    df_iterative['ml']=(df_iterative['lts']/df_iterative['original_units']/df_iterative['factor'])*1000
+    df_iterative['ml'] = df_iterative.apply(calculate_ml, axis=1)
     # Calculo de fechas
     #df_iterative['date'] = df_iterative['year'].astype(str) + "-" + df_iterative['month'].apply(lambda x: '{0:0>2}'.format(x)) + "-01"
     df_iterative['date'] = pd.to_datetime(lecture['date'], format='%Y%m', errors='coerce')
@@ -236,7 +257,7 @@ def CalculosDichter(df_iterative):
 
 # COMMAND ----------
 
-Dias=20
+Dias = 7
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dichter,extension='csv')
 for file in lista:
     print('_________   ' + file+ '   __________')
@@ -263,6 +284,7 @@ for file in lista:
     lecture.drop(columns=['quarter'],inplace=True,errors='ignore')
     lecture.drop(columns=['variety_2'],inplace=True,errors='ignore')
     df_process=CalculosDichter(lecture)
+    df_process = df_process.replace("nan", None)
     azureConnection.upload_dataframe(df_process,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
