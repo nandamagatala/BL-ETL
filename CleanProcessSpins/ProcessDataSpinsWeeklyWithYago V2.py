@@ -575,14 +575,13 @@ schema = StructType([
 # COMMAND ----------
 
 def transformData():
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     path = os.environ.get('BLOB_BASE_SPINS_WEEKLY_WITH_YAGO')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')    
-    
-    
+
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
     log = GlobalLog(None, 'Spins Weekly With Yago', dl_connection, log_container, log_file, out_container, in_container)
@@ -590,10 +589,10 @@ def transformData():
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento Spins Weekly With Yago', ignore=False)
-    
-    #Se configura spark
+
+    # Se configura spark
     clean_process.configureSpark()
-    
+
     #Se extrae, procesa y guarda 
     df = clean_process.extractFiles(path, 'csv', schema, {
         'header': True,
@@ -603,7 +602,7 @@ def transformData():
     if df:
         # Se eliminan las columnas 'Product Universe'
         df = df.drop('Product Universe')
-        
+
         # Se cambian los nombres de todas las columnas
         df = clean_process.dfChangeColumnNames(df, new_column_names)
 
