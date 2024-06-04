@@ -203,7 +203,8 @@ def transformData():
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file = in_container + '/' + path + actual_date + '/CLIENTES.xlsx'
     path_usa = in_container + '/' + path_usa + str(date.today().year) + "/" + str(date.today().month) + '/1/ClientesUSA.xlsx'
-    log = GlobalLog('CLIENTES.xlsx', actual_date, 'Clientes', dl_connection, log_container, log_file)
+    log_date = str(date.today().year) + "/" + str(date.today().month).zfill(2) + "/" + str(date.today().day).zfill(2)
+    log = GlobalLog('CLIENTES.xlsx', log_date, 'Clientes', dl_connection, log_container, log_file)
 
     clean_process = CleanProcess(path, path_usa, dl_connection, in_container, out_container, actual_date, log)
 
