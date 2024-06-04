@@ -31,6 +31,8 @@ from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
 
 from librarytools import GlobalLog
+import warnings
+warnings.filterwarnings("ignore")
 
 # COMMAND ----------
 
@@ -83,8 +85,6 @@ COLUMNAS = {
         "SABOR":"flavor"
     },
 }
-#Flag para saber si hay data nueva 
-continue_process = False
 
 # COMMAND ----------
 
@@ -107,6 +107,7 @@ class CleanProcess():
 
     def extractFile(self, base):
         try:
+            print("+."*60)
             path_file = self.in_container + '/' + self.path + base  + '/dim/' + self.actual_date + '/dim.csv'
             print(path_file)
             path_file = path_file.replace((self.in_container + '/'), '')
@@ -239,26 +240,24 @@ class CleanProcess():
             prod.rename(columns=columnas_prod, inplace=True)
             print("prod columns name2:",prod.columns)
 
-            period = pd.to_datetime(self.actual_date)
-
             if base == "beliv_ecuador/aguas":
                 prod['GAS_TIPO'] = prod['GAS'] + " " + prod['TIPO']
             
+            print(".-"*50)
             for raw_per_tag in per['TAG'].unique():
                 df_temporal = fact_data[fact_data['per_code'] == raw_per_tag].copy()
                 fact_data = fact_data[fact_data['per_code'] != raw_per_tag].copy()
 
                 per_tag = per[per['TAG'] == raw_per_tag]['SHORT'].values[0]
                 report_date = per[per['TAG'] == raw_per_tag]['report_date'].values[0]
-                
+
+
+                ## COLOCANDO PERIODO EN LA VARIABLE GLOBAL
                 str_period_temporal = self.getDate(per_tag)
                 period_temporal = pd.to_datetime(str_period_temporal)
-                if period_temporal < period:
-                    period = period_temporal
-                    dbutils.jobs.taskValues.set(key = 'period', value = str_period_temporal.replace("/", "-"))
-                    dbutils.jobs.taskValues.set(key = 'status', value = 'continue')
-                    continue_process = True
-
+                dbutils.jobs.taskValues.set(key = 'period', value = str_period_temporal.replace("/", "-"))
+                dbutils.jobs.taskValues.set(key = 'status', value = 'continue')
+                continue_process = True
 
                 print('obtener columnas por tag y short')
                 df_temporal.columns = df_temporal.columns.to_series().map(lambda key: columns.get("SHORT").get(key) if key in columns.get("SHORT") else key)
@@ -284,7 +283,7 @@ class CleanProcess():
 
                 for v in columnas_prod.values():
                     df[v] = df['prod_code'].map(prod.set_index('TAG')[v])
-                    print(df[df[v].notnull()][['prod_code',v]].head())
+                    #print(df[df[v].notnull()][['prod_code',v]].head())
 
                 if base == "beliv_centro_america/aguas":
                     df['sub_brand'] = "MARCA"
@@ -314,34 +313,35 @@ class CleanProcess():
                 self.df = pd.DataFrame(columns=['hier_num', 'hier_level_num', 'segment', 'producer', 'brand', 'sub_brand', 'size', 'container', 'flavor', 'geographical_base','base','source_name','period','mkt_tag','prod_tag', 'per_tag', 'kpi', 'value', 'mkt_code','per_code','prod_code','ingest_date','year','report_date'])
                 end = time.time()
                 print(per_tag, 'no existía', 'cargó:', (end-start), "s")
-                
-            
-
         except Exception as e:
+            continue_process = False
             self.globallog.error(
                 f'Error al procesar Nielsen', optExcInfo=sys.exc_info())
+        return continue_process
 
 # COMMAND ----------
 
 def transformData():
     path = os.environ.get('BLOB_BASE_NIELSEN_BELIV')
     path = "nielsen/"
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    #print(actual_date)
+    continue_process = False
     # actual_date = "2022/10/12"
     # actual_date = "2022/11/7"
     # actual_date = "2022/11/21"
     # actual_date = "2023/3/23"
     # actual_date = "2023/5/27"
-    # actual_date = "2024/4/1"
+    #actual_date="2024/4/25"
+    print(actual_date)
     log = GlobalLog('Nielsen', 'Nielsen', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen')
     
     log.info('Inicio de Procesamiento', ignore=False)
+    print("Inicio de procesamiento")
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
     start_1 = time.time()
 
@@ -351,7 +351,7 @@ def transformData():
         start_2 = time.time()
         if not clean_process.extractFile(base):
             continue
-        clean_process.processData(base)
+        continue_process = clean_process.processData(base)
         end_2 = time.time()
         print('base:', (end_2-start_2), "s")
     end_1 = time.time()
@@ -361,6 +361,7 @@ def transformData():
         log.info('Se detendrá el flujo debido a que no hay data nueva',ignore=False)
         print('Se detendrá el flujo debido a que no hay data nueva')
         dbutils.jobs.taskValues.set(key = 'status', value = 'stop')
+    print("Fin de procesamiento de la información")
 
 
     log.info('Fin de Procesamiento', ignore=False)
