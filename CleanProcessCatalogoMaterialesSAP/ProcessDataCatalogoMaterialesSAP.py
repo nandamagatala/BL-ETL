@@ -196,11 +196,8 @@ class CleanProcess():
             blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
             self.globallog.error(
-                f'Error al guardar el catálogo de materiales SAP', optExcInfo=sys.exc_info())
-                
+                f'Error al guardar el catálogo de materiales SAP', optExcInfo=sys.exc_info())                
             
-
-
 
 # COMMAND ----------
 
@@ -210,13 +207,11 @@ def transformData():
     path_data = os.environ.get('BLOB_BASE_CATALOGO_MATERIALES_SAP_BELIV')
     
     # Variables de entorno para almacenamiento de configuraciones
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-
-    dl_connection_data = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     
     url = dbutils.secrets.get(scope='kvBelivDataProd', key='SHAREPOINT-BELIV-DATA-URL')
     client_id = dbutils.secrets.get(scope='kvBelivDataProd', key='SHAREPOINT-BELIV-DATA-CLIENT-ID')
