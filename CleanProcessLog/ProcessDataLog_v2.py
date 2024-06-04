@@ -59,7 +59,7 @@ GLOBALLOG = GlobalLog(filename="Process Logs",
                       zona='zona-resultados',
                       origen='zona-procesados')
 
-GLOBALLOG.info('Inicio de disponibilización Process Logs', ignore=False)
+GLOBALLOG.info('Inicio de disponibilización Process Logs', ignore=True)
 
 pz = pytz.timezone('America/Guatemala')
 horas_diff = int(pz.utcoffset(datetime.now()).total_seconds() / 3600) * -1
@@ -266,4 +266,4 @@ df_sourceFlow.write.format("delta").mode("append").saveAsTable(settings.LOG_TABL
 
 # COMMAND ----------
 
-GLOBALLOG.info('Fin de disponibilización Process Logs', ignore=False)
+GLOBALLOG.info('Fin de disponibilización Process Logs', ignore=True)
