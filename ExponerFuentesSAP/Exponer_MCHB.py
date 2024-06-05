@@ -60,8 +60,8 @@ class ExposeSAP:
 def extractAndExpose():
     table_name = os.environ.get('TABLE_NAME_MCHB')
     file_path = os.environ.get('FILE_PATH_MCHB')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
-    dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
+    dl_connection_apex = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVAPEX-CONNECTION')
     bronze_container = os.environ.get('BRONZE_CONTAINER')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
