@@ -86,7 +86,7 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = datetime.today().strftime('%Y/%m/%d')
-    log = GlobalLog('CATALOGO_ZSKUS.parquet', 'Catálogo ZSKUS', dl_connection, log_container, log_file, 'zona-procesados', 'Catálogo ZSKUS')
+    log = GlobalLog('CATALOGO_ZSKUS.parquet', 'Catálogo ZSKUS', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
 
