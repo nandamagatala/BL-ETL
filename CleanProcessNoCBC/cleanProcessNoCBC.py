@@ -34,9 +34,9 @@ warnings.simplefilter("ignore")
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_NAME           = os.environ.get('DLBELIVDATA_NAME')
-    DLBELIVDATA_KEY_CONNECTION = os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    DLBELIVDATA_CONNECTION     = os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_NAME           = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-NAME")
+    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-KEY-CONNECTION")
+    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-CONNECTION")
     # CONTAINER
     CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -664,6 +664,7 @@ def limpieza_iberia(df_iberia):
     dfTerminado.drop('Month to Date Inv Qty (On Hand) This',axis=1,inplace=True)
     dfTerminado["1 Month Inv Qty (On Hand) This"]=dfTerminado["1 Month Inv Qty (On Hand) This"].astype(str)
     dfTerminado["1 Month Inv Qty (On Hand) This"]=dfTerminado["1 Month Inv Qty (On Hand) This"].replace('<NA>','0')
+    dfTerminado['Company'] = dfTerminado['Company'].astype(str)
     dfTerminado['original_company']=dfTerminado['Company']
     dfTerminado['Company']=dfTerminado['Company'].str.split(':').str[0]
     dfTerminado['Company']=dfTerminado['Company'].str.strip()
@@ -681,6 +682,9 @@ def limpieza_iberia(df_iberia):
     dfTerminado['Company']=dfTerminado['Company'].replace('07','New England')
     dfTerminado['Company']=dfTerminado['Company'].replace('04','NORTH SHORE')
     dfTerminado['Company']=dfTerminado['Company'].replace('09','CHICAGO')
+    # Seteo de Nulos para las compañias
+    dfTerminado['Company']=dfTerminado['Company'].replace('<NA>',np.nan)
+    dfTerminado['original_company']=dfTerminado['original_company'].replace('<NA>',np.nan)
     dfTerminado['Company']=dfTerminado['Company'].replace(np.nan,fileProduct)
     dfTerminado['original_company']=dfTerminado['original_company'].replace(np.nan,fileProduct)
     return dfTerminado
@@ -1127,6 +1131,9 @@ for file in lista:
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
     df_nocbc = main(file,lecture,fechaPath)
     allCompanies=pd.concat([allCompanies,df_nocbc],ignore_index=True)
+    allCompanies["external_sku"] = allCompanies["external_sku"].replace("",np.nan)
+    allCompanies["company"] = allCompanies["company"].replace("<NA>",np.nan)
+    allCompanies["original_company"] = allCompanies["original_company"].replace("<NA>",np.nan)
     azureConnection.upload_dataframe(allCompanies,file.replace(file.split('/')[-1],'allCompanies'),settings.PROCESADOS_CONTAINER_NAME)
     fechaA=fechaPath
 
