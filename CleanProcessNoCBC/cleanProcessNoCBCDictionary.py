@@ -232,7 +232,3 @@ azureConnection.upload_dataframe(diccionario,path_almacenamiento,settings.PROCES
 # COMMAND ----------
 
 GLOBALLOG.info('Fin de actualización de diccionarios No CBC a zona de procesados', ignore=False)
-
-# COMMAND ----------
-
-
