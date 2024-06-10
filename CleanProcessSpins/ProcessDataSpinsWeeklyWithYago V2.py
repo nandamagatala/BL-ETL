@@ -43,15 +43,16 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
-            
+
     def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
+            # file_path = f"abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/2024/06/04"
             return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
-            self.globallog.error(
-                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info(), exit=False)
-    
+            self.globallog.info(
+                f'No se obtuvieron nuevos documentos del container {self.in_container}', optExcInfo=sys.exc_info())
+
     def dfAddRequiredColumns(self, df: DataFrame, year_column: str) -> DataFrame:
         try:
             df = df.select(
@@ -63,7 +64,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
-    
+
     def dfChangeColumnNames(self, df: DataFrame, new_column_names: str) -> DataFrame:
         try:
             df = df.toDF(*new_column_names)
@@ -71,7 +72,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
-            
+
     def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
         try:
             df = df.toDF(*[c.lower() for c in df.columns])
@@ -79,7 +80,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
-            
+
     def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
         try:
             for key, value in columns.items():
@@ -88,7 +89,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
-    
+
     def saveFile(self, df: DataFrame, path: str):
         try:
             file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
@@ -616,7 +617,8 @@ def transformData():
         )
 
         df = clean_process.dfAddRequiredColumns(df, 'period_ending')
-        clean_process.saveFile(df, path)
+        df.printSchema()
+        # clean_process.saveFile(df, path)
     else:
         msg = f'No hay ningún archivo en {in_container} para guardar en {out_container}'
         print(msg)
@@ -625,5 +627,8 @@ def transformData():
     log.info('Fin de Procesamiento Spins Weekly With Yago', ignore=False)
 
 # COMMAND ----------
+
+with open("last-date.txt") as file:
+    print(file.read())
 
 transformData()

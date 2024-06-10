@@ -15,6 +15,7 @@ class AzureConnection:
 
     def upload_dataframe(self,dataframe,filePath,container_zone):
         pathInsert=f"{filePath}.parquet"
+        print("Guardando", pathInsert)
         output = dataframe.to_parquet(index=False)
         blob_client = self.blob_service_client.get_blob_client(container=container_zone, blob=pathInsert)
         blob_client.upload_blob(output, overwrite=True, connection_timeout=18000)
