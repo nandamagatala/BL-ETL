@@ -37,9 +37,9 @@ warnings.simplefilter("ignore")
 
 class Settings():
     # STORAGE CLOUD
-    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
-    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_NAME           = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-NAME')
+    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-KEY-CONNECTION')
+    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -581,21 +581,13 @@ def main(filename,df_entrada,fechaPath=None):
         return None,pd.DataFrame([]),None
     flagDiccionary=True
     if sourceOrigin == 'feduro':
-        if 'historico' in file_name:
-            diccionario=diccionario_impadoel_historico
-        elif 'historico' not in file_name:
-            diccionario=diccionario_feduro
+        diccionario=diccionario_feduro
     elif sourceOrigin == 'iberia':
         diccionario=diccionario_iberia
     elif sourceOrigin == 'impadoel':
         diccionario=diccionario_impadoel
     elif sourceOrigin == 'transmundi':
-        if ('historico' in file_name):
-            diccionario=diccionario_impadoel_historico
-        elif ('historico' not in file_name):
-            diccionario=diccionario_transmundi
-    elif sourceOrigin == 'diccionario':
-        diccionario=diccionario_diccionario
+        diccionario=diccionario_transmundi
     elif sourceOrigin == 'kasim':
         if ('historico' in filename):
             diccionario=diccionario_kasim_historico
@@ -705,6 +697,7 @@ for file in lista:
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
     df_nocbc = main(file,lecture,fechaPath)
     allCompanies=pd.concat([allCompanies,df_nocbc],ignore_index=True)
+    allCompanies["external_sku"] = allCompanies["external_sku"].replace("",np.nan)
     file=file.replace(file.split('/')[-1],'allCompanies').replace('reporte_de_ventas/','reporte_de_inventarios/')
     azureConnection.upload_dataframe(allCompanies,file.replace(file.split('/')[-1],'allCompanies'),settings.PROCESADOS_CONTAINER_NAME)
     fechaA=fechaPath
