@@ -8,6 +8,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install openpyxl
 %pip install pyarrow
 %pip install fastparquet
+%pip install azure-storage-file-datalake
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -18,9 +19,11 @@ import sys
 from typing import Dict, Any, Optional
 from datetime import datetime
 from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, when
+from pyspark.sql.functions import lit, year, to_date, when, max
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType
 from librarytools import GlobalLog
+
+from azure.storage.blob import BlobServiceClient
 
 # COMMAND ----------
 
@@ -46,8 +49,7 @@ class CleanProcess():
 
     def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
-            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
-            # file_path = f"abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/2024/06/04"
+            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}{self.actual_date}'
             return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
             self.globallog.info(
@@ -594,13 +596,14 @@ def transformData():
     # Se configura spark
     clean_process.configureSpark()
 
-    #Se extrae, procesa y guarda 
+    #Se extrae, procesa y guarda
     df = clean_process.extractFiles(path, 'csv', schema, {
         'header': True,
         'dateFormat': 'M/d/y'
     })
 
-    if df:
+    if (df):
+
         # Se eliminan las columnas 'Product Universe'
         df = df.drop('Product Universe')
 
@@ -617,8 +620,58 @@ def transformData():
         )
 
         df = clean_process.dfAddRequiredColumns(df, 'period_ending')
-        df.printSchema()
-        # clean_process.saveFile(df, path)
+
+        # Lectura de la última fecha almacenada por Spins
+        with open("last-date.txt", "r") as file:
+            last_date = str(file.read())
+
+        # Datos y columnas para un dataframe temporal para obtener la última fecha registrada
+        data = [(last_date,)]
+        columns = ["date_string"]
+
+        # Dataframe temporal para obtener la última fecha registrada
+        temp_df = spark.createDataFrame(data, columns)
+        temp_df = temp_df.withColumn("date", to_date(temp_df["date_string"], "yyyy-MM-dd"))
+
+        # Data recolectada del dataframe temporal
+        collected_data = temp_df.collect()
+
+        # Accede al valor de la columna 'date' en la primera fila
+        last_date = collected_data[0]["date"]
+
+        # Fecha máxima obtenida del dataframe
+        max_period_ending = df.agg(max("period_ending").alias("max_period_ending")).collect()[0]["max_period_ending"]
+
+        # Si se encuentran fechas nuevas
+        if (max_period_ending > last_date):
+
+            # Escritura de la nueva fecha registrada
+            with open("last-date.txt", "w") as file:
+                file.write(max_period_ending)
+
+            # Almacenamiento del nuevo archivo
+            clean_process.saveFile(df, path)
+            print("Se guarda un nuevo dataset con fecha", max_period_ending)
+
+        else:
+
+            print("No se encontraron registros nuevos")
+
+            # blob_service_client = BlobServiceClient.from_connection_string(dl_connection)
+            # print("blob_service_client", blob_service_client)
+
+            # container_client = blob_service_client.get_container_client(in_container)
+            # print("container_client", container_client)
+
+            # blobs_path = f"{path}{actual_date}"
+            # blobs = container_client.list_blobs(name_starts_with=blobs_path)
+            # print("blobs en path", blobs_path, blobs)
+
+            # for blob in blobs:
+            #     blob_client = container_client.get_blob_client(blob)
+            #     blob_client.delete_blob()
+            #     print("blob.name", blob.name, "eliminado")
+
     else:
         msg = f'No hay ningún archivo en {in_container} para guardar en {out_container}'
         print(msg)
@@ -627,8 +680,5 @@ def transformData():
     log.info('Fin de Procesamiento Spins Weekly With Yago', ignore=False)
 
 # COMMAND ----------
-
-with open("last-date.txt") as file:
-    print(file.read())
 
 transformData()
