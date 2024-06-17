@@ -4,10 +4,10 @@ repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install pandas==2.1.0
-%pip install azure-storage-blob
-%pip install openpyxl
-%pip install pyarrow
-%pip install fastparquet
+%pip install azure-storage-blob==12.9.0
+%pip install openpyxl==3.0.9
+%pip install pyarrow==6.0.1
+%pip install fastparquet==0.7.1
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -160,7 +160,7 @@ def transformData():
     mp_dir = os.environ.get('DIRECTORY_MP')
     oca_dir = os.environ.get('DIRECTORY_OCA')
     hb_dir = os.environ.get('DIRECTORY_HB')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-CONNECTION")
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
@@ -273,7 +273,3 @@ def transformData():
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-
