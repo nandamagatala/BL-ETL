@@ -6,8 +6,8 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pandas==2.1.0
 %pip install azure-storage-blob==12.9.0
 %pip install openpyxl==3.0.9
-%pip install pyarrow==6.0.1
-%pip install fastparquet==0.7.1
+%pip install pyarrow
+%pip install fastparquet
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -43,7 +43,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al configurar spark', optExcInfo=sys.exc_info())
-            
+
     def extractFiles(self, path: str,source: str,  file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
             file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/{source}.csv'
@@ -51,7 +51,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
-    
+
     def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None) -> DataFrame:
         try:
             if year_column:
@@ -73,7 +73,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
-    
+
     def dfChangeColumnNames(self, df: DataFrame, new_column_names: str) -> DataFrame:
         try:
             df = df.toDF(*new_column_names)
@@ -81,7 +81,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
-            
+
     def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
         try:
             df = df.toDF(*[c.lower() for c in df.columns])
@@ -89,7 +89,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
-            
+
     def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
         try:
             for key, value in columns.items():
@@ -98,7 +98,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
-    
+
     def saveFile(self, df: DataFrame, path: str):
         try:
             file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
@@ -165,7 +165,7 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    
+
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
     log = GlobalLog('dic_bigeasy.xlsx', 'Daily Sales USA Dictionary Customer', dl_connection, log_container, log_file, out_container, in_container)
@@ -173,7 +173,7 @@ def transformData():
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento Daily Sales USA Dictionary Customer', ignore=False)
-    
+
     #Se configura spark
     clean_process.configureSpark()
 
@@ -248,9 +248,9 @@ def transformData():
     df = clean_process.extractFiles(path,'dic_hb', 'csv', schema_hb, {
         'header': True
     })
-    
+
     df = df.filter(df._corrupt_record.isNull() | df.Customer.isNotNull()) 
-    
+
     # Se elimina la columna '_corrupt_record'
     df = df.drop('Business Unit', 'Business Segment', 'Brand', 'Product Brand', 'Sales Sheet Description', 'Product Family', 
                  'AOP Pack Group','UPC', 'GTIN', 'SKU #', 'Sales Sheet Sku#','No','_corrupt_record')
