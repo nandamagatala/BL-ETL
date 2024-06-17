@@ -12,258 +12,137 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
+import pandas as pd
+import fsspec
+import io
 import os
 import sys
+import time
+import logging
 
-from typing import Dict, Any, Optional, List
+from datetime import date
 from datetime import datetime
-from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, when, col, lower, regexp_replace, translate
-from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType, ByteType
+from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from pyspark.sql.functions import col,when,row_number
+from pyspark.sql import Window
 
 # COMMAND ----------
 
 class CleanProcess():
-    def __init__(self, dl_connection: str, in_container: str, out_container: str, actual_date: str, globallog: GlobalLog):
-        dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in dl_connection.split(';')) }
-        self.storage_account_name = dl_connection_dict['AccountName']
-        self.storage_account_access_key = dl_connection_dict['AccountKey']
+    def __init__(self, path, dl_connection, in_container, out_container, actual_date, globallog):
+        self.path = path
+        self.dl_connection = dl_connection      
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
+        self.file = ""
         self.globallog = globallog
 
-    def configureSpark(self):
+    def extractFileSharepoint(self, path_file):
         try:
-            spark.conf.set(
-                f'fs.azure.account.key.{self.storage_account_name}.dfs.core.windows.net',
-                self.storage_account_access_key
-            )
+            path_file = path_file.replace((self.in_container + '/'), '')
+            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=self.in_container,  blob_name=path_file)
+            blob_data = blob_client.download_blob()
+            bytes_data = io.BytesIO()
+            blob_data.download_to_stream(bytes_data)
+            self.file = bytes_data
         except Exception as e:
             self.globallog.error(
-                f'Error al configurar spark', optExcInfo=sys.exc_info())
-            
-    def extractFiles(self, path: str, file_type: str, selected_columns: List[str], opts: Optional[Dict[str, Any]] = None) -> DataFrame:
-        try:
-            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
-            df = spark.read.options(**opts).load(file_path, format=file_type)
-            # Obtener los nombres de las columnas del DataFrame resultante
-            original_columns = df.columns
+                f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
 
-            # Transformar los nombres de las columnas
-            transformed_columns = [
-                col.lower().replace(" ", "").replace(".", "").replace("%", "")
-                for col in original_columns
+    def processData(self):
+        try:    
+             # List of columns to read from the Excel file
+            selected_columns = [
+                'IDMODELO', 'SOC_BELIV', 'Soc_GL_VENTA', 'Soc_GL_COSTO', 'CTA_VOL', 
+                'CTA_VOL8', 'CTA_VENTA', 'CTA_COSTO', 'REGRESA', 'TIPOPRODUCTO', 
+                'MODELO', 'M. Operativo', 'M. Negocio', 'Kit?', 'IDBPC', 'Días Piso', 
+                '% Costo', '% Precio', 'Código por cobrar', 'Código por pagar', 
+                'Código Sap', 'SKU', 'Cobro Model', 'Sourcing'
             ]
 
-            # Transformar los nombres de las columnas de selected
-            transformed_columns_selected = [
-                col.lower().replace(" ", "").replace(".", "").replace("%", "")
-                for col in selected_columns
-            ]
-         
-
-            # Renombrar las columnas en el DataFrame
-            df_transformed = df.toDF(*transformed_columns).select(transformed_columns_selected)
-
-            # Puedes devolver el DataFrame con las columnas transformadas
-            return df_transformed
-
+            # Read the Excel file and select only the specified columns
+            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols=selected_columns, engine='openpyxl')
             
-        except Exception as e:
-            self.globallog.error(
-                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
-    
-    def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None, last_updated: bool = False) -> DataFrame:
-        try:
-            calculatedColumns = [
-                # ingest_date
-                to_date(lit(self.actual_date), 'y/M/d').alias('ingest_date'),
-                # year
-                lit(year(df[year_column])).cast(LongType()).alias('year') 
-                if year_column else 
-                year(to_date(lit(self.actual_date), 'y/M/d')).cast(LongType()).alias('year'),
-                # last_updated                
-                lit(1).cast(ByteType()).alias('last_updated') 
-                if last_updated else 
-                None,
-            ]
-            df = df.select(
-                *[c for c in df.columns],
-                *[c for c in calculatedColumns if c is not None],
-            )
-            return df
-        except Exception as e:
-            self.globallog.error(
-                f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
-    
-    def dfChangeColumnNames(self, df: DataFrame, new_column_names: List[str]) -> DataFrame:
-        try:
-            df = df.toDF(*new_column_names)
-            return df
-        except Exception as e:
-            self.globallog.error(
-                f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
+            # Dictionary to rename the columns
+            columns_to_rename = {
+                'IDMODELO': 'id_model',
+                'SOC_BELIV': 'soc_beliv',
+                'Soc_GL_VENTA': 'soc_gl_sale',
+                'Soc_GL_COSTO': 'soc_gl_cost',
+                'CTA_VOL': 'acc_vol_cjf',
+                'CTA_VOL8': 'acc_vol_8onz',
+                'CTA_VENTA': 'acc_sale',
+                'CTA_COSTO': 'acc_cost',
+                'REGRESA': 'return',
+                'TIPOPRODUCTO': 'sku_type',
+                'MODELO': 'model',
+                'M. Operativo': 'operating_model',
+                'M. Negocio': 'business_model',
+                'Kit?': 'is_kit',
+                'IDBPC': 'id_bpc',
+                'Días Piso': 'stock_days',
+                '% Costo': 'percentage_cost',
+                '% Precio': 'percentage_price',
+                'Código por cobrar': 'unique_code_financial',
+                'Código por pagar': 'vendor_code',
+                'Código Sap': 'client_code_custom',
+                'SKU': 'sku_code',
+                'Cobro Model': 'payment_model',
+                'Sourcing': 'sourcing'
+            }
+
+            # Rename the columns in the DataFrame
+            df = df.rename(columns=columns_to_rename)
+            df["id_model"] = df["id_model"].astype(str)
+            df["acc_vol_cjf"] = df["acc_vol_cjf"].astype(str)
+            df["acc_vol_8onz"] = df["acc_vol_8onz"].astype(str)
+            df["acc_sale"] = df["acc_sale"].astype(str)
+            df["acc_cost"] = df["acc_cost"].astype(str)
+            df["is_kit"] = df["is_kit"].astype(str)
+            df["stock_days"] = df["stock_days"].astype(str)
+            df["percentage_cost"] = df["percentage_cost"].astype(str)
+            df["percentage_price"] = df["percentage_price"].astype(str)
+            df["vendor_code"] = df["vendor_code"].astype(str)
+            df["sku_code"] = df["sku_code"].astype(str)
+            df["payment_model"] = df["payment_model"].astype(str)
             
-    def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
-        try:
-            df = df.toDF(*[c.lower() for c in df.columns])
-            return df
+        
+
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
+            df.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
+
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
+
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/MODELOS.parquet'))
+            blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
+            print(sys.exc_info())
             self.globallog.error(
-                f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
-            
-    def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
-        try:
-            for key, value in columns.items():
-                df = df.withColumn(key, df[key].cast(value))
-            return df
-        except Exception as e:
-            self.globallog.error(
-                f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
-    
-    def saveFile(self, df: DataFrame, path: str):
-        try:
-            file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
-            df.write.parquet(file_path, mode='overwrite')
-        except Exception as e:
-            self.globallog.error(
-                f'Error al guardar {path}', optExcInfo=sys.exc_info())
-
-# COMMAND ----------
-
-selected_columns = [
-    'IDMODELO',
-    'SOC_BELIV',
-    'Soc_GL_VENTA',
-    'Soc_GL_COSTO',
-    'CTA_VOL',
-    'CTA_VOL8',
-    'CTA_VENTA',
-    'CTA_COSTO',
-    'REGRESA',
-    'TIPOPRODUCTO',
-    'MODELO',
-    'M. Operativo',
-    'M. Negocio',
-    'Kit?',
-    'IDBPC',
-    'Días Piso',
-    '% Costo',
-    '% Precio',
-    'Código por cobrar',
-    'Código por pagar',
-    'Código Sap',
-    'SKU',
-    'Cobro Model',
-    'Sourcing'    
-]
-
-# COMMAND ----------
-
-new_column_names = [
-    'id_model',
-    'soc_beliv',
-    'soc_gl_sale',
-    'soc_gl_cost',
-    'acc_vol_cjf',
-    'acc_vol_8onz',
-    'acc_sale',
-    'acc_cost',
-    'return',
-    'sku_type',
-    'model',
-    'operating_model',
-    'business_model',
-    'is_kit',
-    'id_bpc',
-    'stock_days',
-    'percentage_cost',
-    'percentage_price',
-    'unique_code_financial',
-    'vendor_code',
-    'client_code_custom',
-    'sku_code',
-    'payment_model',
-    'sourcing'
-]
-
-# COMMAND ----------
-
-schema = StructType([
-    StructField('IDMODELO', StringType(), True),
-    StructField('IDMODELO2', StringType(), True),
-    StructField('SOC_BELIV', StringType(), True),
-    StructField('Soc_GL_VENTA', StringType(), True),
-    StructField('Soc_GL_COSTO', StringType(), True),
-    StructField('CTA_VOL', StringType(), True),
-    StructField('CTA_VOL8', StringType(), True),
-    StructField('CTA_VENTA', StringType(), True),
-    StructField('CTA_COSTO', StringType(), True),
-    StructField('REGRESA', StringType(), True),
-    StructField('TIPOPRODUCTO', StringType(), True),
-    StructField('MODELO', StringType(), True),
-    StructField('M. Operativo', StringType(), True),
-    StructField('M. Negocio', StringType(), True),
-    StructField('Kit?', StringType(), True),
-    StructField('IDBPC', StringType(), True),
-    StructField('Días Piso', StringType(), True),
-    StructField('% Costo', StringType(), True),
-    StructField('% Precio', StringType(), True),
-    StructField('Código por cobrar', StringType(), True),
-    StructField('Código por pagar', StringType(), True),
-    StructField('Código Sap', StringType(), True),
-    StructField('SKU', StringType(), True),
-    StructField('Cobro Model', StringType(), True),
-    StructField('Sourcing', StringType(), True),
-    StructField('Cliente', StringType(), True),
-    StructField('Models', StringType(), True),
-    StructField('Tipo', StringType(), True),
-    StructField('Frente', StringType(), True),
-    StructField('Categoría', StringType(), True),
-    StructField('Marca', StringType(), True),
-    StructField('Descripción', StringType(), True),
-    StructField('Empaque', StringType(), True)
-])
+                f'Error al procesar Modelos Finanzas', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_MODELOS_BELIV')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    path_data = os.environ.get('BLOB_BASE_MODELOS_BELIV')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    
-    actual_date = '{dt.year}/{dt.month}/{dt.day}'.format(dt = datetime.now())
-    
+    actual_date = '{dt.year}/{dt.month}/{dt.day}'.format(dt = datetime.now())    
+    path_file = in_container + '/' + path_data + actual_date + '/MODELOS.xlsx'
     log = GlobalLog('MODELOS.xlsx', 'Modelos Finanzas', dl_connection, log_container, log_file, out_container, in_container)
 
-    clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento Modelos Finanzas', ignore=False)
-    
-    #Se configura spark
-    clean_process.configureSpark()
-
-    #Se extrae, procesa y guarda Modelos Finanzas
-    df = clean_process.extractFiles(path, 'excel', selected_columns, {
-        'header': True,
-        'dataAddress': "'DATA'!A1"
-    })
-
-    # Se cambian los nombres de todas las columnas
-    df = clean_process.dfChangeColumnNames(df, new_column_names)
-
-    df = clean_process.dfAddRequiredColumns(df, last_updated=True)
-    
-    clean_process.saveFile(df, path)
-
-    #display(df)
-
-    log.info('Fin de Procesamiento Modelos Finanzas', ignore=False)
+    log.info('Inicio de Modelos Finanzas', ignore=False)
+    clean_process.extractFileSharepoint(path_file)
+    clean_process.processData()
+    log.info('Fin de Modelos Finanzas', ignore=False)
 
 # COMMAND ----------
 
