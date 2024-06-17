@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -88,24 +88,27 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_BIG_EASY_BELIV')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    path = os.environ.get('BLOB_BASE_BIG_EASY_CATEGORIZACION_BELIV')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file = in_container + '/' + path + actual_date + '/BIG_EASY.xlsx'
-    log = GlobalLog('BIG_EASY.xlsx', 'Big Easy', dl_connection, log_container, log_file, 'zona-procesados', 'Sharepoint')
+    log = GlobalLog('BIG_EASY.xlsx', 'Big Easy Categorizacion', dl_connection, log_container, log_file, out_container, in_container)
 
-    clean_process = CleanProcess(
-        path, dl_connection, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento Sharepoint', ignore=False)
+    log.info('Inicio de Procesamiento Big Easy Categorizacion', ignore=False)
     clean_process.extractFileSharepoint(path_file)
     clean_process.processData()
-    log.info('Fin de Procesamiento Sharepoint', ignore=False)
+    log.info('Fin de Procesamiento Big Easy Categorizacion', ignore=False)
 
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+

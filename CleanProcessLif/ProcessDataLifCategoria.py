@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -15,6 +15,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 from datetime import date
 from pandas.tseries.offsets import DateOffset
 import pandas as pd
+import fsspec
 import numpy as np
 import io
 import os
@@ -62,18 +63,15 @@ class CleanProcess():
             df['sub_category_description'] = df['sub_category_description'].astype(str)
             df['family_description'] = df['family_description'].astype(str)
             df['subfamily_description'] = df['subfamily_description'].astype(str)
-            
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
 
-            blob_service_client = BlobServiceClient.from_connection_string(
-                self.dl_connection)
-            
-            # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
+            df.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
 
-            blob_client = blob_service_client.get_blob_client(
-                container=self.out_container, blob=(self.path + self.actual_date + '/LIF.parquet'))
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
+
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/LIF.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
             self.globallog.error(
@@ -82,24 +80,28 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_LIF_BELIV')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    path = os.environ.get('BLOB_BASE_LIF_CATEGORIZACION_BELIV')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file = in_container + '/' + path + actual_date + '/LIF.xlsx'
-    log = GlobalLog('LIF.xlsx', 'Lif', dl_connection, log_container, log_file, 'zona-procesados', 'Sharepoint')
+    log = GlobalLog('LIF.xlsx', 'Lif Categorizacion', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(
         path, dl_connection, in_container, out_container, actual_date, log)
 
-    log.info('Inicio de Procesamiento Sharepoint', ignore=False)
+    log.info('Inicio de Procesamiento Lif Categorizacion', ignore=False)
     clean_process.extractFileSharepoint(path_file)
     clean_process.processData()
-    log.info('Fin de Procesamiento Sharepoint', ignore=False)
+    log.info('Fin de Procesamiento Lif Categorizacion', ignore=False)
 
 # COMMAND ----------
 
 transformData()
+
+# COMMAND ----------
+
+
