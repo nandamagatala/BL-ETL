@@ -15,6 +15,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 from datetime import date
 from pandas.tseries.offsets import DateOffset
 import pandas as pd
+import fsspec
 import numpy as np
 import io
 import os
@@ -68,18 +69,15 @@ class CleanProcess():
             df['sub_category_description'] = df['sub_category_description'].astype(str)
             df['family_description'] = df['family_description'].astype(str)
             df['subfamily_description'] = df['subfamily_description'].astype(str)
-            
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
 
-            blob_service_client = BlobServiceClient.from_connection_string(
-                self.dl_connection)
+            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
+            df.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
 
-            # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
+            with fsspec.open("memory://temp.parquet", 'rb') as file:
+                    df_parquet = file.read()
+                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
-            blob_client = blob_service_client.get_blob_client(
-                container=self.out_container, blob=(self.path + self.actual_date + '/BIG_EASY.parquet'))
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/BIG_EASY.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
             self.globallog.error(
