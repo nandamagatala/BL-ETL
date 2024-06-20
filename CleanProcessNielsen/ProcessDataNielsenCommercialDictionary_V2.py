@@ -114,7 +114,7 @@ def uniformidad_tipos_pd(df,diccionario):
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dictionary_path,extension='xlsx')
+lista = azureConnection.blobs_from(dias=2,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dictionary_path,extension='xlsx')
 file = lista[0]
 
 # COMMAND ----------

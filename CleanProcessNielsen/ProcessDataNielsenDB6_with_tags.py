@@ -86,6 +86,19 @@ COLUMNAS = {
     },
 }
 
+COLUMNAS = {
+    "beliv_centro_america/jugos_nectares": {
+        "HIER_NUM":"hier_num",
+        "HIER_LEVEL_NUM":"hier_level_num",
+        "SEGMENTO-6":"segment",
+        "FABRICANTE":"producer",
+        "MARCA":"brand",
+        "SUBMARCA":"sub_brand",
+        "ENVASE-1":"container",
+        "TAMANO-29":"size"
+    },
+}
+
 # COMMAND ----------
 
 class CleanProcess():
@@ -276,9 +289,12 @@ class CleanProcess():
                 df['geographical_base'] = base.split("/")[0]
                 df['base'] = "csd" if base.split("/")[1] == "gaseosas" else base.split("/")[1]
                 df['period'] = period_temporal
+                df['period'] = df['period'].dt.date
                 df['ingest_date'] = pd.to_datetime(self.actual_date)
+                df['ingest_date'] = df['ingest_date'].dt.date
                 df['year'] = period_temporal.year
                 df['report_date'] = pd.to_datetime(report_date)
+                df['report_date'] = df['report_date'].dt.date
                 df['source_name'] = 'beliv'
 
                 for v in columnas_prod.values():
@@ -321,6 +337,7 @@ class CleanProcess():
 
 # COMMAND ----------
 
+
 def transformData():
     path = os.environ.get('BLOB_BASE_NIELSEN_BELIV')
     path = "nielsen/"
@@ -337,6 +354,7 @@ def transformData():
     # actual_date = "2023/3/23"
     # actual_date = "2023/5/27"
     #actual_date="2024/4/25"
+    actual_date="2024/6/18"
     print(actual_date)
     log = GlobalLog('Nielsen', 'Nielsen', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen')
     

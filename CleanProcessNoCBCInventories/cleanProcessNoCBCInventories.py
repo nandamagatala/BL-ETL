@@ -535,7 +535,7 @@ class No_CBC:
                         file.rename(columns={j:new_name},inplace=True)
                         file[new_name]=self.limpieza_personalizada(file[new_name],new_name)
                         if diccionario_columnas[j][1]=='date':
-                            file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce')
+                            file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce').dt.date
                         else:
                             file[new_name]=file[new_name].astype(diccionario_columnas[j][1])
                     except Exception as e:
@@ -548,7 +548,10 @@ class No_CBC:
                     file['distributor']=file['distributor'].str.upper()
                 for j in file.columns.to_list():
                     if file[j].dtype=='object':
-                        file[j]=file[j].str.strip()
+                         try:
+                             file[j]=file[j].str.strip()
+                         except:
+                             print("columna",j,"no corregida con strip")
                 df_general = pd.concat([file,df_general],axis=0)
             except Exception as e:
                 print(f"Error en archivo {filename}")
@@ -602,7 +605,7 @@ def main(filename,df_entrada,fechaPath=None):
         print('salida shape : '+ str(df_nocbc.shape))
         print('outputPath: '+'zona-procesados/'+ str(filename))
         if 'inventory_date' in df_nocbc.columns:
-            df_nocbc['year']=df_nocbc['inventory_date'].dt.year
+            df_nocbc['year']=pd.to_datetime(df_nocbc['inventory_date']).dt.year
             df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
         return df_nocbc
     else:
