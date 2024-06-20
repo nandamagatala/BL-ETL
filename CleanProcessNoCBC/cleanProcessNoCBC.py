@@ -841,12 +841,12 @@ class No_CBC:
                         if diccionario_columnas[j][1]=='date':
                             if nombre_fuente=='corripio' and new_name=='sales_date':
                                 try:
-                                    file[new_name]=pd.to_datetime(file[new_name],format='%d/%m/%Y')
+                                    file[new_name]=pd.to_datetime(file[new_name],format='%d/%m/%Y').dt.date
                                 except:
-                                    file[new_name]=pd.to_datetime(file[new_name])
+                                    file[new_name]=pd.to_datetime(file[new_name]).dt.date
                             if nombre_fuente=='transmundi' and new_name=='report_date' and 'historico' not in filename:
-                                file[new_name]=pd.to_datetime(file[new_name], format='%d-%m-%Y')
-                            file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce')
+                                file[new_name]=pd.to_datetime(file[new_name], format='%d-%m-%Y').dt.date
+                            file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce').dt.date
                         else:
                             file[new_name]=file[new_name].astype(diccionario_columnas[j][1])
                     except Exception as e:
@@ -862,7 +862,10 @@ class No_CBC:
                 # Tambien se aplica un strip a las columnas strings
                 for j in file.columns.to_list():
                     if file[j].dtype=='object':
-                        file[j]=file[j].str.strip()
+                        try:
+                            file[j]=file[j].str.strip()
+                        except:
+                            print("columna",j,"no corregida con strip")
                 df_general = pd.concat([file,df_general],axis=0)
             except Exception as e:
                 print(f"Error en archivo {filename}")
@@ -935,7 +938,7 @@ def main(filename,df_entrada,fechaPath=None):
     print('salida shape : '+ str(df_nocbc.shape))
     print('outputPath: '+'zona-procesados/'+ str(filename))
     if 'sales_date' in df_nocbc.columns:
-        df_nocbc['year']=df_nocbc['sales_date'].dt.year
+        df_nocbc['year']=pd.to_datetime(df_nocbc['sales_date']).dt.year
         df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
     if ("original_company" not in df_nocbc.columns) and ("company" in df_nocbc.columns):
         df_nocbc["original_company"] = df_nocbc["company"]
@@ -1069,9 +1072,9 @@ def incremental_kasim(kasimToDate,newKasim):
     if kasimToDate.shape[0]==0:
         return newKasim
     # crear una nueva columna con el mes y el año
-    kasimToDate['year_month'] = kasimToDate['sales_date'].dt.strftime('%Y%m')
+    kasimToDate['year_month'] = pd.to_datetime(kasimToDate['sales_date']).dt.strftime('%Y%m')
     kasimToDate['year_month'] = kasimToDate['year_month'].astype(int)
-    newKasim['year_month'] = newKasim['sales_date'].dt.strftime('%Y%m')
+    newKasim['year_month'] = pd.to_datetime(newKasim['sales_date']).dt.strftime('%Y%m')
     newKasim['year_month'] = newKasim['year_month'].astype(int)
     # Agrupar por external_sku,external_sku_description,  year_month y sumar las ventas
     kasimMonth = kasimToDate.groupby(['external_sku','external_sku_description','year_month']).agg({'sales_cases':'sum'}).reset_index()
