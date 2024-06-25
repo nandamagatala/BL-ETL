@@ -160,7 +160,7 @@ def transformData():
     mp_dir = os.environ.get('DIRECTORY_MP')
     oca_dir = os.environ.get('DIRECTORY_OCA')
     hb_dir = os.environ.get('DIRECTORY_HB')
-    dl_connection = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-CONNECTION")
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
