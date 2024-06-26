@@ -107,6 +107,7 @@ def uniformidad_tipos_pd(df,diccionario):
         df[value[0]] = df[value[0]].astype(value[1])
         if value[1] == str:
           df[value[0]] = df[value[0]].apply(lambda x: x if x != 'nan' else None)
+          df[value[0]] = df[value[0]].str.strip()
     return df
 
 # COMMAND ----------
@@ -181,7 +182,7 @@ for file in lista:
 
 df_dic_size = df_dic_size.drop("returnability",axis=1)
 # Columnas a mayusculas
-columns_upper = ["size","container"]
+columns_upper = ["size","container","container_dict"]
 for col in columns_upper:
 	df_dic_size[col] = df_dic_size[col].str.upper()
 
