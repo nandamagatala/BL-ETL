@@ -3,223 +3,317 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install azure-storage-blob
 %pip install pandas
-%pip install fsspec
-%pip install pyarrow
+%pip install azure-storage-blob
 %pip install openpyxl
+%pip install pyarrow
 %pip install fastparquet
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
-from typing import Dict, Any, Optional
-from datetime import datetime,date
-import pandas as pd
-import numpy as np
-import fsspec
-import sys
 import os
-# Variables
-from azureconnection import AzureConnection
+import sys
+
+from typing import Dict, Any, Optional, List
+from datetime import datetime
+from pyspark.sql.dataframe import DataFrame
+from pyspark.sql.functions import lit, year, to_date, when
+from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType, ByteType
 from librarytools import GlobalLog
-pd.set_option('display.max_columns', None)
 
 # COMMAND ----------
 
-class Settings():
-    # STORAGE CLOUD
-    DLBELIVDATA_NAME           = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-NAME')
-    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-KEY-CONNECTION')
-    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
-    # CONTAINER
-    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    # LOG
-    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
-    LOG_FILE      = os.environ.get('LOG_FILE')
-    # RUTAS DISTRIBUIDORES
-    dictionary_path = "creado_interno/nielsen_dictionary/"
+class CleanProcess():
+    def __init__(self, dl_connection: str, in_container: str, out_container: str, actual_date: str, globallog: GlobalLog):
+        dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in dl_connection.split(';')) }
+        self.storage_account_name = dl_connection_dict['AccountName']
+        self.storage_account_access_key = dl_connection_dict['AccountKey']
+        self.in_container = in_container
+        self.out_container = out_container
+        self.actual_date = actual_date
+        self.globallog = globallog
 
-settings = Settings()
+    def configureSpark(self):
+        try:
+            spark.conf.set(
+                f'fs.azure.account.key.{self.storage_account_name}.dfs.core.windows.net',
+                self.storage_account_access_key
+            )
+        except Exception as e:
+            self.globallog.error(
+                f'Error al configurar spark', optExcInfo=sys.exc_info())
 
-GLOBALLOG = GlobalLog(filename="No CBC Diccionarios",
-                      fuente='Actualización de diccionarios No CBC',
-                      dl_connection=settings.DLBELIVDATA_CONNECTION,
-                      log_container=settings.LOG_CONTAINER,
-                      log_file=settings.LOG_FILE,
-                      zona='zona-procesados',
-                      origen='zona-crudos')
+    def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
+        try:
+            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
+            return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
+        except Exception as e:
+            self.globallog.error(
+                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
 
-GLOBALLOG.info('Inicio de actualización de diccionarios No CBC a zona de procesados', ignore=True)
+    def dfAddRequiredColumns(self, df: DataFrame, year_column: Optional[str] = None, last_updated: bool = False) -> DataFrame:
+        try:
+            calculatedColumns = [
+                # ingest_date
+                to_date(lit(self.actual_date), 'y/M/d').alias('ingest_date'),
+                # year
+                lit(year(df[year_column])).cast(LongType()).alias('year') 
+                if year_column else 
+                year(to_date(lit(self.actual_date), 'y/M/d')).cast(LongType()).alias('year'),
+                # last_updated                
+                lit(1).cast(ByteType()).alias('last_updated') 
+                if last_updated else 
+                None,
+            ]
+            df = df.select(
+                *[c for c in df.columns],
+                *[c for c in calculatedColumns if c is not None],
+            )
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
 
-# COMMAND ----------
+    def dfChangeColumnNames(self, df: DataFrame, new_column_names: List[str]) -> DataFrame:
+        try:
+            df = df.toDF(*new_column_names)
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info())
 
-try:
-    azureConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
-    azureConnection.connect()
-except Exception as e:
-    GLOBALLOG.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True,zonaDestino='zona-procesados',origen='zona-crudos')
+    def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
+        try:
+            df = df.toDF(*[c.lower() for c in df.columns])
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
 
-# COMMAND ----------
+    def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
+        try:
+            for key, value in columns.items():
+                df = df.withColumn(key, df[key].cast(value))
+            return df
+        except Exception as e:
+            self.globallog.error(
+                f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
 
-diccionario_mktTag={
-  "mkt_tag"            :["mkt_tag",str],
-  "Region"             :["region",str],
-  "Country"            :["country",str],
-  "Incluir PricePack"  :["include_pricepack",str],
-}
-
-diccionario_segment={
-  "Country"      :["country",str],
-  "segment"      :["segment",str],
-  "producer"     :["producer",str],
-  "brand"        :["brand",str],
-  "sub_brand"    :["sub_brand",str],
-  # Campos Dict
-  "Main_Segment" :["main_segment_dict",str],
-  "Segment2"     :["segment_dict",str],
-  "Producer3"    :["producer_dict",str],
-  "Brand4"       :["brand_dict",str],
-}
-
-diccionario_size={
-  "size"           :["size",str],
-  "container"      :["container",str],
-  "Size"           :["size_dict",str],
-  "Container"      :["container_dict",str],
-  "Retornabilidad" :["returnability_dict",str],
-  "Occasion"       :["occasion_dict",str],
-}
-
-diccionario_flavor={
-  "Main_Segment" :["main_segment_dict",str],
-  "Segment2"     :["segment_dict",str],
-  "Producer3"    :["producer_dict",str],
-  "Brand4"       :["brand_dict",str],
-  # Se obtiene
-  "Flavor"       :["flavor_dict",str],
-}
-
-def uniformidad_tipos_pd(df,diccionario):
-    for key, value in diccionario.items():
-        df.rename(columns={key: value[0]}, inplace=True)
-        df[value[0]] = df[value[0]].astype(value[1])
-        if value[1] == str:
-          df[value[0]] = df[value[0]].apply(lambda x: x if x != 'nan' else None)
-          df[value[0]] = df[value[0]].str.strip()
-    return df
-
-# COMMAND ----------
-
-lista = azureConnection.blobs_from(dias=1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dictionary_path,extension='xlsx')
-# Archivos a procesar en la lista
-filterFilesCountries=["Dic_Nielsen_GT","Dic_Nielsen_SV","Diccionario_ecuador"]
-lista = [x for x in lista if any([y in x for y in filterFilesCountries])]
+    def saveFile(self, df: DataFrame, path: str):
+        try:
+            file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
+            df.write.parquet(file_path, mode='overwrite')
+        except Exception as e:
+            self.globallog.error(
+                f'Error al guardar {path}', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
-# MAGIC %md
-# MAGIC ## Diccionario MKT TAG
+schema_region = StructType([
+    StructField('country', StringType(), True),
+    StructField('mkt_tag', StringType(), True),
+    StructField('mkt_tag_dict', StringType(), True)
+])
 
 # COMMAND ----------
 
-# Descargar todos los archivos de la lista y unirlos en un solo dataframe
-df_dic_mktTag = pd.DataFrame()
-for file in lista:
-	lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=0)
-	df_dic_mktTag = pd.concat([df_dic_mktTag,uniformidad_tipos_pd(lecture,diccionario_mktTag)])
-# Columnas a mayusculas
-columns_upper = ["mkt_tag"]
-for col in columns_upper:
-	df_dic_mktTag[col] = df_dic_mktTag[col].str.upper()
-# Eliminar duplicados
-df_dic_mktTag = df_dic_mktTag.drop_duplicates()
-# extraer la fecha del nombre del archivo 'creado_interno/nielsen_dictionary/2024/06/26/Dic_Nielsen_GT.xlsx'
-fecha = file[34:45]
-path_almacenamiento = settings.dictionary_path + "mkt_tag/" + fecha + "mkt_tag"
-print(path_almacenamiento)
-azureConnection.upload_dataframe(df_dic_mktTag,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+schema_brand = StructType([
+    StructField('key', StringType(), True),
+    StructField('brand', StringType(), True),
+    StructField('sub_brand', StringType(), True),
+    StructField('brand_dict', StringType(), True),
+])
 
 # COMMAND ----------
 
-# MAGIC %md
-# MAGIC ## Diccionario Segment
+schema_segment = StructType([
+    StructField('base', StringType(), True),
+    StructField('country', StringType(), True),
+    StructField('segment', StringType(), True),
+    StructField('brand', StringType(), True),
+    StructField('sub_brand', StringType(), True),
+    StructField('container', StringType(), True),
+    StructField('size', StringType(), True),
+    StructField('flavor', StringType(), True),
+    StructField('brand_dict', StringType(), True),
+    StructField('container_dict', StringType(), True),
+    StructField('size_dict', StringType(), True),
+    StructField('flavor_dict', StringType(), True),
+    StructField('segment_dict', StringType(), True),
+    StructField('main_segment_dict', StringType(), True)
+])
 
 # COMMAND ----------
 
-# Descargar todos los archivos de la lista y unirlos en un solo dataframe
-df_dic_segment = pd.DataFrame()
-for file in lista:
-	lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=1)
-	df_dic_segment = pd.concat([df_dic_segment,uniformidad_tipos_pd(lecture,diccionario_segment)])
-
-# Columnas a mayusculas
-columns_upper = ["country","segment","producer","brand","sub_brand"]
-for col in columns_upper:
-	df_dic_segment[col] = df_dic_segment[col].str.upper()
-
-# Eliminar duplicados
-df_dic_segment = df_dic_segment.drop_duplicates()
-# extraer la fecha del nombre del archivo 'creado_interno/nielsen_dictionary/2024/06/26/Dic_Nielsen_GT.xlsx'
-fecha = file[34:45]
-path_almacenamiento = settings.dictionary_path + "segment/" + fecha + "segment"
-print(path_almacenamiento)
-azureConnection.upload_dataframe(df_dic_segment,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+schema_producer = StructType([
+    StructField('producer', StringType(), True),
+    StructField('brand', StringType(), True),
+    StructField('producer_dict', StringType(), True)
+])
 
 # COMMAND ----------
 
-# MAGIC %md
-# MAGIC ## Diccionario Size
+schema_container = StructType([
+    StructField('container', StringType(), True),
+    StructField('brand', StringType(), True),
+    StructField('size', StringType(), True),
+    StructField('container_dict', StringType(), True),
+    StructField('returnability_dict', StringType(), True)
+])
 
 # COMMAND ----------
 
-# Descargar todos los archivos de la lista y unirlos en un solo dataframe
-df_dic_size = pd.DataFrame()
-for file in lista:
-	lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=2)
-	df_dic_size = pd.concat([df_dic_size,uniformidad_tipos_pd(lecture,diccionario_size)])
-
-df_dic_size = df_dic_size.drop("returnability",axis=1)
-# Columnas a mayusculas
-columns_upper = ["size","container","container_dict"]
-for col in columns_upper:
-	df_dic_size[col] = df_dic_size[col].str.upper()
-
-# Eliminar duplicados
-df_dic_size = df_dic_size.drop_duplicates()
-# extraer la fecha del nombre del archivo 'creado_interno/nielsen_dictionary/2024/06/26/Dic_Nielsen_GT.xlsx'
-fecha = file[34:45]
-path_almacenamiento = settings.dictionary_path + "size/" + fecha + "size"
-print(path_almacenamiento)
-azureConnection.upload_dataframe(df_dic_size,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+schema_size = StructType([
+    StructField('size', StringType(), True),
+    # Size dict al ser int OTROS pasa a ser null
+    StructField('size_dict', IntegerType(), True),
+    StructField('unit_measurement_dict', StringType(), True),
+    StructField('occasion_dict', StringType(), True)
+])
 
 # COMMAND ----------
 
-# MAGIC %md
-# MAGIC ## Diccionario Flavor
+schema_size_range = StructType([
+    StructField('key', StringType(), True),
+    StructField('country', StringType(), True),
+    StructField('brand', StringType(), True),
+    StructField('sub_brand', StringType(), True),
+    StructField('size', StringType(), True),
+    StructField('size_dict', IntegerType(), True),
+    StructField('unit_measurement_dict', StringType(), True),
+    StructField('occasion_dict', StringType(), True)
+])
 
 # COMMAND ----------
 
-# Descargar todos los archivos de la lista y unirlos en un solo dataframe
-df_dic_flavor = pd.DataFrame()
-for file in lista:
-	lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=3)
-	df_dic_flavor = pd.concat([df_dic_flavor,uniformidad_tipos_pd(lecture,diccionario_flavor)])
-
-# Columnas a mayusculas
-columns_upper = ["main_segment_dict","segment_dict","producer_dict","brand_dict"]
-for col in columns_upper:
-	df_dic_flavor[col] = df_dic_flavor[col].str.upper()
-
-# Eliminar duplicados
-df_dic_flavor = df_dic_flavor.drop_duplicates()
-# extraer la fecha del nombre del archivo 'creado_interno/nielsen_dictionary/2024/06/26/Dic_Nielsen_GT.xlsx'
-fecha = file[34:45]
-path_almacenamiento = settings.dictionary_path + "flavor/" + fecha + "flavor"
-print(path_almacenamiento)
-azureConnection.upload_dataframe(df_dic_flavor,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
+schema_flavor = StructType([
+    StructField('flavor', StringType(), True),
+    StructField('flavor_dict', StringType(), True)
+])
 
 # COMMAND ----------
 
-GLOBALLOG.info('Fin de actualización de diccionarios No CBC a zona de procesados', ignore=True)
+def transformData():
+    path = os.environ.get('BLOB_BASE_NIELSEN_DICTIONARY_BELIV')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    log_container = os.environ.get('LOG_CONTAINER')
+    log_file = os.environ.get('LOG_FILE')
+
+    print(path)
+    print(dl_connection)
+    print(in_container)
+    print(out_container)
+    print(log_container)
+    print(log_container)
+
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    print(actual_date)
+    print('******************')
+    log = GlobalLog('Nielsen.xlsx', 'Nielsen Commercial 2021 Dictionary', dl_connection, log_container, log_file, out_container, in_container)
+
+    clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
+
+    log.info('Inicio de Procesamiento Nielsen Commercial 2021 Dictionary', ignore=False)
+
+    #Se configura spark
+    clean_process.configureSpark()
+    print("+-"*50)
+    #Se extrae, procesa y guarda region
+    df_region = clean_process.extractFiles(path, 'excel', schema_region, {
+        'header': True,
+        'nullValue': 'null',
+        'dataAddress': "'region'!A1"
+    })
+
+    df_region = clean_process.dfAddRequiredColumns(df_region, last_updated=True)
+    df_region = df_region.replace("\xa0", " ")
+    clean_process.saveFile(df_region, path + 'region/')
+
+    #Se extrae, procesa y guarda brand
+    df_brand = clean_process.extractFiles(path, 'excel', schema_brand, {
+        'header': True,
+        'nullValue': 'null',
+        'dataAddress': "'brand'!A1"
+    })
+
+    df_brand = clean_process.dfAddRequiredColumns(df_brand, last_updated=True)
+    df_brand = df_brand.replace("\xa0", " ")
+    clean_process.saveFile(df_brand, path + 'brand/')
+
+    #Se extrae, procesa y guarda segment
+    df_segment = clean_process.extractFiles(path, 'excel', schema_segment, {
+        'header': True,
+        'nullValue': 'null',
+        'dataAddress': "'segment'!A1"
+    })
+    print(list(df_segment.columns))
+    df_segment = df_segment.drop('base','country','brand', 'sub_brand', 'container','size' , 'flavor')
+
+    df_segment = clean_process.dfAddRequiredColumns(df_segment, last_updated=True)
+    df_segment = df_segment.replace("\xa0", " ")
+    clean_process.saveFile(df_segment, path + 'segment/')
+
+    #Se extrae, procesa y guarda producer
+    df_producer = clean_process.extractFiles(path, 'excel', schema_producer, {
+        'header': True,
+        'nullValue': 'null',
+        'dataAddress': "'producer'!A1"
+    })
+    df_producer = clean_process.dfAddRequiredColumns(df_producer, last_updated=True)
+    df_producer = df_producer.replace("\xa0", " ")
+    clean_process.saveFile(df_producer, path + 'producer/')
+
+    #Se extrae, procesa y guarda container
+    df_container = clean_process.extractFiles(path, 'excel', schema_container, {
+        'header': True,
+        'nullValue': 'null',
+        'dataAddress': "'container'!A1"
+    })
+
+    df_container = clean_process.dfAddRequiredColumns(df_container, last_updated=True)
+    df_container = df_container.replace("\xa0", " ")
+    clean_process.saveFile(df_container, path + 'container/')
+
+    #Se extrae, procesa y guarda size
+    df_size = clean_process.extractFiles(path, 'excel', schema_size, {
+        'header': True,
+        'nullValue': 'null',
+        'dataAddress': "'size'!A1"
+    })
+
+    df_size = clean_process.dfAddRequiredColumns(df_size, last_updated=True)
+    df_size = df_size.replace("\xa0", " ")
+    clean_process.saveFile(df_size, path + 'size/')
+
+    #Se extrae, procesa y guarda size_range
+    df_size_range = clean_process.extractFiles(path, 'excel', schema_size_range, {
+        'header': True,
+        'nullValue': 'null',
+        'dataAddress': "'size_range'!A1"
+    })
+    df_segment = df_segment.replace("\xa0", " ")
+    #df_size_range = df_size_range.drop('key')
+
+    df_size_range = clean_process.dfAddRequiredColumns(df_size_range, last_updated=True)
+    df_size_range = df_size_range.replace(u"\xa0",u" ")
+    clean_process.saveFile(df_size_range, path + 'size_range/')
+
+    #Se extrae, procesa y guarda flavor
+    df_flavor = clean_process.extractFiles(path, 'excel', schema_flavor, {
+        'header': True,
+        'nullValue': 'null',
+        'dataAddress': "'flavor'!A1"
+    })
+
+    df_flavor = clean_process.dfAddRequiredColumns(df_flavor, last_updated=True)
+    df_flavor = df_flavor.replace("\xa0", " ")
+    clean_process.saveFile(df_flavor, path + 'flavor/')
+
+    log.info('Fin de Procesamiento Nielsen Commercial 2021 Dictionary', ignore=False)
+
+# COMMAND ----------
+
+transformData()

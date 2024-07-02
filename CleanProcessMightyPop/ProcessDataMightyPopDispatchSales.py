@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas
+%pip install pandas==2.1.0
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -173,8 +173,7 @@ schema = StructType([
 
 def transformData():
     path = os.environ.get('BLOB_BASE_MP_DISPATCH_SALES')    
-    env_mode = dbutils.widgets.get('ENV_MODE')
-    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
@@ -182,7 +181,7 @@ def transformData():
     
     actual_date = datetime.today().strftime('%Y/%m/%d')
 
-    log = GlobalLog('MP_Orders_Mod_24.csv', 'Mighty Pop Dispatch Sales', dl_connection, log_container, log_file, out_container, in_container)
+    log = GlobalLog('MP_Orders_Mod_23.csv', 'Mighty Pop Dispatch Sales', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 

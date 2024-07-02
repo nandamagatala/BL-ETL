@@ -207,8 +207,7 @@ def transformData():
     path_data = os.environ.get('BLOB_BASE_CATALOGO_MATERIALES_SAP_BELIV')
     
     # Variables de entorno para almacenamiento de configuraciones
-    env_mode = dbutils.widgets.get('ENV_MODE')
-    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
