@@ -163,8 +163,10 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+
         path = os.environ.get('BLOB_BASE_DAILY_SALES_USA')
-        dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+        env_mode = dbutils.widgets.get('ENV_MODE')
+        dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
         in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
         out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
         log_container = os.environ.get('LOG_CONTAINER')
@@ -172,7 +174,7 @@ def transformData():
         
         actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
         path_file =   in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Product_attributes.xlsm'
-        log = GlobalLog('Product_attributes.xlsm', 'Daily Sales USA Dictionary Customer', dl_connection, log_container, log_file, out_container, in_container)
+        log = GlobalLog('Product_attributes.xlsm', 'Daily Sales USA', dl_connection, log_container, log_file, out_container, in_container)
 
         log.info('Inicio de Procesamiento Daily Sales USA ', ignore=False)   
         

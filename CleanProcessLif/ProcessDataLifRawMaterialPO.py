@@ -151,7 +151,8 @@ schema = StructType([
 
 def transformData():
     path = os.environ.get('BLOB_BASE_LIF_PURCHASE_ORDERS')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    env_mode = dbutils.widgets.get('ENV_MODE')
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')

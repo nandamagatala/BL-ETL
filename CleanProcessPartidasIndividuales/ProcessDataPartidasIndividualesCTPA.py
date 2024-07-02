@@ -37,14 +37,13 @@ class CleanProcess():
         self.out_container = out_container
         self.actual_date = actual_date
         self.file = pd.DataFrame()
-        self.validacion = pd.DataFrame()
         self.globallog = globallog
 
     def list_files(self):
         blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
         container_client = blob_service_client.get_container_client(self.in_container)
         
-        blob_list = container_client.list_blobs(name_starts_with=self.path)
+        blob_list = container_client.list_blobs(name_starts_with=self.path+self.actual_date)
         files_list = [blob.name for blob in blob_list]        
         return files_list
     
@@ -57,24 +56,9 @@ class CleanProcess():
             blob_data.download_to_stream(bytes_data)
             # Convertir bytes_data a un DataFrame de pandas
             df = pd.read_excel(bytes_data)
-
-            # Agregar la columna path_file al DataFrame
-            df['path_file'] = path_file
             
             # Concatenar el nuevo DataFrame con self.file
             self.file = pd.concat([self.file, df], ignore_index=True)
-
-            
-
-            # Agrupar por path_file y sociedad y calcular las sumas y cuenta de registros distintos
-            grouped_df = df.groupby(['path_file', 'Soc.','Año','Período']).agg(
-                num_registros=('Soc.', 'size'),
-                suma_cantidad=('Cantidad', 'sum'),
-                distinct_cuentas=('Cuenta', 'nunique')
-            ).reset_index()
-
-            # Concatenar el DataFrame agrupado 
-            self.validacion = pd.concat([self.validacion, grouped_df], ignore_index=True)
 
         except Exception as e:
             self.globallog.error(
@@ -98,7 +82,6 @@ class CleanProcess():
             
             df = df_raw.rename(columns=columns)
             df['cta_cp'] = df['cta_cp'].astype(str)  # Convert cta_cp to string if it's not already
-            df['cta_cp'] = df['cta_cp'].apply(lambda x: x.encode('utf-8'))  # Convert to bytes (adjust encoding if necessary)
 
             return df
                        
@@ -106,15 +89,6 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al procesar Partidas Individuales Carga', optExcInfo=sys.exc_info())
     
-    def processValidacion(self):
-        try:
-            df = self.validacion            
-            
-            return df
-                       
-        except Exception as e:
-            self.globallog.error(
-                f'Error al procesar Partidas Individuales Carga Validacion', optExcInfo=sys.exc_info())
             
     def saveCatalog(self, dataframe):
 
@@ -132,22 +106,6 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al procesar Partidas Individuales Carga', optExcInfo=sys.exc_info())
     
-    def saveCatalogVal(self, dataframe):
-
-        try:
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
-            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
-
-            with fsspec.open("memory://temp.parquet", 'rb') as file:
-                    df_parquet = file.read()
-                    #blob_client.upload_blob(df_parquet, overwrite=True)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path.lower() + self.actual_date + '/PARTIDAS_INDIVIDUALES_CARGA_VAL.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
-        except Exception as e:
-            self.globallog.error(
-                f'Error al procesar Partidas Individuales Carga', optExcInfo=sys.exc_info())
-            
 
 # COMMAND ----------
 
@@ -170,18 +128,15 @@ def transformData():
         # if index >= 15:
         #     break
         if archivo.endswith('.xlsx'):
-            print(archivo)
+            print(archivo)            
             clean_process.extractFileSharepoint(archivo)
     
     df = clean_process.processData()
     print(df)
-    df_v = clean_process.processValidacion()
 
     # Almacenamiento de información final
     clean_process.saveCatalog(df)
 
-    # Almacenamiento de información final validacion
-    clean_process.saveCatalogVal(df_v)
     log.info('Fin de Procesamiento Sharepoint', ignore=False)
 
 # COMMAND ----------
