@@ -87,8 +87,7 @@ class CleanProcess():
 
 def transformData():
     path = os.environ.get('BLOB_BASE_GOEKOS_CUSTOMER_DETAILS_BELIV')
-    env_mode = dbutils.widgets.get('ENV_MODE')
-    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')

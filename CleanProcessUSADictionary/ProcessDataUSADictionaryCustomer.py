@@ -3,9 +3,9 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas
-%pip install azure-storage-blob
-%pip install openpyxl
+%pip install pandas==2.1.0
+%pip install azure-storage-blob==12.9.0
+%pip install openpyxl==3.0.9
 %pip install pyarrow
 %pip install fastparquet
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
@@ -46,7 +46,7 @@ class CleanProcess():
 
     def extractFiles(self, path: str,source: str,  file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
         try:
-            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/{source}.csv'
+            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}{self.actual_date}/{source}.csv'
             return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
         except Exception as e:
             self.globallog.error(
@@ -160,8 +160,8 @@ def transformData():
     mp_dir = os.environ.get('DIRECTORY_MP')
     oca_dir = os.environ.get('DIRECTORY_OCA')
     hb_dir = os.environ.get('DIRECTORY_HB')
-    env_mode = dbutils.widgets.get('ENV_MODE')
-    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+    env_mode = dbutils.widgets.get("ENV_MODE")
+    dl_connection = dbutils.secrets.get(scope=env_mode, key="DLBELIVDATA-CONNECTION")
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
