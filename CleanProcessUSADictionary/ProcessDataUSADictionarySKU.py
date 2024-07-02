@@ -158,7 +158,7 @@ new_column_names_sku = [
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_USA_DICTIONARY_SKU') 
+    path = os.environ.get('BLOB_BASE_USA_DICTIONARY_SKU')
     dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
