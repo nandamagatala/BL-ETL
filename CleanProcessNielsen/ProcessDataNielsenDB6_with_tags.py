@@ -86,19 +86,6 @@ COLUMNAS = {
     },
 }
 
-COLUMNAS = {
-    "beliv_centro_america/jugos_nectares": {
-        "HIER_NUM":"hier_num",
-        "HIER_LEVEL_NUM":"hier_level_num",
-        "SEGMENTO-6":"segment",
-        "FABRICANTE":"producer",
-        "MARCA":"brand",
-        "SUBMARCA":"sub_brand",
-        "ENVASE-1":"container",
-        "TAMANO-29":"size"
-    },
-}
-
 # COMMAND ----------
 
 class CleanProcess():
@@ -348,13 +335,13 @@ def transformData():
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     continue_process = False
-    # actual_date = "2022/10/12"
-    # actual_date = "2022/11/7"
-    # actual_date = "2022/11/21"
-    # actual_date = "2023/3/23"
-    # actual_date = "2023/5/27"
-    #actual_date="2024/4/25"
-    actual_date="2024/6/18"
+    #actual_date = "2022/10/12"
+    #actual_date = "2022/11/7"
+    #actual_date = "2022/11/21"
+    #actual_date = "2023/3/23"
+    #actual_date = "2023/5/27"
+    #actual_date = "2024/4/25"
+    #actual_date = "2024/6/18"
     print(actual_date)
     log = GlobalLog('Nielsen', 'Nielsen', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen')
     
