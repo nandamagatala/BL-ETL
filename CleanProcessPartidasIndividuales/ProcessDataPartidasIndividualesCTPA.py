@@ -82,7 +82,6 @@ class CleanProcess():
             
             df = df_raw.rename(columns=columns)
             df['cta_cp'] = df['cta_cp'].astype(str)  # Convert cta_cp to string if it's not already
-
             return df
                        
         except Exception as e:
