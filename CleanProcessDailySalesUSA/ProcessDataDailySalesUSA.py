@@ -71,12 +71,7 @@ class CleanProcess():
             df = df.astype({'customer': 'string'})
             df = df.astype({'business_unit': 'string'})
             df = df.astype({'brand': 'string'})
-            df = df.reset_index(drop=True)
-                               
-            df['year'] = [pd.to_datetime(x).year for x in list(df['dates'])]
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df = df.astype({'year': 'int64'})
-
+            df = df.reset_index(drop=True)                               
             print(df.dtypes)
             
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
@@ -92,7 +87,6 @@ class CleanProcess():
     def processProductAttributes(self):
         try:
             df = pd.read_excel(self.file, sheet_name="Prorduct - Attributes", names=['product','sku_description','brand','vendor','category','product_segment_group','format','product_group','unit','packaging','individual_selling_unit_size','unit_of_measure','no_of_selling_units_per_case','gallons_per_case','description','item_flavor','upc_12','gtin','case_price_effective','unit_price_effective','cogs']) 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
             
             df = df.drop(labels=0, axis=0)
             
@@ -163,7 +157,7 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-
+        
         path = os.environ.get('BLOB_BASE_DAILY_SALES_USA')
         env_mode = dbutils.widgets.get('ENV_MODE')
         dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
