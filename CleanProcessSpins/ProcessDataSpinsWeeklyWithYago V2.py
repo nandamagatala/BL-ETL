@@ -647,7 +647,7 @@ def transformData():
 
             # Escritura de la nueva fecha registrada
             with open("last-date.txt", "w") as file:
-                file.write(max_period_ending)
+                file.write(str(max_period_ending))
 
             # Almacenamiento del nuevo archivo
             clean_process.saveFile(df, path)

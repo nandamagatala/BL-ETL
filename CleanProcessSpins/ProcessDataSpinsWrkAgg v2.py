@@ -677,11 +677,11 @@ def transformData():
         max_period_ending = df.agg(max("latest_week").alias("max_period_ending")).collect()[0]["max_period_ending"]
 
         # Si se encuentran fechas nuevas
-        if (max_period_ending > last_date):
+        if (max_period_ending >= last_date):
 
             # Escritura de la nueva fecha registrada
             with open("last-date.txt", "w") as file:
-                file.write(max_period_ending)
+                file.write(str(max_period_ending))
 
             # Almacenamiento del nuevo archivo
             clean_process.saveFile(df, path)
