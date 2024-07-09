@@ -25,9 +25,32 @@ from librarytools import GlobalLog
 
 column_names = [
     #nombre en db, nombre en lista
-    ["area", "area"],
-    ["sourcing","sourcing"],
-    ["cliente", "cliente"]
+    ["id_sku","id_sku"],
+    ["source","source"],
+    ["country","country"],
+    ["base","base"],
+    ["channel","channel"],
+    ["chain","chain"],
+    ["region","region"],
+    ["category","category"],
+    ["producer","producer"],
+    ["brand","brand"],
+    ["size","size"],
+    ["container","container"],
+    ["occasion","occasion"],
+    ["volume_liters_000","volume_liters_000"],
+    ["revenue_usd_000","revenue_usd_000"],
+    ["dp","dp"],
+    ["dn","dn"],
+    ["ptc_reading_unit","ptc_reading_unit"],
+    ["price_reading_x_liter","price_reading_x_liter"],
+    ["period","period"],
+    ["size_adhoc","size_adhoc"],
+    ["units_per_case","units_per_case"],
+    ["ptc_suggested_per_unit","ptc_suggested_per_unit"],
+    ["price_suggested_per_liter","price_suggested_per_liter"],
+    ["ptr_case","ptr_case"],
+    ["ptc_promo","ptc_promo"]
 ]
 
 # COMMAND ----------
