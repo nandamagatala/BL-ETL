@@ -65,7 +65,7 @@ except Exception as e:
 
 diccionario_mktTag={
   "mkt_tag"            :["mkt_tag",str],
-  "Region"             :["region",str],
+  "Region"             :["mkt_tag_dict",str],
   "Country"            :["country",str],
   "Incluir PricePack"  :["include_pricepack",str],
 }
@@ -114,7 +114,7 @@ def uniformidad_tipos_pd(df,diccionario):
 
 lista = azureConnection.blobs_from(dias=1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dictionary_path,extension='xlsx')
 # Archivos a procesar en la lista
-filterFilesCountries=["Dic_Nielsen_GT","Dic_Nielsen_SV","Diccionario_ecuador"]
+filterFilesCountries=["Dic_Nielsen_GT", "Dic_Nielsen_SV", "Diccionario_ecuador", "Dic_Nielsen_HN"]
 lista = [x for x in lista if any([y in x for y in filterFilesCountries])]
 
 # COMMAND ----------
