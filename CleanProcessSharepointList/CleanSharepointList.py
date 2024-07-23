@@ -24,33 +24,13 @@ from librarytools import GlobalLog
 # COMMAND ----------
 
 column_names = [
-    #nombre en db, nombre en lista
-    ["id_sku","id_sku"],
-    ["source","source"],
-    ["country","country"],
-    ["base","base"],
-    ["channel","channel"],
-    ["chain","chain"],
-    ["region","region"],
-    ["category","category"],
-    ["producer","producer"],
-    ["brand","brand"],
-    ["size","size"],
-    ["container","container"],
-    ["occasion","occasion"],
-    ["volume_liters_000","volume_liters_000"],
-    ["revenue_usd_000","revenue_usd_000"],
-    ["dp","dp"],
-    ["dn","dn"],
-    ["ptc_reading_unit","ptc_reading_unit"],
-    ["price_reading_x_liter","price_reading_x_liter"],
-    ["period","period"],
-    ["size_adhoc","size_adhoc"],
-    ["units_per_case","units_per_case"],
-    ["ptc_suggested_per_unit","ptc_suggested_per_unit"],
-    ["price_suggested_per_liter","price_suggested_per_liter"],
-    ["ptr_case","ptr_case"],
-    ["ptc_promo","ptc_promo"]
+    #nombre en db, nombre en lista, data type
+    ["id_sku","id_sku", str],
+    ["size_adhoc","size_adhoc", float],
+    ["units_per_case","units_per_case", float],
+    ["ptc_suggested_per_unit","ptc_suggested_per_unit", float],
+    ["ptr_case","ptr_case", float],
+    ["ptc_promo","ptc_promo", float]
 ]
 
 # COMMAND ----------
@@ -80,7 +60,10 @@ class CleanProcess():
         for i in items:
             tmp={name[0]: i.properties[name[1]] for name in column_names}
             result.append(tmp)
-        self.df = pd.DataFrame(result)
+        df = pd.DataFrame(result)
+        for column in column_names:
+            df[column[0]] = df[column[0]].astype(column[2])
+        self.df = df
 
 
     def save_file(self):
@@ -109,12 +92,6 @@ def transformData():
     out_container = os.environ.get('ZONA_PROCESADOS')
     file_name = os.environ.get('FILE_NAME')
     list_name = os.environ.get('LIST_NAME')
-    
-    # path_data = "test_list/"
-    # url = "https://mariposacbc.sharepoint.com/sites/BelivData/"
-    # out_container = "zona-procesados"
-    # file_name = "test.parquet"
-    # list_name = "Test-list"
 
     ingest_date = datetime.today().strftime('%Y/%m/%d')
     
