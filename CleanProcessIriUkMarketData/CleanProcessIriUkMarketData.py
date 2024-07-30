@@ -94,7 +94,7 @@ except Exception as e:
 # COMMAND ----------
 
 # Días a revisar con la conexión
-days = 3
+days = 15
 
 # COMMAND ----------
 
@@ -197,6 +197,12 @@ def add_dataframe_columns(df):
     # Eliminación de la columna de medida, que ya no es necesaria
     df = df.drop("measure", axis=1)
 
+    # Cálculo de las ventas en miles por unidades
+    df["sales_000_units"] = df["volume_000_liters"] / (df["size_total"] / 1_000)
+
+    # Cálculo del precio promedio en libras esterlinas
+    df["avg_price_pounds"] = np.where(df["sales_000_units"] == 0, 0, df["sales_000_pounds"] / df["sales_000_units"])
+
     # Fecha de creación del reporte y de ingestión de la data
     df["report_date"] = pd.to_datetime("24/07/24", format="%y/%m/%d")
     df["ingest_date"] = pd.to_datetime(datetime.today().strftime("%y/%m/%d"), format="%y/%m/%d")
@@ -250,8 +256,6 @@ if (len(paths) > 0):
     df = df.applymap(lambda x: None if (pd.isna(x)) else x)
     for value in ["nan", "NaN", "None", "null"]:
         df = df.replace(value, None)
-
-    print(df.info())
 
     # Subida del archivo limpio y listo para la zona de procesados
     azure_connection.upload_dataframe(df, file_path.split(".")[0], out_container)
