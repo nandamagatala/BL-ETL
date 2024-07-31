@@ -1125,7 +1125,7 @@ fechaA=None
 allCompanies=pd.DataFrame([])
 for file in lista:
     fechaPath=pd.to_datetime(file.replace(settings.iberia,'')[:10])
-    listaIgnored=['conversion report','pa conversion','n0 ting','ting only','no ting','pa report','dg new england',"nengland all","new england all"]
+    listaIgnored=['conversion report','pa conversion','ting','pa report','dg new england',"nengland all","new england all"]
     if any(x in file.lower() for x in listaIgnored):
         continue
     if fechaA!=fechaPath:

@@ -249,6 +249,7 @@ class CleanProcess():
                 fact_data = fact_data[fact_data['per_code'] != raw_per_tag].copy()
 
                 per_tag = per[per['TAG'] == raw_per_tag]['SHORT'].values[0]
+                print(raw_per_tag)
                 report_date = per[per['TAG'] == raw_per_tag]['report_date'].values[0]
 
 
