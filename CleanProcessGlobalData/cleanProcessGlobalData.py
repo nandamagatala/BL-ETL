@@ -34,6 +34,7 @@ warnings.simplefilter("ignore")
 
 class Settings():
     # STORAGE CLOUD
+    ENV_MODE = dbutils.widgets.get("ENV_MODE")
     DLBELIVDATA_NAME = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-NAME")
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-KEY-CONNECTION")
     DLBELIVDATA_CONNECTION = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-CONNECTION")
