@@ -114,7 +114,12 @@ def uniformidad_tipos_pd(df,diccionario):
 
 lista = azureConnection.blobs_from(dias=1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dictionary_path,extension='xlsx')
 # Archivos a procesar en la lista
-filterFilesCountries=["Dic_Nielsen_GT", "Dic_Nielsen_SV", "Diccionario_ecuador", "Dic_Nielsen_HN"]
+filterFilesCountries=["Dic_Nielsen_GT",
+                      "Dic_Nielsen_SV",
+                      "Diccionario_ecuador",
+                      "Dic_Nielsen_HN",
+                      "Dic_Nielsen_NI",
+                      "Dic_Nielsen_PERU"]
 lista = [x for x in lista if any([y in x for y in filterFilesCountries])]
 
 # COMMAND ----------
@@ -130,7 +135,7 @@ for file in lista:
 	lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=0)
 	df_dic_mktTag = pd.concat([df_dic_mktTag,uniformidad_tipos_pd(lecture,diccionario_mktTag)])
 # Columnas a mayusculas
-columns_upper = ["mkt_tag"]
+columns_upper = ["mkt_tag","mkt_tag_dict","country","include_pricepack"]
 for col in columns_upper:
 	df_dic_mktTag[col] = df_dic_mktTag[col].str.upper()
 # Eliminar duplicados
@@ -155,7 +160,7 @@ for file in lista:
 	df_dic_segment = pd.concat([df_dic_segment,uniformidad_tipos_pd(lecture,diccionario_segment)])
 
 # Columnas a mayusculas
-columns_upper = ["country","segment","producer","brand","sub_brand"]
+columns_upper = ["country","segment","producer","brand","sub_brand","main_segment_dict","segment_dict","producer_dict","brand_dict"]
 for col in columns_upper:
 	df_dic_segment[col] = df_dic_segment[col].str.upper()
 
@@ -182,7 +187,7 @@ for file in lista:
 
 df_dic_size = df_dic_size.drop("returnability",axis=1)
 # Columnas a mayusculas
-columns_upper = ["size","container","container_dict"]
+columns_upper = ["size","container","size_dict","container_dict","returnability_dict","occasion_dict"]
 for col in columns_upper:
 	df_dic_size[col] = df_dic_size[col].str.upper()
 
@@ -208,7 +213,7 @@ for file in lista:
 	df_dic_flavor = pd.concat([df_dic_flavor,uniformidad_tipos_pd(lecture,diccionario_flavor)])
 
 # Columnas a mayusculas
-columns_upper = ["main_segment_dict","segment_dict","producer_dict","brand_dict"]
+columns_upper = ["main_segment_dict","segment_dict","producer_dict","brand_dict","flavor_dict"]
 for col in columns_upper:
 	df_dic_flavor[col] = df_dic_flavor[col].str.upper()
 
