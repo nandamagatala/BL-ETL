@@ -43,7 +43,7 @@ pd.set_option("display.max_columns", None)
 
 # Clase Settings con las configuraciones del procedimiento
 class Settings():
-    ENV_MODE = "kvBelivDataProd" # dbutils.widgets.get("ENV_MODE")
+    ENV_MODE = dbutils.widgets.get("ENV_MODE")
     DLBELIVDATA_NAME = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-NAME")
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-KEY-CONNECTION")
     DLBELIVDATA_CONNECTION = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-CONNECTION")

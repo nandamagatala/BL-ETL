@@ -71,6 +71,7 @@ class CleanProcess():
     def processData(self, path_file:str):
         df = pd.read_excel(self.file, sheet_name="BD_Costo_Logistico", dtype=str)
         df = df.rename(columns=columns_name)
+        df.drop(df.columns[df.columns.str.contains('unnamed', case=False)], axis=1, inplace=True)
         df = trim_all_columns(df)
         df["mes"] = pd.to_datetime(df['mes'], format="%Y-%m-%d")
         df["costo_logistico"] = df["costo_logistico"].str.replace("-","0").astype(float)
@@ -78,7 +79,7 @@ class CleanProcess():
         df["costo_aop"] = df["costo_aop"].str.replace("-","0").astype(float)
         df["costo_f1"] = df["costo_f1"].str.replace("-","0").astype(float)
 
-        print(df.dtypes)
+        print(df.shape)
         print(df.head(5))
 
         blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)

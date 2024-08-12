@@ -613,7 +613,8 @@ schema = StructType([
 def transformData():
     path = os.environ.get('BLOB_BASE_SPINS_WRK_AGG')
     path = "spins/SPINS_WRK_AGG"
-    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
+    ENV_MODE = dbutils.widgets.get("ENV_MODE")
+    dl_connection = dbutils.secrets.get(scope=ENV_MODE, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
