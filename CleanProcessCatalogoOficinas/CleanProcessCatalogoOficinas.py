@@ -13,20 +13,16 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-import pandas as pd
-import fsspec
-import io
-import os
-import sys
-import time
-import logging
-
-from datetime import date
-from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
+from datetime import datetime
+import pandas as pd
+import logging
+import fsspec
+import sys
+import os
+import io
+
 from librarytools import GlobalLog
-from pyspark.sql.functions import col,when,row_number
-from pyspark.sql import Window
 
 # COMMAND ----------
 
@@ -73,16 +69,32 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path_data = os.environ.get('BLOB_BASE_CATALOGO_OFICINAS_BELIV')
-    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
-    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    log_container = os.environ.get('LOG_CONTAINER')
-    log_file = os.environ.get('LOG_FILE')
-    actual_date = datetime.today().strftime('%Y/%m/%d')
-    log = GlobalLog('CATALOGO_OFICINAS.parquet', 'Catálogo de oficina de ventas', dl_connection, log_container, log_file, out_container, in_container)
+    # ENVIRONMENT
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+    # STORAGE CLOUD
+    DLBELIVDATA_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+    # LOG
+    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
+    LOG_FILE      = os.environ.get('LOG_FILE')
+    # CONTAINER
+    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
 
-    clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
+    path_data = os.environ.get('BLOB_BASE_CATALOGO_OFICINAS_BELIV')
+
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    log = GlobalLog('CATALOGO_OFICINAS.parquet',
+                    'Catálogo de oficina de ventas',
+                    DLBELIVDATA_NAME,
+                    LOG_CONTAINER,
+                    LOG_FILE,
+                    PROCESADOS_CONTAINER_NAME,
+                    CRUDOS_CONTAINER_NAME)
+
+    clean_process = CleanProcess(path_data,DLBELIVDATA_CONNECTION,CRUDOS_CONTAINER_NAME,PROCESADOS_CONTAINER_NAME,actual_date, log)
 
     log.info('Inicio de Procesamiento Catálogo de oficina de ventas', ignore=False)
 
@@ -99,7 +111,3 @@ def transformData():
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-
