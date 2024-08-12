@@ -26,11 +26,11 @@ from librarytools import GlobalLog
 column_names = [
     #nombre en db, nombre en lista, data type
     ["id_sku","id_sku", str],
-    ["size_adhoc","size_adhoc", float],
+    ["size_adhoc (ML)","size_adhoc", float],
     ["units_per_case","units_per_case", float],
     ["ptc_suggested_per_unit","ptc_suggested_per_unit", float],
     ["ptr_case","ptr_case", float],
-    ["ptc_promo","ptc_promo", float]
+    ["ptr_promo","ptr_promo", float]
 ]
 
 # COMMAND ----------
@@ -48,7 +48,6 @@ class CleanProcess():
 
     def print_progress(self, items):
         print("Items read: {0}".format(len(items)))
-    
 
     def retrieve_items(self, list_name:str):
         lista = self.ctx.web.lists.get_by_title(list_name)
@@ -65,7 +64,6 @@ class CleanProcess():
             df[column[0]] = df[column[0]].astype(column[2])
         self.df = df
 
-
     def save_file(self):
         print(self.df.shape)
         print(self.df.columns)
@@ -78,7 +76,6 @@ class CleanProcess():
             df_parquet = file.read()
             blob_client.upload_blob(df_parquet, overwrite=True)
 
-
 # COMMAND ----------
 
 def transformData():
@@ -86,7 +83,7 @@ def transformData():
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     client_id = dbutils.secrets.get(scope="kvBelivDataProd", key="SHAREPOINT-BELIV-DATA-CLIENT-ID")
     client_secret = dbutils.secrets.get(scope="kvBelivDataProd", key="SHAREPOINT-BELIV-DATA-CLIENT-SECRET")
-    
+
     path_data = os.environ.get('BLOB_BASE_LISTA')
     url = os.environ.get('URL_SHAREPOINT_BELIV')
     out_container = os.environ.get('ZONA_PROCESADOS')
@@ -94,13 +91,12 @@ def transformData():
     list_name = os.environ.get('LIST_NAME')
 
     ingest_date = datetime.today().strftime('%Y/%m/%d')
-    
+
     clean_process = CleanProcess(url, client_id, client_secret, dl_connection, out_container, path_data, ingest_date, file_name)
 
     items = clean_process.retrieve_items(list_name)
     clean_process.convert_df(items)
     clean_process.save_file()
-
 
 # COMMAND ----------
 

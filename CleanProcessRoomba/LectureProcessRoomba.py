@@ -27,7 +27,11 @@ from generales import GlobalLog
 class Settings():
 	config = configparser.ConfigParser()
 	config.read("config.ini")
-
+    # ENVIRONMENT
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
 	# MYSQL CREDENTIALS
 	DB_NAME		= ""
 	DB_HOST		= "db-beliv.mysql.database.azure.com"
@@ -36,14 +40,13 @@ class Settings():
 	DB_PASS		= "yW7R26FPN6KCm^jJ84G#a7YOf" # Azure keys
 	DB_CA_PATH	= "DigiCertGlobalRootCA.crt.pem" # Azure keys RYD-DB-CERTIFCATE
 	DB_PORT		= "3306"
-
 	# STORAGE CLOUD
-	DLBELIVDATA_CONNECTION		= "DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
-	STORAGE_CRUDOS_CONTAINER_NAME		= "zona-crudos"
-
-	# LOG
-	LOG_CONTAINER = "logs"
-	LOG_FILE      = "log_"
+    DLBELIVDATA_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+    # CONTAINER
+    CRUDOS_CONTAINER_NAME  = os.environ.get('CRUDOS_CONTAINER_NAME')
+    # LOG
+    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
+    LOG_FILE      = os.environ.get('LOG_FILE')
 
 # Instancia de las configuraciones y fecha de hoy
 settings = Settings()
@@ -65,7 +68,7 @@ GLOBALLOG.info(msg="Inicio de carga R&D", ignore=True, zonaDestino="zona-crudos"
 try:
 	azureConnection = AzureConnection(settings.DLBELIVDATA_CONNECTION)
 	azureConnection.connect()
-	GLOBALLOG.info(msg="LAKE CONNECTED", ignore=True, zonaDestino=settings.STORAGE_CRUDOS_CONTAINER_NAME, origen="MySQL")
+	GLOBALLOG.info(msg="LAKE CONNECTED", ignore=True, zonaDestino=settings.CRUDOS_CONTAINER_NAME, origen="MySQL")
 except Exception as e:
 	GLOBALLOG.error(msg=f"Error trying to connect to azure: {e}", optExcInfo=True)
 
@@ -74,7 +77,7 @@ try:
 	ssl_args = { "ssl": { "ca": settings.DB_CA_PATH } }
 	engine_str = "mysql+pymysql://datateam:yW7R26FPN6KCm%5EjJ84G%23a7YOf@db-beliv.mysql.database.azure.com:3306/?ssl=true"
 	engine = create_engine(engine_str, connect_args=ssl_args)
-	GLOBALLOG.info(msg="DATABASE MYSQL CONNECTED", ignore=True, zonaDestino=settings.STORAGE_CRUDOS_CONTAINER_NAME, origen="MySQL")
+	GLOBALLOG.info(msg="DATABASE MYSQL CONNECTED", ignore=True, zonaDestino=settings.CRUDOS_CONTAINER_NAME, origen="MySQL")
 except Exception as e:
 	GLOBALLOG.error(msg=f"Error trying to connect to MySQL: {e}", optExcInfo=True)
 
