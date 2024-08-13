@@ -79,10 +79,14 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
+    # ENVIRONMENT
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
-    client_id = dbutils.secrets.get(scope="kvBelivDataProd", key="SHAREPOINT-BELIV-DATA-CLIENT-ID")
-    client_secret = dbutils.secrets.get(scope="kvBelivDataProd", key="SHAREPOINT-BELIV-DATA-CLIENT-SECRET")
+    client_id = dbutils.secrets.get(scope=env_mode, key="SHAREPOINT-BELIV-DATA-CLIENT-ID")
+    client_secret = dbutils.secrets.get(scope=env_mode, key="SHAREPOINT-BELIV-DATA-CLIENT-SECRET")
 
     path_data = os.environ.get('BLOB_BASE_LISTA')
     url = os.environ.get('URL_SHAREPOINT_BELIV')
