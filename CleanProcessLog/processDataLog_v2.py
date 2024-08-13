@@ -48,8 +48,8 @@ class Settings():
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME = os.environ.get('CRUDOS_CONTAINER_NAME')
-	# INSTANCIA DE DESARROLLO
- 	CATALOG = dbutils.secrets.get(scope=env_mode, key='CATALOG-DB')
+    # INSTANCIA DE DESARROLLO
+    CATALOG = dbutils.secrets.get(scope=env_mode, key='CATALOG-DB')
     # LOG
     LOG_CONTAINER    = os.environ.get('LOG_CONTAINER')
     LOG_FILE	     = os.environ.get('LOG_FILE')

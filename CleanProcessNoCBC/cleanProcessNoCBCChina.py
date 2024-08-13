@@ -45,8 +45,8 @@ class Settings():
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
-	# INSTANCIA DE DESARROLLO
- 	CATALOG = dbutils.secrets.get(scope=env_mode, key='CATALOG-DB')
+    # INSTANCIA DE DESARROLLO
+    CATALOG = dbutils.secrets.get(scope=env_mode, key='CATALOG-DB')
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas/"
     china =f"{DIRECCION_ALMACENAMIENTO}china/"
