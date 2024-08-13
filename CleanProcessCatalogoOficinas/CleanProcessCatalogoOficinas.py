@@ -88,7 +88,7 @@ def transformData():
     actual_date = datetime.today().strftime('%Y/%m/%d')
     log = GlobalLog('CATALOGO_OFICINAS.parquet',
                     'Catálogo de oficina de ventas',
-                    DLBELIVDATA_NAME,
+                    DLBELIVDATA_CONNECTION,
                     LOG_CONTAINER,
                     LOG_FILE,
                     PROCESADOS_CONTAINER_NAME,
