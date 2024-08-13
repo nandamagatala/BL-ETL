@@ -106,11 +106,12 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
     table_name = os.environ.get('TABLE_NAME_MARM')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_FACTORES_CONVERSION_BELIV')
     path_t006a = os.environ.get('BLOB_BASE_CATALOGO_UNIDADES_MEDIDA')
     dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
-    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection_data = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
