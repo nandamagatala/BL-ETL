@@ -28,6 +28,10 @@ class CleanProcess():
     def __init__(self, connection_string, connection_string_apex, in_container, actual_date, globallog):
         self.dl_connection = connection_string
         self.dl_connection_apex = connection_string_apex
+        dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in connection_string.split(';')) }
+        self.storage_account_name = dl_connection_dict['AccountName']
+        self.storage_account_access_key = dl_connection_dict['AccountKey']
+        
         self.in_container = in_container
         self.actual_date = actual_date
         self.globallog = globallog
@@ -86,7 +90,7 @@ class CleanProcess():
     
     def save_delta_table(self):
         try:
-            path = f"abfss://zona-procesados@dlbelivdataprod.dfs.core.windows.net/sap/MB5L_Theoretical_Inventory/{self.actual_date}"
+            path = f"abfss://zona-procesados@{self.storage_account_name}.dfs.core.windows.net/sap/MB5L_Theoretical_Inventory/{self.actual_date}"
             self.df_mb5l.write.mode('overwrite').parquet(path)
         except Exception as e:
             self.globallog.error(f'Error al guardar la tabla MB5L', optExcInfo = sys.exc_info())
@@ -94,7 +98,8 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')

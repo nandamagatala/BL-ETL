@@ -27,6 +27,7 @@ from librarytools import GlobalLog
 
 # COMMAND ----------
 
+table_t141t = os.environ.get('T141T_TABLE')
 sql = f'''SELECT    lock_status_code, 
                     lock_status_description
             FROM (
@@ -34,7 +35,7 @@ sql = f'''SELECT    lock_status_code,
                         MMSTA AS lock_status_code,
                         MTSTB AS lock_status_description,
                         ROW_NUMBER() OVER (PARTITION BY MMSTA ORDER BY CASE WHEN SPRAS = 'S' THEN 2 WHEN SPRAS = 'E' THEN 1 ELSE 0 END DESC) AS row_num
-                FROM beliv_dev.sap_ecc.tbl_mm_t141t
+                FROM {table_t141t}
             ) sorted_and_numbered
             WHERE row_num = 1;'''
 df_spark = spark.sql(sql)
@@ -108,9 +109,10 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
     table_name = os.environ.get('TABLA_MARC_ECC')
     path_data = os.environ.get('BLOB_BASE_CATALOGO_RELACION_CENTRO_SKUS_BELIV')
-    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
