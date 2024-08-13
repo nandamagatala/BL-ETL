@@ -120,7 +120,11 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
+    # ENVIRONMENT
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     path_data = os.environ.get('BLOB_BASE_LISTA')
     out_container = os.environ.get('ZONA_PROCESADOS')
@@ -128,6 +132,7 @@ def transformData():
     file_name = os.environ.get('FILE_NAME')
     
     ingest_date = datetime.today().strftime('%Y/%m/%d')
+    ingest_date = "2024/08/12"
 
     clean_process = CleanProcess(dl_connection, out_container, path_data, ingest_date, file_name)
 
