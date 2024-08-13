@@ -126,28 +126,6 @@ class CleanProcess():
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
 
-#             columns = {
-#                 "Código_SAP":"client_code",
-#                 "Nombre SAP":"client_name",
-#                 "Cliente":"client",
-#                 "Ab.Cliente":"abr_client",
-#                 "Código":"code",
-#                 "Company":"company",
-#                 "FM":"fm",
-#                 "Field":"field",
-#                 "Región":"region",
-#                 "Continente":"continent",
-#                 "Cluster":"cluster",
-#                 "Tipo":"type",
-#                 "CEBE":"cebe",
-#                 "País":"country",
-#                 "Abr. País":"abr_country",
-#                 "País WEB":"web_country",
-#                 "Condición de pago":"payment_condition",
-#                 "dias de venta hábiles promedio":"avg_business_day",
-#                 "Modelo de pronóstico":"forecast_model"
-#             }
-
             columns = {
                 "Código_SAP":"client_code",
                 "Nombre SAP":"client_name",
@@ -193,9 +171,10 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
     path = os.environ.get('BLOB_BASE_CLIENTES_BELIV')
     path_usa = os.environ.get('BLOB_BASE_CLIENTES_USA_BELIV')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
