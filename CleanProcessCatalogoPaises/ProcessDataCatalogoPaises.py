@@ -86,12 +86,14 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
     path_data = os.environ.get('BLOB_BASE_CATALOGO_PAISES_BELIV')
-    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
+    t005t_table = os.environ.get('T005T_TABLE')
     actual_date = datetime.today().strftime('%Y/%m/%d')
     log = GlobalLog('CATALOGO_PAISES.parquet', 'Catálogo de países', dl_connection, log_container, log_file, out_container, in_container)
 
@@ -99,7 +101,7 @@ def transformData():
 
     log.info('Inicio de Procesamiento Catálogo de países', ignore=False)
 
-    df_paises = spark.sql("""SELECT * FROM bw_migracion_prd.smm.tbl_sd_t005t""")    
+    df_paises = spark.sql(f"SELECT * FROM {t005t_table}")
     df_paises = df_paises.toPandas()   
     
     df = clean_process.processData(df_paises)

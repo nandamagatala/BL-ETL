@@ -28,10 +28,15 @@ warnings.simplefilter("ignore")
 # COMMAND ----------
 
 class Settings():
+    # ENVIRONMENT
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
     # STORAGE CLOUD
-    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
-    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_NAME           = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-NAME')
+    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
+    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -74,8 +79,9 @@ def metadata_path(str_path):
 	return inputPath,outputPath,sourceOrigin,file_name,ftype
 
 def main(df_entrada):
-	df_entrada.rename(columns={'INDICATOR':'indicator','SUBJECT':'subject','FREQUENCY':'frequency','Value':'value','COUNTRY':'country'},inplace=True)
-	df_entrada['date']=df_entrada['TIME'].astype(str)+"-01"
+	df_entrada=df_entrada[df_entrada['INDICATOR']=='CCI']
+	df_entrada.rename(columns={'INDICATOR':'indicator','SUBJECT':'subject','FREQUENCY':'frequency','OBS_VALUE':'value','COUNTRY':'country'},inplace=True)
+	df_entrada['date']=df_entrada['TIME_PERIOD'].astype(str)+"-01"
 	df_entrada['date']=pd.to_datetime(df_entrada['date'],format='%Y-%m-%d')
 	df_entrada=df_entrada[['indicator','subject','frequency','country','value','date']]
 	df_entrada.replace({'frequency': {'M': 'month'}},inplace=True)

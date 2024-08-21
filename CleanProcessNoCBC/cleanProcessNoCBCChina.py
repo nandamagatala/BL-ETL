@@ -30,21 +30,28 @@ warnings.simplefilter("ignore")
 # COMMAND ----------
 
 class Settings():
+    # ENVIRONMENT
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
     # STORAGE CLOUD
-    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
-    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_NAME           = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-NAME')
+    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
+    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
+    # INSTANCIA DE DESARROLLO
+    CATALOG = dbutils.secrets.get(scope=env_mode, key='CATALOG-DB')
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas/"
     china =f"{DIRECCION_ALMACENAMIENTO}china/"
     # TABLA ALMACENAMIENTO
-    CHINESE_TRANSLATION_TABLE="beliv_dev.utilities.chinese_translation"
+    CHINESE_TRANSLATION_TABLE=CATALOG".utilities.chinese_translation"
     # TRANSLATION
     KEY_API_TRANSLATION = os.environ.get('KEY_API_TRANSLATION')
 
@@ -208,7 +215,7 @@ def translateColumn(df, column,assignColumn):
 
 # COMMAND ----------
 
-distinct_orders = spark.sql("""SELECT DISTINCT order_number from beliv_prd.commercial.chinese_sales""")
+distinct_orders = spark.sql(f"""SELECT DISTINCT order_number from {settings.CATALOG}.commercial.chinese_sales""")
 distinct_orders = distinct_orders.toPandas()
 
 # COMMAND ----------

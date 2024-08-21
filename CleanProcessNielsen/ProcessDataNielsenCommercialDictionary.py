@@ -28,10 +28,15 @@ pd.set_option('display.max_columns', None)
 # COMMAND ----------
 
 class Settings():
+    # ENVIRONMENT
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
     # STORAGE CLOUD
-    DLBELIVDATA_NAME           = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-NAME')
-    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-KEY-CONNECTION')
-    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
+    DLBELIVDATA_NAME           = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-NAME')
+    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
+    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -43,15 +48,15 @@ class Settings():
 
 settings = Settings()
 
-GLOBALLOG = GlobalLog(filename="No CBC Diccionarios",
-                      fuente='Actualización de diccionarios No CBC',
+GLOBALLOG = GlobalLog(filename="Nielsen Diccionarios",
+                      fuente='Nielsen Diccionarios',
                       dl_connection=settings.DLBELIVDATA_CONNECTION,
                       log_container=settings.LOG_CONTAINER,
                       log_file=settings.LOG_FILE,
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de actualización de diccionarios No CBC a zona de procesados', ignore=True)
+GLOBALLOG.info('Inicio de actualización de diccionarios Nielsen a zona de procesados', ignore=False)
 
 # COMMAND ----------
 
@@ -227,4 +232,4 @@ azureConnection.upload_dataframe(df_dic_flavor,path_almacenamiento,settings.PROC
 
 # COMMAND ----------
 
-GLOBALLOG.info('Fin de actualización de diccionarios No CBC a zona de procesados', ignore=True)
+GLOBALLOG.info('Fin de actualización de diccionarios Nielsen a zona de procesados', ignore=False)

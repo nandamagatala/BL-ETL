@@ -15,21 +15,14 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
+from azure.storage.blob import BlobClient, BlobServiceClient
 from datetime import date
+from sys import getsizeof
 import pandas as pd
 import fsspec
-import io
-import os
-import sys
 import time
-import logging
-import re
-import json
-from sys import getsizeof
-
-from datetime import date
-from azure.storage.blob import BlobClient, BlobServiceClient
-
+import io
+import sys
 from librarytools import GlobalLog
 import warnings
 warnings.filterwarnings("ignore")
@@ -295,14 +288,14 @@ class CleanProcess():
                     df["segment"] = df["prod_code"].map(prod.set_index("TAG")["GAS_TIPO"])
                 if base == "beliv_ecuador/energizantes":
                     df["segment"] = "ENERGÍA"
-                
+
                 df["prod_tag"] = df["prod_code"].map(prod.set_index("TAG")["SHORT"])
 
                 self.df = pd.concat([
                         self.df,
                         df,
                     ], ignore_index=True)
-                
+
                 #df_parquet = self.df.to_parquet(index=False) changed because of the pandas version
                 self.df.to_parquet("memory://temp.parquet",index=False)
                 with fsspec.open("memory://temp.parquet", 'rb') as file:
@@ -329,7 +322,13 @@ class CleanProcess():
 def transformData():
     path = os.environ.get('BLOB_BASE_NIELSEN_BELIV')
     path = "nielsen/"
-    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
+    # ENVIRONMENT
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+    # STORAGE CLOUD
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
