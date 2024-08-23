@@ -3,6 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 parametrizacion_branch = dbutils.secrets.get(scope='kvBelivDataProd', key='PARAMETRIZACION-SCRIPT-BRANCH')
+parametrizacion_branch = "add_clientes_proveedores"
 parametrizacion_repo = dbutils.secrets.get(scope='kvBelivDataProd', key='PARAMETRIZACION-SCRIPT-REPO')
 
 %pip install azure-storage-blob
@@ -144,8 +145,12 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     name_file = os.environ.get("CONFIG_FILE_NAME")
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     work_name = os.environ.get('WORK_NAME')
     log_container = os.environ.get("LOG_CONTAINER")
     log_file = os.environ.get("LOG_FILE")
