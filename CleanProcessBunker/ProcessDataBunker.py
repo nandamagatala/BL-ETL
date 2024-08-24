@@ -635,7 +635,10 @@ for file in lista:
 
 
     # Youtube
-    jsonYoutube = jsonBrand['available_media']['youtube']
+    try:
+        jsonYoutube = jsonBrand['available_media']['youtube']
+    except:
+        jsonYoutube = False
     if jsonYoutube != False:
         print("        ->Youtube")
         yt_is,yt_d,yt_d_dt,yt_d_st,yt_d_pl,yt_d_vt10,yt_vi_bv_d_r_d,yt_vi_bv_d_r_m,yt_vi_bv_d_t,yt_g_fw,yt_g_v,yt_g_e = cleanYoutube(jsonYoutube,
