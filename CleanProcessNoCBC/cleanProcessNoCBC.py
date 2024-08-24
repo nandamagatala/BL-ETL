@@ -352,18 +352,15 @@ diccionario_iberia={
 }
 
 diccionario_islena={
-    'report_date':['report_date','date'],              # report_date       # Exist
-    'distributor':['distributor',str],                 # distributor       # Exist
-    'Año':['year',str],                                # distributor       # Exist
-    'Mes':['month',str],                               # distributor       # Exist
-    'Descripcion':['external_sku_description',str],    # sales_units       # Exist
-    'Sabor':['flavor',str],                            # sales_date        # Exist
-    'Venta CJF':['sales_cases',float],                 # sales_date        # Exist
-    'Venta Unidad':['sales_units',float],              # sales_date        # Exist
-    'sales_date':['sales_date','date'],                # sales_date        # Exist
-    'Nombre Cliente':['client_name',str],              # client_name       # Exist
-    'company':['company',str],                         # sales_date        # Exist
+    'report_date':['report_date','date'],                # report_date       # Exist
+    'distributor':['distributor',str],                   # distributor       # Exist
+    'SKU_CODE':['external_sku',str],                     # sku               # Exist
+    'SKU_DESCRIPTION':['external_sku_description',str],  # sku_description   # Exist
+    'SALES_CASES':['sales_cases',float],                 # sales_date        # Exist
+    'SALES_DATE':['sales_date','date'],                  # sales_date        # Exist
+    'company':['company',str],                           # sales_date        # Exist
 }
+
 
 diccionario_merica={
     'fecha_reporte':['report_date','date'],             # report_date         # Exist
@@ -822,19 +819,9 @@ class No_CBC:
                     file=file.dropna(subset=['Billing doc. date'])
                     file=self.agregar_columnas_especifico(file,'company','REFRESCO')
                 if nombre_fuente =='islena':
-                    file.rename(columns={'Venta Unidades':'Venta Unidad'},inplace=True)
-                    if "Descripcion" not in file.columns:
-                        file.columns = file.iloc[0]
-                        file = file.iloc[1:]
-                        file.reset_index(drop=True, inplace=True)
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','ISLEÑA')
                     file=self.agregar_columnas_especifico(file,'company','ISLEÑA')
-                    file['Mes']=file['Mes'].str.strip()
-                    meses={'enero':'january','febrero':'february','marzo':'march','abril':'april','mayo':'may','junio':'june','julio':'july','agosto':'august','septiembre':'september','octubre':'october','noviembre':'november','diciembre':'december'}
-                    for i in meses.keys():
-                        file['Mes']=file['Mes'].replace(i,meses[i])
-                    file['sales_date'] = pd.to_datetime(file['Año'].astype(str) + file['Mes'], format='%Y%B')
                 # Una vez realizada la funcion especifica de cada uno
                 # Se renombran las columnas declaradas en el diccionario
                 # Tambien se convierten a los tipos de datos
@@ -962,7 +949,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=2
+Dias=5
 
 # COMMAND ----------
 
@@ -1157,9 +1144,9 @@ for file in lista:
     fechaPath=pd.to_datetime(file.replace(settings.islena,'')[:10])
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    f_column = lecture.columns[0]
+    lecture.rename(columns={f_column:"distributor"},inplace=True)
     df_nocbc = main(file,lecture,fechaPath)
-    df_nocbc['diff'] = (df_nocbc['sales_units']/12 - df_nocbc['sales_cases']).round(0)
-    print(df_nocbc[df_nocbc['diff'] != 0])
     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
@@ -1206,7 +1193,7 @@ for file in lista:
 lista = azureConnection.blobs_from(dias=0,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.impadoel,extension='csv',historical=True)
 for file in lista:
     if "vtaclientevendedorubicacion" in file:
-        print('________   ' + file+ '   ________')
+        print('_______  ' + file+ '   _______')
         #lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="latin1")
         #df_nocbc = main(file,lecture)
         #azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
