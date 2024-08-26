@@ -64,8 +64,8 @@ lif_wordpress = "lif/wordpress_ecommerce/"
 
 # Instancia del GlobalLog para los logs del procedimiento
 global_log = GlobalLog(
-    filename="Lif_Wordpress_Clients_Catalog",
-    fuente="Lif Wordpress Clients Catalog",
+    filename="Lif_Wordpress_Products_Catalog",
+    fuente="Lif Wordpress Products Catalog",
     dl_connection=dl_connection,
     log_container=log_container,
     log_file=log_file,
@@ -75,19 +75,8 @@ global_log = GlobalLog(
 
 # COMMAND ----------
 
-# Log del inicio del procesamiento de la data de Lif Wordpress Clients Catalog
-global_log.info("Inicio del procesamiento de Lif Wordpress Clients Catalog", ignore=False)
-
-# COMMAND ----------
-
-# Tablas necesarias para la creación del catálogo de clientes
-products_catalog_tables = [
-    "wp_posts",
-    "wp_postmeta",
-    "wp_terms",
-    "wp_term_taxonomy",
-    "wp_term_relationships",
-]
+# Log del inicio del procesamiento de la data de Lif Wordpress Products Catalog
+global_log.info("Inicio del procesamiento de Lif Wordpress Products Catalog", ignore=False)
 
 # COMMAND ----------
 
@@ -101,7 +90,7 @@ except Exception as e:
 # COMMAND ----------
 
 # Días a buscar en el data lake
-days = 2
+days = 1
 
 # COMMAND ----------
 
@@ -115,8 +104,29 @@ files = azure_connection.blobs_from(
 
 # COMMAND ----------
 
+# Tablas necesarias para la creación del catálogo de productos
+products_catalog_tables = [
+    "wp_posts",
+    "wp_postmeta",
+    "wp_terms",
+    "wp_term_taxonomy",
+    "wp_term_relationships",
+]
+
+# COMMAND ----------
+
 # Paths de las tablas para el catálogo de clientes
 products_catalog_table_paths = list(filter(lambda file: file.split("/")[-1].split(".")[0] in products_catalog_tables, files))
+
+# COMMAND ----------
+
+# Bandera para detectar si hay archivos nuevos para actualizar el catálogo de productos
+new_files = (len(products_catalog_table_paths) > 0)
+
+# COMMAND ----------
+
+# Instancia de los paths a las tablas en zona de crudos
+wp_posts_path, wp_postmeta_path, wp_terms_path, wp_term_taxonomy_path, wp_term_relationships_path = "", "", "", "", ""
 
 # COMMAND ----------
 
@@ -136,227 +146,110 @@ for table_path in products_catalog_table_paths:
 
 # COMMAND ----------
 
-# Tablas necesarias para la creación del catálogo de productos
-wp_posts = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=wp_posts_path)
-terms = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=wp_terms_path)
-term_taxonomy = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=wp_term_taxonomy_path)
-term_relationships = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=wp_term_relationships_path)
+# Instancia inicial de los dataframes a utilizar
+posts, postmeta, terms, term_taxonomy, term_relationships = None, None, None, None, None
 
 # COMMAND ----------
 
-# Variables para descargar directamente wp_postmeta
-blob_service_client = BlobServiceClient.from_connection_string(dl_connection)
-file_client = blob_service_client.get_blob_client(container=crudos_container_name, blob=wp_postmeta_path)
+# Función para descargar un dataframe sólo si su path existe
+def download_if_exists(connection, container, path):
+    try:
+        return connection.download_file_to_dataframe(container=container, path=path) if (path) else None
+    except:
+        return None
 
-# Descarga directa de wp_postmeta
-with io.BytesIO() as bytes_io:
-    downloaded_file = file_client.download_blob()
-    downloaded_blob = downloaded_file.readinto(bytes_io)
-    csv_file = bytes_io.getvalue().decode("utf-8")
-    wp_postmeta = pd.read_csv(io.StringIO(csv_file))
+# COMMAND ----------
+
+# Tablas necesarias para la creación del catálogo de productos
+if (new_files):
+    posts = download_if_exists(azure_connection, crudos_container_name, wp_posts_path)
+    terms = download_if_exists(azure_connection, crudos_container_name, wp_terms_path)
+    term_taxonomy = download_if_exists(azure_connection, crudos_container_name, wp_term_taxonomy_path)
+    term_relationships = download_if_exists(azure_connection, crudos_container_name, wp_term_relationships_path)
+
+# COMMAND ----------
+
+# Celda para descargar postmeta
+if (new_files and wp_postmeta_path):
+
+    # Variables para descargar directamente postmeta
+    blob_service_client = BlobServiceClient.from_connection_string(dl_connection)
+    file_client = blob_service_client.get_blob_client(container=crudos_container_name, blob=wp_postmeta_path)
+
+    # Descarga directa de postmeta
+    with io.BytesIO() as bytes_io:
+        downloaded_file = file_client.download_blob()
+        downloaded_blob = downloaded_file.readinto(bytes_io)
+        csv_file = bytes_io.getvalue().decode("utf-8")
+        postmeta = pd.read_csv(io.StringIO(csv_file))
 
 # COMMAND ----------
 
 # Lista con los dataframes originales a utilizar
-original_tables_dataframes = [wp_posts, wp_postmeta, terms, term_taxonomy, term_relationships]
+if (new_files):
+    original_tables_dataframes = [posts, postmeta, terms, term_taxonomy, term_relationships]
 
 # COMMAND ----------
 
 # Ciclo que pasa las columnas a minúsculas
-for dataframe in original_tables_dataframes:
-    dataframe.columns = [column.lower() for column in list(dataframe.columns)]
+if (new_files):
+    for dataframe in original_tables_dataframes:
+        if (dataframe is not None):
+            dataframe.columns = [column.lower() for column in list(dataframe.columns)]
 
 # COMMAND ----------
 
-# Catálogo de posts uniendo posts y postmeta
-wp_catalog = pd.merge(wp_posts, wp_postmeta, how="left", left_on="id", right_on="post_id")
+# Limpieza de los nombres de las columnas de posts
+if (posts is not None):
+    posts.columns = [col.replace("post", "product") for col in posts.columns]
+    columns_to_decode = ["product_title", "product_content", "product_excerpt"]
+    for column_to_decode in columns_to_decode:
+        posts[column_to_decode] = posts[column_to_decode].apply(lambda item: item.encode("latin1").decode("utf-8") if (type(item) == str) else item)
 
 # COMMAND ----------
 
-# Posts que están categorizados como productos diferentes
-skus = wp_catalog[wp_catalog["post_type"] == "product"]
+# Limpieza de los nombres de las columnas de postmeta
+if (postmeta is not None):
+    columns_to_decode = ["meta_value"]
+    for column_to_decode in columns_to_decode:
+        postmeta[column_to_decode] = postmeta[column_to_decode].apply(lambda item: item.encode("latin1").decode("utf-8") if (type(item) == str) else item)
 
 # COMMAND ----------
 
-# IDs para obtener diferentes SKUs
-sku_ids = list(set(skus["id"]))
-
-# COMMAND ----------
-
-# Obtención de los SKUs encontrados
-wp_id_catalog = wp_catalog[wp_catalog["id"].isin(sku_ids)]
-
-# COMMAND ----------
-
-# Verificación de que cada combinación de "ID" y "meta_key" sea única
-unique_df = wp_id_catalog.groupby(["id", "meta_key"], as_index=False).first()
-
-# COMMAND ----------
-
-# Pivotar el DataFrame
-pivot_df = unique_df.pivot(index="id", columns="meta_key", values="meta_value")
-
-# COMMAND ----------
-
-# Restablecer el índice para que "id" vuelva a ser una columna
-pivot_df.reset_index(inplace=True)
-
-# COMMAND ----------
-
-# Unir las columnas originales que son útiles con el DataFrame pivotado
-original_columns = [
-    "id",
-    "post_author",
-    "post_date",
-    "post_content",
-    "post_title",
-    "post_excerpt",
-    "post_status",
-    "post_modified",
-    "post_type",
-]
-
-# COMMAND ----------
-
-# Extraer solo las columnas originales del DataFrame
-original_df = wp_id_catalog[original_columns].drop_duplicates()
-
-# COMMAND ----------
-
-# Unir el DataFrame original con el DataFrame pivotado
-product_catalog = pd.merge(original_df, pivot_df, on="id", how="left")
-
-# COMMAND ----------
-
-# Columnas a conservar de wp_postmeta
-pivoted_df_columns = [
-    "_edit_last",
-    "_price",
-    "_product_attributes",
-    "_sku",
-    "_sold_individually",
-    "_stock_status",
-    "_tax_status",
-    "total_sales",
-]
-
-# COMMAND ----------
-
-# Catálogo de productos sin duplicados
-product_catalog = product_catalog[original_columns + pivoted_df_columns].drop_duplicates()
-
-# COMMAND ----------
-
-# Mapeo de las columnas para renombrar provenientes de wp_postmeta
-pivoted_df_columns_mapping = {
-    "_edit_last": "edit_last",
-    "_price": "price",
-    "_product_attributes": "product_attributes",
-    "_sku": "sku",
-    "_sold_individually": "sold_individually",
-    "_stock_status": "stock_status",
-    "_tax_status": "tax_status",
-    "total_sales": "total_sales",
-}
-
-# COMMAND ----------
-
-# Renombrado de las columnas obtenidas de pivotar de wp_postmeta
-for column in pivoted_df_columns_mapping:
-    product_catalog.rename(columns={column: pivoted_df_columns_mapping[column]}, inplace=True)
-
-# COMMAND ----------
-
-# Obtención de las categorías para crear el catálogo de productos
-terms_by_taxonomy = pd.merge(terms, term_taxonomy, how="inner", on="term_id")
-categories = pd.merge(terms_by_taxonomy, term_relationships, how="inner", on="term_taxonomy_id")
-
-# COMMAND ----------
-
-# Columnas necesarias para la agregación de categorías
-product_categories = categories[["name", "taxonomy", "object_id"]]
-
-# COMMAND ----------
-
-# Obtención de las taxonomías que consisten en categorías y marcas para el catálogo
-product_cats = product_categories[product_categories["taxonomy"] == "product_cat"]
-product_brands = product_categories[product_categories["taxonomy"] == "product_brand"]
-
-# COMMAND ----------
-
-# Agrupación de las categorías por object_id y combina los nombres en una lista
-product_cats_grouped = product_cats.groupby("object_id")["name"].apply(list).reset_index()
-product_cats_grouped.columns = ["id", "product_categories"]
-
-# COMMAND ----------
-
-# Unión tomando en cuenta que "object_id" en product_categories es "ID" en product_catalog
-product_catalog = product_catalog.merge(
-    product_brands[["object_id", "name"]], 
-    left_on="id", 
-    right_on="object_id", 
-    how="left",
-)
-
-# COMMAND ----------
-
-# Renombrado de la columna "name" para indicar la marca en el catálogo
-product_catalog = product_catalog.rename(columns={"name": "product_brand"})
-
-# COMMAND ----------
-
-# Unión de product_catalog con las categorías
-product_catalog = product_catalog.merge(
-    product_cats_grouped,
-    on="id",
-    how="left",
-)
-
-# COMMAND ----------
-
-# Conversión de valores NaN en listas vacías
-product_catalog["product_categories"] = product_catalog["product_categories"].apply(lambda item: item if (isinstance(item, list)) else [])
-
-# COMMAND ----------
-
-# Elimina la columna "object_id" si no la necesitas en el resultado final
-product_catalog = product_catalog.drop(columns=["object_id"])
-
-# COMMAND ----------
-
-product_catalog.info()
-
-# COMMAND ----------
-
-# Path a utilizar para guardar en el datalake
-data_lake_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_product_catalog"
+# Limpieza de los nombres de las columnas de terms
+if (terms is not None):
+    columns_to_decode = ["name"]
+    for column_to_decode in columns_to_decode:
+        terms[column_to_decode] = terms[column_to_decode].apply(lambda item: item.encode("latin1").decode("utf-8") if (type(item) == str) else item)
 
 # COMMAND ----------
 
 # Paths a almacenar
-paths = [path.split(".")[0] for path in products_catalog_table_paths]
+if (new_files):
+    paths = [path.split(".")[0] for path in products_catalog_table_paths]
 
 # COMMAND ----------
 
 # Almacenamiento de cada tabla en zona de procesados
-for path in paths:
-    if (path.endswith("posts")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_posts"
-        azure_connection.upload_dataframe(wp_posts, new_df_path, procesados_container_name)
-    elif (path.endswith("postmeta")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_postmeta"
-        azure_connection.upload_dataframe(wp_postmeta, new_df_path, procesados_container_name)
-    elif (path.endswith("terms")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_terms"
-        azure_connection.upload_dataframe(terms, new_df_path, procesados_container_name)
-    elif (path.endswith("term_taxonomy")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_term_taxonomy"
-        azure_connection.upload_dataframe(term_taxonomy, new_df_path, procesados_container_name)
-    elif (path.endswith("term_relationships")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_term_relationships"
-        azure_connection.upload_dataframe(term_relationships, new_df_path, procesados_container_name)
+if (new_files):
+    for path in paths:
+        if (path.endswith("posts")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_posts"
+            azure_connection.upload_dataframe(posts, new_df_path, procesados_container_name)
+        elif (path.endswith("postmeta")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_postmeta"
+            azure_connection.upload_dataframe(postmeta, new_df_path, procesados_container_name)
+        elif (path.endswith("terms")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_terms"
+            azure_connection.upload_dataframe(terms, new_df_path, procesados_container_name)
+        elif (path.endswith("term_taxonomy")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_term_taxonomy"
+            azure_connection.upload_dataframe(term_taxonomy, new_df_path, procesados_container_name)
+        elif (path.endswith("term_relationships")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_term_relationships"
+            azure_connection.upload_dataframe(term_relationships, new_df_path, procesados_container_name)
 
 # COMMAND ----------
 
-# Almacenamiento del catálogo de productos en zona de procesados
-azure_connection.upload_dataframe(product_catalog, data_lake_path, procesados_container_name)
+# Log del fin del procesamiento de la data de Lif Wordpress Products Catalog
+global_log.info("Fin del procesamiento de Lif Wordpress Products Catalog", ignore=False)
