@@ -64,8 +64,8 @@ lif_wordpress = "lif/wordpress_ecommerce/"
 
 # Instancia del GlobalLog para los logs del procedimiento
 global_log = GlobalLog(
-    filename="Lif_Wordpress_Clients_Catalog",
-    fuente="Lif Wordpress Clients Catalog",
+    filename="Lif_Wordpress_Orders_Catalog",
+    fuente="Lif Wordpress Orders Catalog",
     dl_connection=dl_connection,
     log_container=log_container,
     log_file=log_file,
@@ -75,17 +75,8 @@ global_log = GlobalLog(
 
 # COMMAND ----------
 
-# Log del inicio del procesamiento de la data de Lif Wordpress Clients Catalog
-global_log.info("Inicio del procesamiento de Lif Wordpress Clients Catalog", ignore=False)
-
-# COMMAND ----------
-
-# Tablas necesarias para la creación del catálogo de clientes
-orders_catalog_tables = [
-    "wp_wc_order_stats",
-    "wp_wc_order_product_lookup",
-    "wp_wc_product_meta_lookup",
-]
+# Log del inicio del procesamiento de la data de Lif Wordpress Orders Catalog
+global_log.info("Inicio del procesamiento de Lif Wordpress Orders Catalog", ignore=False)
 
 # COMMAND ----------
 
@@ -113,7 +104,12 @@ files = azure_connection.blobs_from(
 
 # COMMAND ----------
 
-files
+# Tablas necesarias para la creación del catálogo de clientes
+orders_catalog_tables = [
+    "wp_wc_order_stats",
+    "wp_wc_order_product_lookup",
+    "wp_wc_product_meta_lookup",
+]
 
 # COMMAND ----------
 
@@ -122,49 +118,85 @@ orders_catalog_table_paths = list(filter(lambda file: file.split("/")[-1].split(
 
 # COMMAND ----------
 
+# Bandera para detectar si hay archivos nuevos para actualizar el catálogo de órdenes
+new_files = (len(orders_catalog_table_paths) > 0)
+
+# COMMAND ----------
+
+# Instancia de los paths a las tablas en zona de crudos
+order_stats_path, order_product_lookup_path, product_meta_lookup_path = "", "", ""
+
+# COMMAND ----------
+
 # Paths a las tablas necesarias
-for table_path in orders_catalog_table_paths:
-    table_path_name = table_path.split("/")[-1].split(".")[0]
-    if (table_path_name == "wp_wc_order_stats"):
-        order_stats_path = table_path
-    elif (table_path_name == "wp_wc_order_product_lookup"):
-        order_product_lookup_path = table_path
-    elif (table_path_name == "wp_wc_product_meta_lookup"):
-        product_meta_lookup_path = table_path
+if (new_files):
+    for table_path in orders_catalog_table_paths:
+        table_path_name = table_path.split("/")[-1].split(".")[0]
+        if (table_path_name == "wp_wc_order_stats"):
+            order_stats_path = table_path
+        elif (table_path_name == "wp_wc_order_product_lookup"):
+            order_product_lookup_path = table_path
+        elif (table_path_name == "wp_wc_product_meta_lookup"):
+            product_meta_lookup_path = table_path
+
+# COMMAND ----------
+
+# Instancia inicial de los dataframes a utilizar
+order_stats, order_product_lookup, product_meta_lookup = None, None, None
+
+# COMMAND ----------
+
+# Función para descargar un dataframe sólo si su path existe
+def download_if_exists(connection, container, path):
+    try:
+        return connection.download_file_to_dataframe(container=container, path=path) if (path) else None
+    except:
+        return None
 
 # COMMAND ----------
 
 # Descargas de los dataframes para armar el catálogo
-order_stats = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=order_stats_path)
-order_product_lookup = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=order_product_lookup_path)
-product_meta_lookup = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=product_meta_lookup_path)
+if (new_files):
+    order_stats = download_if_exists(azure_connection, crudos_container_name, order_stats_path)
+    order_product_lookup = download_if_exists(azure_connection, crudos_container_name, order_product_lookup_path)
+    product_meta_lookup = download_if_exists(azure_connection, crudos_container_name, product_meta_lookup_path)
 
 # COMMAND ----------
 
 # Lista con los dataframes originales a utilizar
-original_tables_dataframes = [order_stats, order_product_lookup, product_meta_lookup]
+if (new_files):
+    original_tables_dataframes = [order_stats, order_product_lookup, product_meta_lookup]
 
 # COMMAND ----------
 
 # Ciclo que pasa las columnas a minúsculas
-for dataframe in original_tables_dataframes:
-    dataframe.columns = [column.lower() for column in list(dataframe.columns)]
+if (new_files):
+    for dataframe in original_tables_dataframes:
+        if (dataframe is not None):
+            dataframe.columns = [column.lower() for column in list(dataframe.columns)]
 
 # COMMAND ----------
 
 # Paths a almacenar
-paths = [path.split(".")[0] for path in orders_catalog_table_paths]
+if (new_files):
+    paths = [path.split(".")[0] for path in orders_catalog_table_paths]
 
 # COMMAND ----------
 
 # Almacenamiento de cada tabla en zona de procesados
-for path in paths:
-    if (path.endswith("order_stats")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_order_stats"
-        azure_connection.upload_dataframe(order_stats, new_df_path, procesados_container_name)
-    elif (path.endswith("order_product_lookup")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_order_product_lookup"
-        azure_connection.upload_dataframe(order_product_lookup, new_df_path, procesados_container_name)
-    elif (path.endswith("product_meta_lookup")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_product_meta_lookup"
-        azure_connection.upload_dataframe(product_meta_lookup, new_df_path, procesados_container_name)
+if (new_files):
+    for path in paths:
+        if (path.endswith("order_stats")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_order_stats"
+            azure_connection.upload_dataframe(order_stats, new_df_path, procesados_container_name)
+        elif (path.endswith("order_product_lookup")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_order_product_lookup"
+            azure_connection.upload_dataframe(order_product_lookup, new_df_path, procesados_container_name)
+        elif (path.endswith("product_meta_lookup")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_product_meta_lookup"
+            azure_connection.upload_dataframe(product_meta_lookup, new_df_path, procesados_container_name)
+
+# COMMAND ----------
+
+# Log del fin del procesamiento de la data de Lif Wordpress Orders Catalog
+global_log.info("Fin del procesamiento de Lif Wordpress Orders Catalog", ignore=False)

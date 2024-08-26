@@ -64,8 +64,8 @@ lif_wordpress = "lif/wordpress_ecommerce/"
 
 # Instancia del GlobalLog para los logs del procedimiento
 global_log = GlobalLog(
-    filename="Lif_Wordpress_Clients_Catalog",
-    fuente="Lif Wordpress Clients Catalog",
+    filename="Lif_Wordpress_Customers_Catalog",
+    fuente="Lif Wordpress Customers Catalog",
     dl_connection=dl_connection,
     log_container=log_container,
     log_file=log_file,
@@ -75,18 +75,8 @@ global_log = GlobalLog(
 
 # COMMAND ----------
 
-# Log del inicio del procesamiento de la data de Lif Wordpress Clients Catalog
-global_log.info("Inicio del procesamiento de Lif Wordpress Clients Catalog", ignore=False)
-
-# COMMAND ----------
-
-# Tablas necesarias para la creación del catálogo de clientes
-clients_catalog_tables = [
-    "wp_users",
-    "wp_automatewoo_customers",
-    "wp_mailpoet_subscribers",
-    "wp_wc_customer_lookup",
-]
+# Log del inicio del procesamiento de la data de Lif Wordpress Customers Catalog
+global_log.info("Inicio del procesamiento de Lif Wordpress Customers Catalog", ignore=False)
 
 # COMMAND ----------
 
@@ -114,97 +104,106 @@ files = azure_connection.blobs_from(
 
 # COMMAND ----------
 
-files
+# Tablas necesarias para la creación del catálogo de clientes
+customers_catalog_tables = [
+    "wp_users",
+    "wp_automatewoo_customers",
+    "wp_mailpoet_subscribers",
+    "wp_wc_customer_lookup",
+]
 
 # COMMAND ----------
 
 # Paths de las tablas para el catálogo de clientes, filtrando los archivos que no se van a usar
-clients_catalog_table_paths = list(filter(lambda file: file.split("/")[-1].split(".")[0] in clients_catalog_tables, files))
+customers_catalog_table_paths = list(filter(lambda file: file.split("/")[-1].split(".")[0] in customers_catalog_tables, files))
+
+# COMMAND ----------
+
+# Bandera para detectar si hay archivos nuevos para actualizar el catálogo de clientes
+new_files = (len(customers_catalog_table_paths) > 0)
+
+# COMMAND ----------
+
+# Instancia de los paths a las tablas en zona de crudos
+wp_users_path, wp_automatewoo_customers_path, wp_mailpoet_subscribers_path, wp_wc_customer_lookup_path, = "", "", "", ""
 
 # COMMAND ----------
 
 # Paths a las tablas necesarias
-for table_path in clients_catalog_table_paths:
-    table_path_name = table_path.split("/")[-1].split(".")[0]
-    if (table_path_name == "wp_users"):
-        wp_users_path = table_path
-    elif (table_path_name == "wp_automatewoo_customers"):
-        wp_automatewoo_customers_path = table_path
-    elif (table_path_name == "wp_mailpoet_subscribers"):
-        wp_mailpoet_subscribers_path = table_path
-    elif (table_path_name == "wp_wc_customer_lookup"):
-        wp_wc_customer_lookup_path = table_path
+if (new_files):
+    for table_path in customers_catalog_table_paths:
+        table_path_name = table_path.split("/")[-1].split(".")[0]
+        if (table_path_name == "wp_users"):
+            wp_users_path = table_path
+        elif (table_path_name == "wp_automatewoo_customers"):
+            wp_automatewoo_customers_path = table_path
+        elif (table_path_name == "wp_mailpoet_subscribers"):
+            wp_mailpoet_subscribers_path = table_path
+        elif (table_path_name == "wp_wc_customer_lookup"):
+            wp_wc_customer_lookup_path = table_path
+
+# COMMAND ----------
+
+# Instancia inicial de los dataframes a utilizar
+users, aw_customers, mp_subscribers, wc_customers = None, None, None, None
+
+# COMMAND ----------
+
+# Función para descargar un dataframe sólo si su path existe
+def download_if_exists(connection, container, path):
+    try:
+        return connection.download_file_to_dataframe(container=container, path=path) if (path) else None
+    except:
+        return None
 
 # COMMAND ----------
 
 # Descargas de los dataframes para armar el catálogo
-users = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=wp_users_path)
-aw_customers = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=wp_automatewoo_customers_path)
-mp_subscribers = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=wp_mailpoet_subscribers_path)
-wc_customers = azure_connection.download_file_to_dataframe(container=crudos_container_name, path=wp_wc_customer_lookup_path)
+if (new_files):
+    users = download_if_exists(azure_connection, crudos_container_name, wp_users_path)
+    aw_customers = download_if_exists(azure_connection, crudos_container_name, wp_automatewoo_customers_path)
+    mp_subscribers = download_if_exists(azure_connection, crudos_container_name, wp_mailpoet_subscribers_path)
+    wc_customers = download_if_exists(azure_connection, crudos_container_name, wp_wc_customer_lookup_path)
 
 # COMMAND ----------
 
 # Lista con los dataframes originales a utilizar
-original_tables_dataframes = [users, aw_customers, mp_subscribers, wc_customers]
+if (new_files):
+    original_tables_dataframes = [users, aw_customers, mp_subscribers, wc_customers]
 
 # COMMAND ----------
 
 # Ciclo que pasa las columnas a minúsculas
-for dataframe in original_tables_dataframes:
-    dataframe.columns = [column.lower() for column in list(dataframe.columns)]
-
-# COMMAND ----------
-
-# Join de la tabla de usuarios y clientes
-customers = pd.merge(users, aw_customers, how="left", left_on="id", right_on="user_id")
-customers = customers[["id", "user_login", "user_nicename", "user_email", "user_registered", "last_purchased", "subscribed", "subscribed_date"]]
-
-# COMMAND ----------
-
-# Join de la tabla de clientes y suscriptores
-customers_subs = pd.merge(customers, mp_subscribers, how="left", left_on="id", right_on="wp_user_id")
-customers_subs = customers_subs[["id", "user_login", "user_nicename", "first_name", "last_name", "user_email", "user_registered", "last_purchased", "subscribed", "subscribed_date", "created_at", "updated_at", "last_purchase_at"]]
-
-# COMMAND ----------
-
-# Join para la creación del catálogo de clientes
-customer_catalog = pd.merge(customers_subs, wc_customers, how="left", left_on="id", right_on="user_id")
-customer_catalog = customer_catalog[["id", "user_login", "user_nicename", "first_name", "last_name", "user_email", "user_registered", "last_purchased", "subscribed", "subscribed_date", "created_at", "updated_at", "last_purchase_at", "postcode", "city", "state"]]
-customer_catalog = customer_catalog.rename(columns={"id": "user_id"})
-
-# COMMAND ----------
-
-customer_catalog
-
-# COMMAND ----------
-
-# Path a utilizar para guardar en el datalake
-data_lake_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_customer_catalog"
+if (new_files):
+    for dataframe in original_tables_dataframes:
+        if (dataframe is not None):
+            dataframe.columns = [column.lower() for column in list(dataframe.columns)]
 
 # COMMAND ----------
 
 # Paths a almacenar
-paths = [path.split(".")[0] for path in clients_catalog_table_paths]
+if (new_files):
+    paths = [path.split(".")[0] for path in customers_catalog_table_paths]
 
 # COMMAND ----------
 
 # Almacenamiento de cada tabla en zona de procesados
-for path in paths:
-    if (path.endswith("users")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_users"
-        azure_connection.upload_dataframe(users, new_df_path, procesados_container_name)
-    elif (path.endswith("automatewoo_customers")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_automatewoo_customers"
-        azure_connection.upload_dataframe(aw_customers, new_df_path, procesados_container_name)
-    elif (path.endswith("mailpoet_subscribers")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_mailpoet_subscribers"
-        azure_connection.upload_dataframe(mp_subscribers, new_df_path, procesados_container_name)
-    elif (path.endswith("customer_lookup")):
-        new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_customer_lookup"
-        azure_connection.upload_dataframe(wc_customers, new_df_path, procesados_container_name)
+if (new_files):
+    for path in paths:
+        if (path.endswith("users")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_users"
+            azure_connection.upload_dataframe(users, new_df_path, procesados_container_name)
+        elif (path.endswith("automatewoo_customers")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_automatewoo_customers"
+            azure_connection.upload_dataframe(aw_customers, new_df_path, procesados_container_name)
+        elif (path.endswith("mailpoet_subscribers")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_mailpoet_subscribers"
+            azure_connection.upload_dataframe(mp_subscribers, new_df_path, procesados_container_name)
+        elif (path.endswith("customer_lookup")):
+            new_df_path = f"{lif_wordpress}{datetime.today().strftime('%Y/%m/%d')}/ecomm_lif_customer_lookup"
+            azure_connection.upload_dataframe(wc_customers, new_df_path, procesados_container_name)
 
 # COMMAND ----------
 
-# Almacenamiento del catálogo de clientes en zona de procesados
-azure_connection.upload_dataframe(customer_catalog, data_lake_path, procesados_container_name)
+# Log del fin del procesamiento de la data de Lif Wordpress Customers Catalog
+global_log.info("Fin del procesamiento de Lif Wordpress Customers Catalog", ignore=False)
