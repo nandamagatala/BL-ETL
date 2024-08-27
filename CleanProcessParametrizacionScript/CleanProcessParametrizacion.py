@@ -3,7 +3,6 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 parametrizacion_branch = dbutils.secrets.get(scope='kvBelivDataProd', key='PARAMETRIZACION-SCRIPT-BRANCH')
-parametrizacion_branch = "add_clientes_proveedores"
 parametrizacion_repo = dbutils.secrets.get(scope='kvBelivDataProd', key='PARAMETRIZACION-SCRIPT-REPO')
 
 %pip install azure-storage-blob
@@ -122,10 +121,12 @@ class CleanProcess():
 
         dataframe = dataframe.rename(columns=columns_rename)
         dataframe = dataframe[select_columns]
-        if "historical_date" in self.info.keys() and self.info["historical_date"] != "":
-            dataframe["report_date"] = self.info["historical_date"].replace("/","-")
-        else:
-            dataframe["report_date"] = self.actual_date.replace("/","-")
+
+        if self.info.get('historical'):
+            if "historical_date" in self.info.keys() and self.info["historical_date"] != "":
+                dataframe["report_date"] = self.info["historical_date"].replace("/","-")
+            else:
+                dataframe["report_date"] = self.actual_date.replace("/","-")
 
         print(dataframe.shape, "*********")
         dataframe=dataframe.astype(str)
