@@ -121,10 +121,12 @@ class CleanProcess():
 
         dataframe = dataframe.rename(columns=columns_rename)
         dataframe = dataframe[select_columns]
-        if "historical_date" in self.info.keys() and self.info["historical_date"] != "":
-            dataframe["report_date"] = self.info["historical_date"].replace("/","-")
-        else:
-            dataframe["report_date"] = self.actual_date.replace("/","-")
+
+        if self.info.get('historical'):
+            if "historical_date" in self.info.keys() and self.info["historical_date"] != "":
+                dataframe["report_date"] = self.info["historical_date"].replace("/","-")
+            else:
+                dataframe["report_date"] = self.actual_date.replace("/","-")
 
         print(dataframe.shape, "*********")
         dataframe=dataframe.astype(str)
@@ -144,8 +146,12 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     name_file = os.environ.get("CONFIG_FILE_NAME")
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
     work_name = os.environ.get('WORK_NAME')
     log_container = os.environ.get("LOG_CONTAINER")
     log_file = os.environ.get("LOG_FILE")
