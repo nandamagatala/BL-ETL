@@ -131,6 +131,7 @@ class CleanProcess():
         print(dataframe.shape, "*********")
         dataframe=dataframe.astype(str)
         dataframe=dataframe.replace('nan', np.nan)
+        dataframe = dataframe.applymap(lambda x: x.strip() if isinstance(x, str) else x)
 
         blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
         out_file = self.getFilePath("out")
