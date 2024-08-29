@@ -1,101 +1,50 @@
 # Databricks notebook source
-token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
-repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+# Modo de ambiente de ejecución del flujo
+ENV_MODE = dbutils.widgets.get("ENV_MODE")
 
+# COMMAND ----------
+
+# Credenciales para instalar Library Tools
+token = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-TOKEN")
+repo = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-REPO")
+branch = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-BRANCH")
+
+# COMMAND ----------
+
+# Instalación de librerías necesarias para la ejecución del flujo
 %pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
 %pip install fastparquet
+%pip install azure-storage-file-datalake
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
+# Proceso para importar librerías de Python
 import os
 import sys
-
-from typing import Dict, Any, Optional
 from datetime import datetime
-from pyspark.sql.dataframe import DataFrame
-from pyspark.sql.functions import lit, year, to_date, when, max
-from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType
-from librarytools import GlobalLog
+from typing import Dict, Any, Optional
 
 # COMMAND ----------
 
-class CleanProcess():
-    def __init__(self, dl_connection: str, in_container: str, out_container: str, actual_date: str, globallog: GlobalLog):
-        dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in dl_connection.split(';')) }
-        self.storage_account_name = dl_connection_dict['AccountName']
-        self.storage_account_access_key = dl_connection_dict['AccountKey']
-        self.in_container = in_container
-        self.out_container = out_container
-        self.actual_date = actual_date
-        self.globallog = globallog
+# Proceso para importar funciones de Spark
+from pyspark.sql.dataframe import DataFrame
+from pyspark.sql.functions import lit, year, to_date, when, max
+from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, DateType, LongType
 
-    def configureSpark(self):
-        try:
-            spark.conf.set(
-                f'fs.azure.account.key.{self.storage_account_name}.dfs.core.windows.net',
-                self.storage_account_access_key
-            )
-        except Exception as e:
-            self.globallog.error(
-                f'Error al configurar spark', optExcInfo=sys.exc_info())
-            
-    def extractFiles(self, path: str, file_type: str, schema: str = None, opts: Optional[Dict[str, Any]] = None) -> DataFrame:
-        try:
-            file_path = f'abfss://{self.in_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}'
-            return spark.read.options(**opts).load(file_path, format=file_type, schema=schema)
-        except Exception as e:
-            self.globallog.info(
-                f'Error al obtener los documentos del container {self.in_container}', optExcInfo=sys.exc_info())
-    
-    def dfAddRequiredColumns(self, df: DataFrame, year_column: str) -> DataFrame:
-        try:
-            df = df.select(
-                *[c for c in df.columns],
-                to_date(lit(self.actual_date), 'yyyy/MM/dd').alias('ingest_date'),
-                lit(year(df[year_column])).cast(LongType()).alias('year')
-            )
-            return df
-        except Exception as e:
-            self.globallog.error(
-                f'Error al agregar los campos requeridos', optExcInfo=sys.exc_info()) 
-    
-    def dfChangeColumnNames(self, df: DataFrame, new_column_names: str) -> DataFrame:
-        try:
-            df = df.toDF(*new_column_names)
-            return df
-        except Exception as e:
-            self.globallog.error(
-                f'Error al cambiar los nombres de las columnas', optExcInfo=sys.exc_info()) 
-            
-    def dfLowerColumnNames(self, df: DataFrame) -> DataFrame:
-        try:
-            df = df.toDF(*[c.lower() for c in df.columns])
-            return df
-        except Exception as e:
-            self.globallog.error(
-                f'Error al cambiar los nombres de las columnas a minúscula', optExcInfo=sys.exc_info()) 
-            
-    def dfCastColumns(self, df: DataFrame, columns: Dict[str, Any]) -> DataFrame:
-        try:
-            for key, value in columns.items():
-                df = df.withColumn(key, df[key].cast(value))
-            return df
-        except Exception as e:
-            self.globallog.error(
-                f'Error al castear el dataframe', optExcInfo=sys.exc_info()) 
-    
-    def saveFile(self, df: DataFrame, path: str):
-        try:
-            file_path = f'abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path}/{self.actual_date}/'
-            df.write.parquet(file_path, mode='overwrite')
-        except Exception as e:
-            self.globallog.error(
-                f'Error al guardar {path}', optExcInfo=sys.exc_info())
+# COMMAND ----------
+
+# Proceso para importar librerías de Azure
+from azure.storage.blob import BlobServiceClient
+
+# COMMAND ----------
+
+# Proceso para importar librerías personales
+from librarytools import GlobalLog
+from clean_process import CleanProcess
 
 # COMMAND ----------
 
@@ -610,109 +559,124 @@ schema = StructType([
 
 # COMMAND ----------
 
-def transformData():
-    path = os.environ.get('BLOB_BASE_SPINS_WRK_AGG')
-    path = "spins/SPINS_WRK_AGG"
-    ENV_MODE = dbutils.widgets.get("ENV_MODE")
-    dl_connection = dbutils.secrets.get(scope=ENV_MODE, key='DLBELIVDATA-CONNECTION')
-    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    log_container = os.environ.get('LOG_CONTAINER')
-    log_file = os.environ.get('LOG_FILE')
-    
-    actual_date = datetime.today().strftime('%Y/%m/%d')
-
-    log = GlobalLog(None, 'Spins Wrk Agg', dl_connection, log_container, log_file, out_container, in_container)
-
-    clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
-
-    log.info('Inicio de Procesamiento Spins Wrk Agg', ignore=False)
-    
-    #Se configura spark
-    clean_process.configureSpark()
-
-    #Se extrae, procesa y guarda Spins Wrk Agg
-    df = clean_process.extractFiles(path, 'csv', schema, {
-        'header': True,
-        'dateFormat': 'M/d/y'
-    })
-
-    if (df):
-
-        # Se eliminan las columnas 'Product Universe'
-        df = df.drop('Product Universe')
-
-        # Se cambian los nombres de todas las columnas
-        df = clean_process.dfChangeColumnNames(df, new_column_names)
-
-        # Se agregan las columnas calculadas (data_source, product_universe)
-        df = df.select(
-            lit('SPINS').alias('data_source'),
-            when(df.positioning_group == 'NATURAL POSITIONING GROUP', 'NPI')
-            .when(df.positioning_group == 'SPECIALTY & WELLNESS POSITIONING GROUP', 'HWI')
-            .otherwise('TPL').alias('product_universe'),
-            *[c for c in df.columns]
-        )
-
-        df = clean_process.dfAddRequiredColumns(df, 'latest_week')
-
-        # Lectura de la última fecha almacenada por Spins
-        with open("last-date.txt", "r") as file:
-            last_date = str(file.read())
-
-        # Datos y columnas para un dataframe temporal para obtener la última fecha registrada
-        data = [(last_date,)]
-        columns = ["date_string"]
-
-        # Dataframe temporal para obtener la última fecha registrada
-        temp_df = spark.createDataFrame(data, columns)
-        temp_df = temp_df.withColumn("date", to_date(temp_df["date_string"], "yyyy-MM-dd"))
-
-        # Data recolectada del dataframe temporal
-        collected_data = temp_df.collect()
-
-        # Accede al valor de la columna 'date' en la primera fila
-        last_date = collected_data[0]["date"]
-
-        # Fecha máxima obtenida del dataframe
-        max_period_ending = df.agg(max("latest_week").alias("max_period_ending")).collect()[0]["max_period_ending"]
-
-        # Si se encuentran fechas nuevas
-        if (max_period_ending >= last_date):
-
-            # Escritura de la nueva fecha registrada
-            with open("last-date.txt", "w") as file:
-                file.write(str(max_period_ending))
-
-            # Almacenamiento del nuevo archivo
-            clean_process.saveFile(df, path)
-            print("Se guarda un nuevo dataset con fecha", max_period_ending)
-
-        else:
-
-            print("No se encontraron registros nuevos")
-
-            # blob_service_client = BlobServiceClient.from_connection_string(dl_connection)
-            # print("blob_service_client", blob_service_client)
-
-            # container_client = blob_service_client.get_container_client(in_container)
-            # print("container_client", container_client)
-
-            # blobs_path = f"{path}{actual_date}"
-            # blobs = container_client.list_blobs(name_starts_with=blobs_path)
-            # print("blobs en path", blobs_path, blobs)
-
-            # for blob in blobs:
-            #     blob_client = container_client.get_blob_client(blob)
-            #     blob_client.delete_blob()
-            #     print("blob.name", blob.name, "eliminado")
-    else:
-        msg = f'No hay ningún archivo en {in_container} para guardar en {out_container}'
-        print(msg)
-        log.info(msg, ignore=False)
-
-    log.info('Fin de Procesamiento Spins Wrk Agg', ignore=False)
+# Path a utilizar para la extracción de zona de crudos
+path = os.environ.get("BLOB_BASE_SPINS_WRK_AGG")
+path = "spins/SPINS_WRK_AGG/"
 
 # COMMAND ----------
 
-transformData()
+# Variables de entorno necesarias para la limpieza de archivos
+dl_connection = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-CONNECTION")
+in_container = os.environ.get("CRUDOS_CONTAINER_NAME")
+out_container = os.environ.get("PROCESADOS_CONTAINER_NAME")
+log_container = os.environ.get("LOG_CONTAINER")
+log_file = os.environ.get("LOG_FILE")
+
+# COMMAND ----------
+
+# Fecha de hoy en formato de string
+actual_date = datetime.today().strftime("%Y/%m/%d")
+
+# COMMAND ----------
+
+# Instancia de GlobalLog para escribir logs de la ejecución del flujo
+log = GlobalLog(None, "Spins Wrk Agg", dl_connection, log_container, log_file, out_container, in_container)
+
+# COMMAND ----------
+
+# Instancia de CleanProcess para utilizar las funciones de limpieza necesarias
+clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
+
+# COMMAND ----------
+
+# Log del Inicio de Procesamiento Spins Wrk Agg
+log.info("Inicio de Procesamiento Spins Wrk Agg", ignore=False)
+
+# COMMAND ----------
+
+# Configuración de Spark para realizar el proceso
+clean_process.configureSpark(spark)
+
+# COMMAND ----------
+
+# Extracción de nuevos archivos de Spins
+df = clean_process.extractFiles(
+    path,
+    "csv",
+    spark,
+    schema,
+    {
+        "header": True,
+        "dateFormat": "M/d/y",
+    }
+)
+
+# COMMAND ----------
+
+# Verificación de la existencia de datos nuevos
+if (df):
+
+    # Se eliminan las columnas "Product Universe"
+    df = df.drop("Product Universe")
+
+    # Se cambian los nombres de todas las columnas
+    df = clean_process.dfChangeColumnNames(df, new_column_names)
+
+    # Se agregan las columnas calculadas (data_source, product_universe)
+    df = df.select(
+        lit("SPINS").alias("data_source"),
+        when(df.positioning_group == "NATURAL POSITIONING GROUP", "NPI")
+        .when(df.positioning_group == "SPECIALTY & WELLNESS POSITIONING GROUP", "HWI")
+        .otherwise("TPL").alias("product_universe"),
+        *[c for c in df.columns]
+    )
+
+    # Agregación de la columna latest_week
+    df = clean_process.dfAddRequiredColumns(df, "latest_week")
+
+    # Lectura de la última fecha almacenada por Spins
+    with open("last-date.txt", "r") as file:
+        last_date = str(file.read())
+
+    # Datos y columnas para un dataframe temporal para obtener la última fecha registrada
+    data = [(last_date,)]
+    columns = ["date_string"]
+
+    # Dataframe temporal para obtener la última fecha registrada
+    temp_df = spark.createDataFrame(data, columns)
+    temp_df = temp_df.withColumn("date", to_date(temp_df["date_string"], "yyyy-MM-dd"))
+
+    # Data recolectada del dataframe temporal
+    collected_data = temp_df.collect()
+
+    # Accede al valor de la columna 'date' en la primera fila
+    last_date = collected_data[0]["date"]
+
+    # Fecha máxima obtenida del dataframe
+    max_period_ending = df.agg(max("latest_week").alias("max_period_ending")).collect()[0]["max_period_ending"]
+
+    # Si se encuentran fechas nuevas
+    if (max_period_ending >= last_date):
+
+        # Escritura de la nueva fecha registrada
+        with open("last-date.txt", "w") as file:
+            file.write(str(max_period_ending))
+
+        # Almacenamiento del nuevo archivo
+        clean_process.saveFile(df, path)
+        print("Se guarda un nuevo dataset con fecha", max_period_ending)
+
+    # Caso en el que no se encuentren registros nuevos
+    else:
+        print("No se encontraron registros nuevos")
+
+# Caso en el que no hayan archivos nuevos
+else:
+    msg = f"No hay ningún archivo en {in_container} para guardar en {out_container}"
+    print(msg)
+    log.info(msg, ignore=False)
+
+# COMMAND ----------
+
+# Log del Fin de Procesamiento Spins Wrk Agg
+log.info("Fin de Procesamiento Spins Wrk Agg", ignore=False)
