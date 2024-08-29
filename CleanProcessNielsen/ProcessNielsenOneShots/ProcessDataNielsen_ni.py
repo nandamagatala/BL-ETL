@@ -27,10 +27,8 @@ from sys import getsizeof
 from azure.storage.blob import BlobClient, BlobServiceClient
 
 from librarytools import GlobalLog
-
-# COMMAND ----------
-
-min_date = ""
+# not limit of columns
+pd.set_option('display.max_columns', None)
 
 # COMMAND ----------
 
@@ -59,71 +57,93 @@ class CleanProcess():
     def getYear(self, row_raw):
         return row_raw['period'].year
 
-    def getPerTag(self,row_raw):
-        period = row_raw['period']
+    def formatDate(self, row_raw):
+        per_tag = row_raw['per_tag']
+        date = per_tag.split('.')[0].split('-')
         months = {
-            "1":"ENERO",
-            "2":"FEBRERO",
-            "3":"MARZO",
-            "4":"ABRIL",
-            "5":"MAYO",
-            "6":"JUNIO",
-            "7":"JULIO",
-            "8":"AGOSTO",
-            "9":"SEPTIEMBRE",
-            "10":"OCTUBRE",
-            "11":"NOVIEMBRE",
-            "12":"DICIEMBRE",
+            "ene":"ENERO",
+            "feb":"FEBRERO",
+            "mar":"MARZO",
+            "abr":"ABRIL",
+            "may":"MAYO",
+            "jun":"JUNIO",
+            "jul":"JULIO",
+            "ago":"AGOSTO",
+            "sep":"SEPTIEMBRE",
+            "oct":"OCTUBRE",
+            "nov":"NOVIEMBRE",
+            "dic":"DICIEMBRE",
         }
-        return f"{months[str(period.month)]} {period.year}"
+        return f'{months[date[0]]} 20{date[1]}'
+
+    def getDate(self, row_raw):
+        per_tag = row_raw['per_tag']
+        date = per_tag.split(" ")
+        months = {
+            "ENERO": "1",
+            "FEBRERO": "2",
+            "MARZO": "3",
+            "ABRIL": "4",
+            "MAYO": "5",
+            "JUNIO": "6",
+            "JULIO": "7",
+            "AGOSTO": "8",
+            "SEPTIEMBRE": "9",
+            "OCTUBRE": "10",
+            "NOVIEMBRE": "11",
+            "DICIEMBRE": "12",
+        }
+        return pd.to_datetime(date[1] + '/' + months[date[0]] + '/1')
 
     def processData(self):
-        global min_date
         try:
-            df = pd.read_excel(self.file,skiprows=2,usecols=range(2,14))
-            del df['Regular/Light']
-            del df['País / Región']
-            del df['Segmento']
+            self.file.seek(0)
+            df = pd.read_csv(self.file,sep=',',dtype=str)
+            del df['LIGHT/REGULAR']
             columns = {
-                'Categoría':'segment',
-                'Fabricante':'producer',
-                'Marca':'brand',
-                'Sabor_N':'flavor',
-                'Contenido':'size',
-                'Envase':'container',
-                'Periodo':'period',
-                'KPI':'kpi',
-                'Valor':'value',
+                'MERCADO':'mkt_tag',
+                'SEGMENTO-5':'segment',
+                'FABRICANTE':'producer',
+                'MARCA':'brand',
+                'SUBMARCA':'sub_brand',
+                'ENVASE + ENVASES 2':'container',
+                'TAMANO-29':'size',
+                'VARIABLE':'kpi',
             }
             df = df.rename(columns=columns)
-            
-            df['period'] = df['period'].astype(str)
-            df['period'] = df['period'].replace('-','/',regex=True)
-            df['period'] = pd.to_datetime(df['period'])
+            df = df.drop(['RY JULIO 2023', 'RY JULIO 2024'], axis=1)
 
-            df['per_tag'] = df.apply(self.getPerTag, axis=1, result_type='expand').transpose().values
-            df['geographical_base'] = "one shot ni"
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
+            columns_temp = list(df.columns)
+
+            df = pd.melt(df, id_vars=columns_temp[:8],value_vars=columns_temp[8:],var_name='per_tag',value_name='value')
+            df['per_tag'] = df.apply(self.formatDate, axis=1, result_type='expand').transpose().values
+            df['period'] = df.apply(self.getDate, axis=1, result_type='expand').transpose().values
+
+            df['ingest_date'] = pd.to_datetime("2024-08-26")
+
             df['year'] = df.apply(self.getYear, axis=1, result_type='expand').transpose().values
             df['hier_num'] = 1
-            df['hier_level_num'] = 9
-            df['mkt_tag'] = 'T. NICARAGUA AUTOS + TRADIC.'
+            df['hier_level_num'] = 6
             df['base'] = 'jugos_nectares'
-            df['report_date'] = pd.to_datetime(dbutils.widgets.get("report_date"))
             df['source_name'] = 'beliv'
+            df['geographical_base'] = "one shot ni"
+            df['report_date'] = pd.to_datetime("2024-08-22")
 
             df['segment'] = df['segment'].str.upper()
             df['producer'] = df['producer'].str.upper()
             df['brand'] = df['brand'].str.upper()
             df['kpi'] = df['kpi'].str.upper()
 
-            min_date = str(df['period'].min()).split(" ")[0].replace("-","/")
+            print(df)
+            print("*"*50)
+            print("*"*50)
+            print("*"*50)
 
             self.df = pd.concat([
                 self.df,
                 df,
             ], ignore_index=True)
-            
+
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
 
             # Process to save data in zona-procesados
@@ -131,7 +151,7 @@ class CleanProcess():
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/NIELSEN_NI_JUGO.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
-            
+
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar Nielsen one shot ni jugo', optExcInfo=sys.exc_info())
@@ -140,16 +160,18 @@ class CleanProcess():
 
 def transformData():
     path = os.environ.get('BLOB_BASE_NIELSEN_NI_JUGO_BELIV')
-    dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
-    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    path = "nielsen/one_shot_ni/jugos/"
+    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
+    in_container =os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container =os.environ.get('PROCESADOS_CONTAINER_NAME') 
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = f'{str(date.today().year)}/{str(date.today().month):0>2}/{str(date.today().day):0>2}'
-    path_file = in_container + '/' + path + actual_date + '/data.xlsx'
+    actual_date = "2024/08/22"
+    path_file = in_container + '/' + path + actual_date + '/data.csv'
     print('path', path_file)
     log = GlobalLog('Nielsen one shot ni jugo', 'Nielsen one shot ni jugo', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen one shot ni jugo')
-    
+
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento Nielsen one shot ni jugo', ignore=False)
@@ -160,4 +182,3 @@ def transformData():
 # COMMAND ----------
 
 transformData()
-dbutils.notebook.exit(json.dumps({"period":min_date}))

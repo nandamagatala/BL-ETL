@@ -1144,8 +1144,7 @@ for file in lista:
     fechaPath=pd.to_datetime(file.replace(settings.islena,'')[:10])
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    f_column = lecture.columns[0]
-    lecture.rename(columns={f_column:"distributor"},inplace=True)
+    lecture.drop(lecture.columns[0],axis=1,inplace=True)
     df_nocbc = main(file,lecture,fechaPath)
     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 

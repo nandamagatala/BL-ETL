@@ -13,15 +13,8 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from pyspark.sql.types import StructType, StructField, StringType, FloatType, DateType, LongType
-from pyspark.sql.functions import lit, year, to_date, regexp_replace,col,when
-from pyspark.sql.dataframe import DataFrame
-from typing import Dict, Any, Optional
-from datetime import datetime,date
 import pandas as pd
 import numpy as np
-import fsspec
-import sys
 import os
 # Variables
 from azureconnection import AzureConnection

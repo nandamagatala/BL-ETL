@@ -19,7 +19,7 @@ import warnings
 import pytz
 import os
 ##
-from pyspark.sql.types import StructType,StructField,StringType,IntegerType,FloatType,DateType,LongType,BooleanType,TimestampType
+from pyspark.sql.types import StructType,StructField,StringType,IntegerType,FloatType,DateType,BooleanType,TimestampType
 from pyspark.sql.functions import lower,trim,col,lit,split,upper,when
 from delta.tables import DeltaTable
 from pyspark.sql.window import Window
