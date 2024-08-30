@@ -31,10 +31,12 @@ warnings.simplefilter("ignore")
 # COMMAND ----------
 
 class Settings():
+    _env_mode = dbutils.widgets.get('ENV_MODE')
     # STORAGE CLOUD
-    DLBELIVDATA_NAME            =os.environ.get('DLBELIVDATA_NAME')
-    DLBELIVDATA_KEY_CONNECTION  =os.environ.get('DLBELIVDATA_KEY_CONNECTION')
-    DLBELIVDATA_CONNECTION      =os.environ.get('DLBELIVDATA_CONNECTION')
+    DLBELIVDATA_CONNECTION = dbutils.secrets.get(scope=_env_mode, key='DLBELIVDATA-CONNECTION')
+    _dl_connection_dict = { key: value for key, value in (pair.split('=', 1) for pair in DLBELIVDATA_CONNECTION.split(';')) }
+    DLBELIVDATA_NAME = _dl_connection_dict['AccountName']
+    DLBELIVDATA_KEY_CONNECTION = _dl_connection_dict['AccountKey']
     # CONTAINER
     CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')

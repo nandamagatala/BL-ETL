@@ -29,7 +29,8 @@ from azure.storage.blob import BlobServiceClient
 
 # COMMAND ----------
 
-dl_connection = dbutils.secrets.get(scope="kvBelivDataProd", key="DLBELIVDATA-CONNECTION")
+ENV_MODE = dbutils.widgets.get("ENV_MODE")
+dl_connection = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-CONNECTION")
 crudos_container_name = os.environ.get("CRUDOS_CONTAINER_NAME")
 procesados_container_name = os.environ.get("PROCESADOS_CONTAINER_NAME")
 

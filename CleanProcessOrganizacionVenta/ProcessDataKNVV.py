@@ -143,9 +143,10 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
     table_name = os.environ.get('APEX_SAP_TABLE_NAME')
     path_data = os.environ.get('BLOB_BASE_ORGANIZACIONES_VENTAS_BELIV')
-    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection_data = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
