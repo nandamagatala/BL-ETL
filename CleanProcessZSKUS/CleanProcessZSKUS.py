@@ -24,63 +24,33 @@ from datetime import date
 from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from pandas_methods import rename_dataframe_columns
+from azureconnection import AzureConnection
 from pyspark.sql.functions import col,when,row_number
 from pyspark.sql import Window
 
 # COMMAND ----------
 
-class CleanProcess():
-    def __init__(self,  path_data, dl_connection, in_container, out_container, actual_date, globallog):
-        self.path_data = path_data
-        self.dl_connection = dl_connection
-        self.in_container = in_container
-        self.out_container = out_container
-        self.actual_date = actual_date
-        self.globallog = globallog
-
-    def processData(self,dataframe):
-        try:
-            df_raw = dataframe
-            
-            columns = {
-                "MANDT":"mandt",
-                "MATNR":"sku_code",
-                "CONV_8_ONZAS":"conv_8_oz",
-                "CONV_CAJ_CONSO":"conv_conso_box",
-                "CONV_HECTO_LITRO":"conv_hecto_l",
-                "CONV_A_BOTELLAS":"conv_bottle",
-                "PROPIEDAD":"property",
-            }
-            
-            df = df_raw.rename(columns=columns)
-
-            return df
-                       
-        except Exception as e:
-            self.globallog.error(
-                f'Error al procesar catálogo ZSKUS', optExcInfo=sys.exc_info())
-            
-    def saveCatalog(self, dataframe,path_data):
-
-        try:
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
-            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
-
-            with fsspec.open("memory://temp.parquet", 'rb') as file:
-                    df_parquet = file.read()
-                    #blob_client.upload_blob(df_parquet, overwrite=True)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_ZSKUS.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
-        except Exception as e:
-            self.globallog.error(
-                f'Error al procesar catálogo ZSKUS', optExcInfo=sys.exc_info())
+column_names = {
+    "MANDT":["mandt",str],
+    "MATNR":["sku_code", str],
+    "CONV_8_ONZAS":["conv_8_oz",float],
+    "CONV_CAJ_CONSO":["conv_conso_box",float],
+    "CONV_HECTO_LITRO":["conv_hecto_l", float],
+    "CONV_A_BOTELLAS":["conv_bottle", float],
+    "PROPIEDAD":["property", str]
+}
 
 # COMMAND ----------
 
 def transformData():
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+
     path_data = os.environ.get('BLOB_BASE_CATALOGO_ZSKUS_BELIV')
-    env_mode = dbutils.widgets.get('ENV_MODE')
+    table_name = os.environ.get('ZSKUS_TABLE')
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -89,19 +59,21 @@ def transformData():
     actual_date = datetime.today().strftime('%Y/%m/%d')
     log = GlobalLog('CATALOGO_ZSKUS.parquet', 'Catálogo ZSKUS', dl_connection, log_container, log_file, out_container, in_container)
 
-    clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
+    azureConnect = AzureConnection(dl_connection)
 
     log.info('Inicio de Procesamiento catálogo ZSKUS', ignore=False)
 
-    df_zskus = spark.sql("""SELECT MANDT,MATNR,CONV_8_ONZAS,CONV_CAJ_CONSO,CONV_HECTO_LITRO,
-                            CONV_A_BOTELLAS,PROPIEDAD FROM bw_migracion_prd.bronze.tbl_sd_zskus""")    
-    df_zskus = df_zskus.toPandas()   
+    df_zskus = spark.sql(f"""SELECT MANDT,MATNR,CONV_8_ONZAS,CONV_CAJ_CONSO,CONV_HECTO_LITRO,
+                            CONV_A_BOTELLAS,PROPIEDAD FROM {table_name}""")    
+    df_zskus = df_zskus.toPandas()
 
-    df = clean_process.processData(df_zskus)
+    # Rename and cast the columns in the DataFrame
+    df = rename_dataframe_columns(df_zskus, column_names)
     print(df)
 
     # Almacenamiento de información final
-    clean_process.saveCatalog(df,path_data)
+    full_path = f'{path_data}{actual_date}/CATALOGO_ZSKUS'            
+    azureConnect.upload_dataframe(df, out_container, full_path)    
     log.info('Fin de Procesamiento catálogo ZSKUS', ignore=False)
 
 # COMMAND ----------
