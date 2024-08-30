@@ -81,8 +81,12 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+        
     path = os.environ.get('BLOB_BASE_BIG_EASY_CATEGORIZACION_BELIV')
-    env_mode = dbutils.widgets.get('ENV_MODE')
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
