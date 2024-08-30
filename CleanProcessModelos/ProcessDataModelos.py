@@ -103,7 +103,7 @@ class CleanProcess():
             # Rename and cast the columns in the DataFrame
             df = rename_dataframe_columns(df, columns_to_rename)
 
-            full_path = f'{self.paht}{self.actual_date}/MODELOS'            
+            full_path = f'{self.path}{self.actual_date}/MODELOS'            
             azureConnect.upload_dataframe(df, self.out_container, full_path)            
         except Exception as e:
             print(sys.exc_info())
