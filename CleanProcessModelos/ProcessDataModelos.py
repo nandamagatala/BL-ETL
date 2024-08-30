@@ -24,8 +24,51 @@ from datetime import date
 from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from pandas_methods import rename_dataframe_columns
+from azureconnection import AzureConnection
 from pyspark.sql.functions import col,when,row_number
 from pyspark.sql import Window
+
+# COMMAND ----------
+
+# List of columns to read from the Excel file
+selected_columns = [
+    'IDMODELO', 'SOC_BELIV', 'Soc_GL_VENTA', 'Soc_GL_COSTO', 'CTA_VOL', 
+    'CTA_VOL8', 'CTA_VENTA', 'CTA_COSTO', 'REGRESA', 'TIPOPRODUCTO', 
+    'MODELO', 'M. Operativo', 'M. Negocio', 'Kit?', 'IDBPC', 'Días Piso', 
+    '% Costo', '% Precio', 'Código por cobrar', 'Código por pagar', 
+    'Código Sap', 'SKU', 'Cobro Model', 'Sourcing'
+]
+
+# COMMAND ----------
+
+# Dictionary to rename the columns
+columns_to_rename = {
+    'IDMODELO': ['id_model',str],
+    'SOC_BELIV': ['soc_beliv', str],
+    'Soc_GL_VENTA': ['soc_gl_sale',str],
+    'Soc_GL_COSTO': ['soc_gl_cost',str],
+    'CTA_VOL': ['acc_vol_cjf',str],
+    'CTA_VOL8': ['acc_vol_8onz',str],
+    'CTA_VENTA': ['acc_sale',str],
+    'CTA_COSTO': ['acc_cost', str],
+    'REGRESA': ['return',str],
+    'TIPOPRODUCTO': ['sku_type',str],
+    'MODELO': ['model',str],
+    'M. Operativo': ['operating_model',str],
+    'M. Negocio': ['business_model',str],
+    'Kit?': ['is_kit', str],
+    'IDBPC': ['id_bpc',str],
+    'Días Piso': ['stock_days', str],
+    '% Costo': ['percentage_cost', str],
+    '% Precio': ['percentage_price', str],
+    'Código por cobrar': ['unique_code_financial',str],
+    'Código por pagar': ['vendor_code', str],
+    'Código Sap': ['client_code_custom',str],
+    'SKU': ['sku_code', str],
+    'Cobro Model': ['payment_model', str],
+    'Sourcing': ['sourcing',str]
+}
 
 # COMMAND ----------
 
@@ -52,73 +95,16 @@ class CleanProcess():
                 f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
 
     def processData(self):
-        try:    
-             # List of columns to read from the Excel file
-            selected_columns = [
-                'IDMODELO', 'SOC_BELIV', 'Soc_GL_VENTA', 'Soc_GL_COSTO', 'CTA_VOL', 
-                'CTA_VOL8', 'CTA_VENTA', 'CTA_COSTO', 'REGRESA', 'TIPOPRODUCTO', 
-                'MODELO', 'M. Operativo', 'M. Negocio', 'Kit?', 'IDBPC', 'Días Piso', 
-                '% Costo', '% Precio', 'Código por cobrar', 'Código por pagar', 
-                'Código Sap', 'SKU', 'Cobro Model', 'Sourcing'
-            ]
-
+        try:
+            azureConnect = AzureConnection(self.dl_connection)
             # Read the Excel file and select only the specified columns
             df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols=selected_columns, engine='openpyxl')
-            
-            # Dictionary to rename the columns
-            columns_to_rename = {
-                'IDMODELO': 'id_model',
-                'SOC_BELIV': 'soc_beliv',
-                'Soc_GL_VENTA': 'soc_gl_sale',
-                'Soc_GL_COSTO': 'soc_gl_cost',
-                'CTA_VOL': 'acc_vol_cjf',
-                'CTA_VOL8': 'acc_vol_8onz',
-                'CTA_VENTA': 'acc_sale',
-                'CTA_COSTO': 'acc_cost',
-                'REGRESA': 'return',
-                'TIPOPRODUCTO': 'sku_type',
-                'MODELO': 'model',
-                'M. Operativo': 'operating_model',
-                'M. Negocio': 'business_model',
-                'Kit?': 'is_kit',
-                'IDBPC': 'id_bpc',
-                'Días Piso': 'stock_days',
-                '% Costo': 'percentage_cost',
-                '% Precio': 'percentage_price',
-                'Código por cobrar': 'unique_code_financial',
-                'Código por pagar': 'vendor_code',
-                'Código Sap': 'client_code_custom',
-                'SKU': 'sku_code',
-                'Cobro Model': 'payment_model',
-                'Sourcing': 'sourcing'
-            }
 
-            # Rename the columns in the DataFrame
-            df = df.rename(columns=columns_to_rename)
-            df["id_model"] = df["id_model"].astype(str)
-            df["acc_vol_cjf"] = df["acc_vol_cjf"].astype(str)
-            df["acc_vol_8onz"] = df["acc_vol_8onz"].astype(str)
-            df["acc_sale"] = df["acc_sale"].astype(str)
-            df["acc_cost"] = df["acc_cost"].astype(str)
-            df["is_kit"] = df["is_kit"].astype(str)
-            df["stock_days"] = df["stock_days"].astype(str)
-            df["percentage_cost"] = df["percentage_cost"].astype(str)
-            df["percentage_price"] = df["percentage_price"].astype(str)
-            df["vendor_code"] = df["vendor_code"].astype(str)
-            df["sku_code"] = df["sku_code"].astype(str)
-            df["payment_model"] = df["payment_model"].astype(str)
-            
-        
+            # Rename and cast the columns in the DataFrame
+            df = rename_dataframe_columns(df, columns_to_rename)
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
-            df.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
-
-            with fsspec.open("memory://temp.parquet", 'rb') as file:
-                    df_parquet = file.read()
-                    #blob_client.upload_blob(df_parquet, overwrite=True)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/MODELOS.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
+            full_path = f'{self.paht}{self.actual_date}/MODELOS'            
+            azureConnect.upload_dataframe(df, self.out_container, full_path)            
         except Exception as e:
             print(sys.exc_info())
             self.globallog.error(
@@ -148,7 +134,3 @@ def transformData():
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-
