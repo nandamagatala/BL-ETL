@@ -28,6 +28,7 @@ import json
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from azureconnection import AzureConnection
 
 # COMMAND ----------
 
@@ -70,15 +71,9 @@ class CleanProcess():
             df['family_description'] = df['family_description'].astype(str)
             df['subfamily_description'] = df['subfamily_description'].astype(str)
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
-            df.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
-
-            with fsspec.open("memory://temp.parquet", 'rb') as file:
-                    df_parquet = file.read()
-                    #blob_client.upload_blob(df_parquet, overwrite=True)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/BIG_EASY.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
+            azureConnect = AzureConnection(self.dl_connection)
+            full_path = f'{self.path}{self.actual_date}/BIG_EASY'            
+            azureConnect.upload_dataframe(df, out_container, full_path)
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar Big Easy', optExcInfo=sys.exc_info())
@@ -86,8 +81,12 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+        
     path = os.environ.get('BLOB_BASE_BIG_EASY_CATEGORIZACION_BELIV')
-    env_mode = dbutils.widgets.get('ENV_MODE')
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -107,7 +106,3 @@ def transformData():
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-

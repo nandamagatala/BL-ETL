@@ -1,8 +1,13 @@
 # Databricks notebook source
+# Modo de ambiente de ejecución del notebook
+ENV_MODE = dbutils.widgets.get("ENV_MODE")
+
+# COMMAND ----------
+
 # Secrets necesarios para la instalación de librerías
-token = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-TOKEN")
-repo = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-REPO")
-branch = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-BRANCH")
+token = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-TOKEN")
+repo = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-REPO")
+branch = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-BRANCH")
 
 # COMMAND ----------
 
@@ -32,6 +37,7 @@ from azure.storage.blob import BlobServiceClient
 # Módulos necesarios para el procedimiento
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
+from pandas_methods import rename_dataframe_columns
 
 # COMMAND ----------
 
@@ -43,7 +49,6 @@ pd.set_option("display.max_columns", None)
 
 # Clase Settings con las configuraciones del procedimiento
 class Settings():
-    ENV_MODE = dbutils.widgets.get("ENV_MODE")
     DLBELIVDATA_NAME = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-NAME")
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-KEY-CONNECTION")
     DLBELIVDATA_CONNECTION = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-CONNECTION")
@@ -132,33 +137,6 @@ diccionario_dichter = {
     "tipo venta": ["sales_type", str],
     "hectolitros": ["hectoliters", float],
 }
-
-# COMMAND ----------
-
-# Función que renombra las columnas del dataframe
-def rename_dataframe_columns(df):
-
-    # Limpieza de los nombres de las columnas
-    df.columns = df.columns.str.lower().str.strip().str.replace("\xa0", " ")
-
-    # Conversión de la columna a str para poder reemplazar
-    if ("conversión" in df.columns.to_list()):
-        df["conversion"] = df["conversión"].astype(str)
-        df["conversion"] = df["conversión"].apply(lambda item: str(item).replace(",", "."))
-
-    # Iteración sobre las columnas del dataframe
-    for column in df.columns.to_list():
-
-        # Cambio del nombre de cada columna y casteo del tipo necesario
-        try:
-            new_column_name = diccionario_dichter[column][0]
-            df.rename(columns={column: new_column_name}, inplace=True)
-            df[new_column_name] = df[new_column_name].astype(diccionario_dichter[column][1])
-        except Exception as e:
-            print(f"Error en limpieza de la columna {column}. Descripción del error: {e}")
-
-    # Retorno del dataframe con las columnas renombradas
-    return df
 
 # COMMAND ----------
 
@@ -258,7 +236,7 @@ for file in files:
     # Renombre y limpieza de los nombres de las columnas
     read_dataframe.columns = read_dataframe.columns.str.lower().str.replace("[", "")
     read_dataframe.columns = read_dataframe.columns.str.lower().str.replace("]", "")
-    read_dataframe = rename_dataframe_columns(read_dataframe)
+    read_dataframe = rename_dataframe_columns(read_dataframe, diccionario_dichter)
 
     # Lista con las columnas a eliminar
     columns_to_drop = [
