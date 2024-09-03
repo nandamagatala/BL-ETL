@@ -11,20 +11,19 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from azure.storage.blob import BlobServiceClient
-from datetime import datetime, timedelta
+from datetime import datetime
 import pandas as pd
-import configparser
 import warnings
 import pytz
 import os
 ##
 from pyspark.sql.types import StructType,StructField,StringType,IntegerType,FloatType,DateType,BooleanType,TimestampType
-from pyspark.sql.functions import lower,trim,col,lit,split,upper,when
+from pyspark.sql.functions import lower,col,lit,upper,when
 from delta.tables import DeltaTable
 from pyspark.sql.window import Window
 import pyspark.sql.functions as F
 # Variables
+from spark_methods import type_uniformity,incremental_function_spark
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
 warnings.simplefilter("ignore")
@@ -125,39 +124,6 @@ schema_status = StructType([StructField('source',						StringType(), True),
 
 # COMMAND ----------
 
-def incremental_function(df_historical,df_updates,incremental_columns):
-    df_updates_uniques=df_updates.select(incremental_columns).distinct()
-    df_historical=df_historical.join(df_updates_uniques,incremental_columns,how='left_anti')
-    df_updates=df_updates.select(df_historical.columns)
-    df_historical=df_historical.union(df_updates)
-    return df_historical
-
-def funcion_incremental_spark(df_spark,incremental_columns,table_name):
-    df_spark_uniques=df_spark.select(incremental_columns).distinct()
-    condition = " and ".join([f"t.{col} = s.{col}" for col in incremental_columns])
-    print('condition: ',condition)
-    DeltaTable.forName(spark, table_name).alias("t") \
-              .merge(df_spark_uniques.alias("s"), condition) \
-              .whenMatchedDelete() \
-              .execute()
-
-def uniformidad_tipos(spark_frame,schema,current_date=None):
-    columnas = spark_frame.columns
-    for i in columnas:
-        flag_cast = False
-        for columna_cast in schema:
-            if columna_cast.name==i:
-                spark_frame = spark_frame.withColumn(i, spark_frame[i].cast(columna_cast.dataType))
-                flag_cast = True
-        if flag_cast == False:
-            print('Columna no encontrada', i)
-    if current_date is not None:
-        spark_frame=spark_frame.withColumn("ingest_date", lit(current_date))
-        spark_frame=spark_frame.withColumn("ingest_date", spark_frame["ingest_date"].cast(DateType()))
-    return spark_frame
-
-# COMMAND ----------
-
 Dias=2
 
 # COMMAND ----------
@@ -225,12 +191,12 @@ for file in lista:
 print('Finalización de la lectura de logs')
 df_logs = df_logs.withColumn("zone", lower(col("zone")))
 df_logs = df_logs.withColumn("source", upper(col("source")))
-df_logs = uniformidad_tipos(df_logs,schema)
+df_logs = type_uniformity(df_logs,schema)
 
 # COMMAND ----------
 
 columnas_incrementales=['log_timestamp']
-funcion_incremental_spark(df_logs,columnas_incrementales,settings.LOG_TABLE_PROD)
+incremental_function_spark(df_logs,columnas_incrementales,settings.LOG_TABLE_PROD)
 df_logs.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_PROD)
 
 # COMMAND ----------
@@ -267,8 +233,8 @@ df_sourceFlow=df_sourceFlow.withColumn('ingest_date',F.current_date())
 columnas_incrementales_status=['source']
 columns_list=["source","zona-crudos_log_timestamp","zona-crudos_date_complete","zona-crudos_percentage","zona-procesados_log_timestamp","zona-procesados_date_complete","zona-procesados_percentage","zona-resultados_log_timestamp","zona-resultados_date_complete","zona-resultados_percentage","ingest_date"]
 df_sourceFlow = df_sourceFlow.select(columns_list)
-df_sourceFlow = uniformidad_tipos(df_sourceFlow,schema_status)
-funcion_incremental_spark(df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS_PROD)
+df_sourceFlow = type_uniformity(df_sourceFlow,schema_status)
+incremental_function_spark(df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS_PROD)
 df_sourceFlow.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_STATUS_PROD)
 
 # COMMAND ----------
