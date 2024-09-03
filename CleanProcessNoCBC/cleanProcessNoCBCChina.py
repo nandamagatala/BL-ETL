@@ -23,8 +23,8 @@ import time
 import io
 import os
 # Variables
-from generales import AzureConnection
-from generales import GlobalLog
+from azureconnection import AzureConnection
+from librarytools import GlobalLog
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
@@ -58,13 +58,15 @@ class Settings():
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,
-                    LOG_CONTAINER=settings.LOG_CONTAINER,
-                    LOG_FILE=settings.LOG_FILE,
-                    actual_date=actual_date,
-                    fuente='No CBC China')
+GLOBALLOG = GlobalLog(filename="No CBC China",
+                      fuente='No CBC China',
+                      dl_connection=settings.DLBELIVDATA_CONNECTION,
+                      log_container=settings.LOG_CONTAINER,
+                      log_file=settings.LOG_FILE,
+                      zona='zona-procesados',
+                      origen='zona-crudos')
 
-GLOBALLOG.info(msg='Inicio de procesamiento de No CBC China',ignore=True,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Inicio de procesamiento de No CBC China', ignore=False)
 
 # COMMAND ----------
 
@@ -432,3 +434,7 @@ for file in lista:
             azureConnection.upload_dataframe(df_china,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
         except:
             print("No data correcta")
+
+# COMMAND ----------
+
+GLOBALLOG.info('Fin de procesamiento de No CBC China', ignore=False)

@@ -1,28 +1,26 @@
 # Databricks notebook source
-# MAGIC %pip install azure-storage-blob
-# MAGIC %pip install msoffcrypto-tool
-# MAGIC %pip install openpyxl
-# MAGIC %pip install pandas
-# MAGIC %pip install fsspec
-# MAGIC %pip install xlrd
+token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+
+%pip install azure-storage-blob
+%pip install msoffcrypto-tool
+%pip install fsspec
+%pip install pandas
+%pip install openpyxl
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
-from azure.storage.blob import BlobServiceClient
-from datetime import datetime,timedelta
-from datetime import time as dtime
+from datetime import datetime
 import pandas as pd
 import numpy as np
 import warnings
-import logging
-import fsspec
 import calendar
-import time
-import io
 import os
 # Variables
-from generales import AzureConnection
-from generales import GlobalLog
+from azureconnection import AzureConnection
+from librarytools import GlobalLog
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
@@ -65,13 +63,15 @@ class Settings():
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-GLOBALLOG=GlobalLog(STORAGE_DLBELIVDATA_CONNECTION=settings.DLBELIVDATA_CONNECTION,
-                    LOG_CONTAINER=settings.LOG_CONTAINER,
-                    LOG_FILE=settings.LOG_FILE,
-                    actual_date=actual_date,
-                    fuente='Ventas No CBC')
+GLOBALLOG = GlobalLog(filename="Ventas No CBC",
+                      fuente='Ventas No CBC',
+                      dl_connection=settings.DLBELIVDATA_CONNECTION,
+                      log_container=settings.LOG_CONTAINER,
+                      log_file=settings.LOG_FILE,
+                      zona='zona-procesados',
+                      origen='zona-crudos')
 
-GLOBALLOG.info(msg='Inicio de procesamiento No CBC',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Inicio de procesamiento No CBC', ignore=False)
 
 # COMMAND ----------
 
@@ -1144,8 +1144,7 @@ for file in lista:
     fechaPath=pd.to_datetime(file.replace(settings.islena,'')[:10])
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    f_column = lecture.columns[0]
-    lecture.rename(columns={f_column:"distributor"},inplace=True)
+    lecture.drop(lecture.columns[0],axis=1,inplace=True)
     df_nocbc = main(file,lecture,fechaPath)
     azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
@@ -1261,4 +1260,4 @@ for file in lista:
 
 # COMMAND ----------
 
-GLOBALLOG.info(msg='Fin de procesamiento No CBC',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
+GLOBALLOG.info('Fin de procesamiento No CBC', ignore=False)

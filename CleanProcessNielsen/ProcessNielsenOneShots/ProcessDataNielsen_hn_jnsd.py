@@ -109,7 +109,6 @@ class CleanProcess():
             "NOVIEMBRE": "11",
             "DICIEMBRE": "12",
         }
-
         return pd.to_datetime(date[1] + '/' + months[date[0]] + '/1')
 
     def processData(self):
@@ -180,7 +179,7 @@ class CleanProcess():
 def transformData():
     path = "nielsen/one_shot_hn_jnsd/"#os.environ.get('BLOB_BASE_NIELSEN_HN_JNSD_BELIV')
     dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
-    in_container = "zona-crudos" #os.environ.get('CRUDOS_CONTAINER_NAME')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')

@@ -10,13 +10,9 @@
 from office365.runtime.auth.authentication_context import AuthenticationContext
 from office365.sharepoint.client_context import ClientContext
 from office365.sharepoint.files.file import File
-from azure.storage.blob import BlobClient, BlobServiceClient
 from datetime import date,datetime
 from croniter import croniter
 import pandas as pd
-import logging
-import time
-import sys
 import io
 import os
 

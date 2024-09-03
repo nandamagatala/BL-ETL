@@ -13,14 +13,10 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from typing import Dict, Any, Optional
-from datetime import datetime,date
 import pandas as pd
-import numpy as np
-import fsspec
-import sys
 import os
 # Variables
+from pandas_methods import uniformidad_tipos_pd
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
 pd.set_option('display.max_columns', None)
@@ -105,15 +101,6 @@ diccionario_flavor={
   # Se obtiene
   "Flavor"       :["flavor_dict",str],
 }
-
-def uniformidad_tipos_pd(df,diccionario):
-    for key, value in diccionario.items():
-        df.rename(columns={key: value[0]}, inplace=True)
-        df[value[0]] = df[value[0]].astype(value[1])
-        if value[1] == str:
-          df[value[0]] = df[value[0]].apply(lambda x: x if x != 'nan' else None)
-          df[value[0]] = df[value[0]].str.strip()
-    return df
 
 # COMMAND ----------
 
