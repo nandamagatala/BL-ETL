@@ -196,7 +196,7 @@ df_logs = type_uniformity(df_logs,schema)
 # COMMAND ----------
 
 columnas_incrementales=['log_timestamp']
-incremental_function_spark(df_logs,columnas_incrementales,settings.LOG_TABLE_PROD)
+incremental_function_spark(spark,df_logs,columnas_incrementales,settings.LOG_TABLE_PROD)
 df_logs.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_PROD)
 
 # COMMAND ----------
@@ -234,7 +234,7 @@ columnas_incrementales_status=['source']
 columns_list=["source","zona-crudos_log_timestamp","zona-crudos_date_complete","zona-crudos_percentage","zona-procesados_log_timestamp","zona-procesados_date_complete","zona-procesados_percentage","zona-resultados_log_timestamp","zona-resultados_date_complete","zona-resultados_percentage","ingest_date"]
 df_sourceFlow = df_sourceFlow.select(columns_list)
 df_sourceFlow = type_uniformity(df_sourceFlow,schema_status)
-incremental_function_spark(df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS_PROD)
+incremental_function_spark(spark,df_sourceFlow,columnas_incrementales_status,settings.LOG_TABLE_STATUS_PROD)
 df_sourceFlow.write.format("delta").mode("append").saveAsTable(settings.LOG_TABLE_STATUS_PROD)
 
 # COMMAND ----------
