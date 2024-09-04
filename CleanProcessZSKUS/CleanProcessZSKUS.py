@@ -32,13 +32,13 @@ from pyspark.sql import Window
 # COMMAND ----------
 
 column_names = {
-    "MANDT":["mandt",str],
-    "MATNR":["sku_code", str],
-    "CONV_8_ONZAS":["conv_8_oz",float],
-    "CONV_CAJ_CONSO":["conv_conso_box",float],
-    "CONV_HECTO_LITRO":["conv_hecto_l", float],
-    "CONV_A_BOTELLAS":["conv_bottle", float],
-    "PROPIEDAD":["property", str]
+    'mandt':["mandt",str],
+    'matnr':["sku_code", str],
+    'conv_8_onzas':["conv_8_oz",float],
+    'conv_caj_conso':["conv_conso_box",float],
+    'conv_hecto_litro':["conv_hecto_l", float],
+    'conv_a_botellas':["conv_bottle", float],
+    'propiedad':["property", str]
 }
 
 # COMMAND ----------
@@ -60,6 +60,7 @@ def transformData():
     log = GlobalLog('CATALOGO_ZSKUS.parquet', 'Catálogo ZSKUS', dl_connection, log_container, log_file, out_container, in_container)
 
     azureConnect = AzureConnection(dl_connection)
+    azureConnect.connect()
 
     log.info('Inicio de Procesamiento catálogo ZSKUS', ignore=False)
 
@@ -69,11 +70,11 @@ def transformData():
 
     # Rename and cast the columns in the DataFrame
     df = rename_dataframe_columns(df_zskus, column_names)
-    print(df)
+    print(df.columns)
 
     # Almacenamiento de información final
-    full_path = f'{path_data}{actual_date}/CATALOGO_ZSKUS'            
-    azureConnect.upload_dataframe(df, out_container, full_path)    
+    full_path = f'{path_data}{actual_date}/CATALOGO_ZSKUS'
+    azureConnect.upload_dataframe(df, full_path, out_container)    
     log.info('Fin de Procesamiento catálogo ZSKUS', ignore=False)
 
 # COMMAND ----------
