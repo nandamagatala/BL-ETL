@@ -1,8 +1,13 @@
 # Databricks notebook source
+# Ambiente de ejecución del notebook
+ENV_MODE = "kvBelivDataProd" # dbutils.widgets.get("ENV_MODE")
+
+# COMMAND ----------
+
 # Secrets necesarios para la instalación de librerías
-token = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-TOKEN")
-repo = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-REPO")
-branch = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-BRANCH")
+token = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-TOKEN")
+repo = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-REPO")
+branch = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-BRANCH")
 
 # COMMAND ----------
 
@@ -38,11 +43,6 @@ from librarytools import GlobalLog
 # Desactivar warnings e impresión de datasets máximos de pandas
 warnings.simplefilter("ignore")
 pd.set_option("display.max_columns", None)
-
-# COMMAND ----------
-
-# Ambiente de ejecución del notebook
-ENV_MODE = "kvBelivDataProd" # dbutils.widgets.get("ENV_MODE")
 
 # COMMAND ----------
 
@@ -212,7 +212,10 @@ if (posts is not None):
 if (postmeta is not None):
     columns_to_decode = ["meta_value"]
     for column_to_decode in columns_to_decode:
-        postmeta[column_to_decode] = postmeta[column_to_decode].apply(lambda item: item.encode("latin1").decode("utf-8") if (type(item) == str) else item)
+        try:
+            postmeta[column_to_decode] = postmeta[column_to_decode].apply(lambda item: item.encode("latin1").decode("utf-8") if (type(item) == str) else item)
+        except:
+            continue
 
 # COMMAND ----------
 
