@@ -72,8 +72,10 @@ class CleanProcess():
             df['subfamily_description'] = df['subfamily_description'].astype(str)
 
             azureConnect = AzureConnection(self.dl_connection)
-            full_path = f'{self.path}{self.actual_date}/BIG_EASY'            
-            azureConnect.upload_dataframe(df, out_container, full_path)
+            azureConnect.connect()
+            full_path = f'{self.path}{self.actual_date}/BIG_EASY'
+            print(full_path)
+            azureConnect.upload_dataframe(df, full_path, self.out_container)
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar Big Easy', optExcInfo=sys.exc_info())
@@ -92,6 +94,7 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
+
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file = in_container + '/' + path + actual_date + '/BIG_EASY.xlsx'
     log = GlobalLog('BIG_EASY.xlsx', 'Big Easy Categorizacion', dl_connection, log_container, log_file, out_container, in_container)
