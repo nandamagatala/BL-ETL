@@ -264,6 +264,7 @@ def transformacionSoftDrinks(df, indicador, indicador_comercial):
     df_detallado['value'] = df_detallado['value'].astype(float)
     df_detallado['value'] = df_detallado['value'].replace(np.nan, 0)
     df_detallado['value'] = df_detallado['value'].replace(np.inf, 999999999)
+    df_detallado["value"] = df_detallado["value"].apply(lambda item: item.split(" ")[0] if (len(item.split(" ")) > 1) else item)
     df_detallado = df_detallado.astype(diccionario_soft_drink_detail)
 
     # crear columna de fecha
