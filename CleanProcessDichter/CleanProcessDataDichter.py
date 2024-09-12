@@ -47,21 +47,23 @@ pd.set_option("display.max_columns", None)
 
 # COMMAND ----------
 
-# Clase Settings con las configuraciones del procedimiento
-class Settings():
-    DLBELIVDATA_NAME = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-NAME")
-    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-KEY-CONNECTION")
-    DLBELIVDATA_CONNECTION = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-CONNECTION")
-    CRUDOS_CONTAINER_NAME = os.environ.get("CRUDOS_CONTAINER_NAME")
-    PROCESADOS_CONTAINER_NAME = os.environ.get("PROCESADOS_CONTAINER_NAME")
-    LOG_CONTAINER = os.environ.get("LOG_CONTAINER")
-    LOG_FILE = os.environ.get("LOG_FILE")
-    dichter = "dichter/"
+# Valores obtenidos del key vault de Azure
+dl_name = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-NAME")
+dl_key_connection = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-KEY-CONNECTION")
+dl_connection = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-CONNECTION")
 
 # COMMAND ----------
 
-# Instancia de las configuraciones del procedimiento
-settings = Settings()
+# Variables de entorno necesarias para el notebook
+in_container = os.environ.get("CRUDOS_CONTAINER_NAME")
+out_container = os.environ.get("PROCESADOS_CONTAINER_NAME")
+log_container = os.environ.get("LOG_CONTAINER")
+log_file = os.environ.get("LOG_FILE")
+
+# COMMAND ----------
+
+# Path a zona de crudos de Dichter
+dichter_path = "dichter/"
 
 # COMMAND ----------
 
@@ -69,9 +71,9 @@ settings = Settings()
 global_log = GlobalLog(
     filename="Dichter",
     fuente="Dichter",
-    dl_connection=settings.DLBELIVDATA_CONNECTION,
-    log_container=settings.LOG_CONTAINER,
-    log_file=settings.LOG_FILE,
+    dl_connection=dl_connection,
+    log_container=log_container,
+    log_file=log_file,
     zona="zona-procesados",
     origen="zona-crudos",
 )
@@ -206,7 +208,7 @@ def calculate_lts_and_ml(df):
 
 # Conexión a procesados para cargar a procesados
 try:
-	azure_connection = AzureConnection(settings.DLBELIVDATA_CONNECTION)
+	azure_connection = AzureConnection(dl_connection)
 	azure_connection.connect()
 except Exception as e:
 	global_log.error(msg=f"Error intentando conectar con Azure: {e}", optExcInfo=True)
@@ -217,8 +219,8 @@ except Exception as e:
 days = 7
 files = azure_connection.blobs_from(
     dias=days,
-    container=settings.CRUDOS_CONTAINER_NAME,
-    basePath=settings.dichter,
+    container=in_container,
+    basePath=dichter_path,
     extension="csv",
 )
 
@@ -231,7 +233,7 @@ for file in files:
     print(f"-> Procesando el archivo: {file}")
 
     # Descarga del archivo en formato de dataframe
-    read_dataframe = azure_connection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME, path=file)
+    read_dataframe = azure_connection.download_file_to_dataframe(container=in_container, path=file)
 
     # Renombre y limpieza de los nombres de las columnas
     read_dataframe.columns = read_dataframe.columns.str.lower().str.replace("[", "")
@@ -265,7 +267,7 @@ for file in files:
     df = df.replace("nan", None)
 
     # Subida del archivo limpio y listo para la zona de procesados
-    azure_connection.upload_dataframe(df, file.split(".")[0], settings.PROCESADOS_CONTAINER_NAME)
+    azure_connection.upload_dataframe(df, file.split(".")[0], out_container)
 
 # COMMAND ----------
 

@@ -42,7 +42,7 @@ pd.set_option("display.max_columns", None)
 # COMMAND ----------
 
 # Ambiente sobre el cual ejecutar el notebook
-env_mode = "kvBelivDataProd" # dbutils.widgets.get("ENV_MODE")
+env_mode = dbutils.widgets.get("ENV_MODE")
 
 # COMMAND ----------
 
@@ -94,7 +94,7 @@ except Exception as e:
 # COMMAND ----------
 
 # Días a revisar con la conexión
-days = 15
+days = 7
 
 # COMMAND ----------
 
@@ -114,11 +114,16 @@ if (len(paths) > 0):
 
 # COMMAND ----------
 
+# Cálculo de la fecha del reporte
+report_date = "/".join(file_path.split("/")[-4:-1])
+
+# COMMAND ----------
+
 # Mapeo de renombre de las columnas del dataframe
 column_mapping = {
-    "time": ["time", str],
+    "time": ["period", str],
     "measure": ["measure", str],
-    "product": ["product", str],
+    "product": ["sku_description", str],
     "market": ["market", str],
     "data value": ["sales_pounds", float],
     "category": ["category", str],
@@ -161,9 +166,12 @@ def rename_dataframe_columns(df, mapping):
         except Exception as e:
             print(f"Error en limpieza de la columna {column}. Descripción del error: {e}")
 
+    # Obtención de la columna time_frame que indica cuanto tiempo abarca la carga de datos en la fila
+    df["time_frame"] = df["period"].apply(lambda x: "YEAR" if (x.split(" ")[0] == "MAT") else "4 WEEKS")
+
     # Obtención de la fecha de la columna time
-    df["time"] = df["time"].apply(lambda x: x.split(" ")[-1])
-    df["time"] = pd.to_datetime(df["time"], format="%d/%m/%y")
+    df["period"] = df["period"].apply(lambda x: x.split(" ")[-1])
+    df["period"] = pd.to_datetime(df["period"], format="%d/%m/%y")
 
     # Retorno del dataframe con las columnas renombradas
     return df
@@ -180,7 +188,7 @@ def add_dataframe_columns(df):
     df_sales_pounds = df[df["measure"] == "Sales Pounds"].copy()
 
     # Para obtener los valores de volume, hacemos un pivot
-    df_pivot = df.pivot_table(index=["time", "product"], columns="measure", values="sales_pounds").reset_index()
+    df_pivot = df.pivot_table(index=["period", "sku_description"], columns="measure", values="sales_pounds").reset_index()
 
     # Renombramos la columna "sales_pounds" a "sales_000_pounds" y dividimos entre 1000
     df_sales_pounds["sales_000_pounds"] = df_sales_pounds["sales_pounds"] / 1000
@@ -192,7 +200,7 @@ def add_dataframe_columns(df):
     df_pivot["volume_000_liters"] = df_pivot["Volume"] / 1000
 
     # Nos quedamos solo con las columnas necesarias
-    df = df_sales_pounds.merge(df_pivot[["time", "product", "volume_000_liters"]], on=["time", "product"])
+    df = df_sales_pounds.merge(df_pivot[["period", "sku_description", "volume_000_liters"]], on=["period", "sku_description"])
 
     # Eliminación de la columna de medida, que ya no es necesaria
     df = df.drop("measure", axis=1)
@@ -204,7 +212,7 @@ def add_dataframe_columns(df):
     df["avg_price_pounds"] = np.where(df["sales_000_units"] == 0, 0, df["sales_000_pounds"] / df["sales_000_units"])
 
     # Fecha de creación del reporte y de ingestión de la data
-    df["report_date"] = pd.to_datetime("24/07/24", format="%y/%m/%d")
+    df["report_date"] = pd.to_datetime(datetime.strptime(report_date, '%Y/%m/%d'), format="%y/%m/%d")
     df["ingest_date"] = pd.to_datetime(datetime.today().strftime("%y/%m/%d"), format="%y/%m/%d")
 
     # Retorno del dataframe con las transformaciones finalizadas
