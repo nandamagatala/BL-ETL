@@ -19,16 +19,16 @@ branch = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-BRANCH"
 # Librerías necesarias para el procedimiento
 import pandas as pd
 import warnings
+import zlib
 import io
 import os
-# import zlib
-import zlib
-
-# COMMAND ----------
-
 # Módulos necesarios para el procedimiento
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
+
+# COMMAND ----------
+
+
 
 # COMMAND ----------
 
@@ -79,8 +79,8 @@ global_log = GlobalLog(
 
 # Conexión a procesados para descargar del almacenamiento SFTP
 try:
-	azure_connectionSftp = AzureConnection(settings.DLBELIVDATA_KEY_CONNECTION_SFTP)
-	azure_connectionSftp.connect()
+	azConnectionSftp = AzureConnection(settings.DLBELIVDATA_KEY_CONNECTION_SFTP)
+	azConnectionSftp.connect()
 except Exception as e:
 	global_log.error(msg=f"Error intentando conectar con Azure: {e}", optExcInfo=True)
 
@@ -88,31 +88,26 @@ except Exception as e:
 
 # Conexión a procesados para cargar a procesados
 try:
-    azureConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
-    azureConnection.connect()
+    azConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
+    azConnection.connect()
 except Exception as e:
     global_log.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True)
 
 # COMMAND ----------
 
-# import zlib
-import zlib
-
-# COMMAND ----------
-
 # Días y archivos obtenidos de la zona de crudos
-files = azure_connectionSftp.blobs_from(
+files = azConnectionSftp.blobs_from(
     dias=-1,
     container=settings.SFTP_CONTAINER_NAME,
     basePath=settings.nielsencbc,
-    extension="gz",
+    extension="txt",
 )
 
 # COMMAND ----------
 
-def unzip_to_dataframe(azure_connectionSftp, CONTAINER_NAME, file):
+def unzip_to_dataframe(azConnectionSftp, CONTAINER_NAME, file):
     # Se descarga el 
-    data = azure_connectionSftp.download_in_memory(
+    data = azConnectionSftp.download_in_memory(
         container=CONTAINER_NAME,
         path=file,
     )
@@ -235,19 +230,19 @@ for code in codes:
     for file in files:
         if code[0] in file:
             if "aggregated_data" in file:
-                df_agg = unzip_to_dataframe(azure_connectionSftp, settings.SFTP_CONTAINER_NAME, file)
+                df_agg = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
             elif "characteristics_ref" in file:
-                df_char = unzip_to_dataframe(azure_connectionSftp, settings.SFTP_CONTAINER_NAME, file)
+                df_char = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
             elif "facts_ref" in file:
-                df_fact = unzip_to_dataframe(azure_connectionSftp, settings.SFTP_CONTAINER_NAME, file)
+                df_fact = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
             elif "hierarchies_ref" in file:
-                df_hier = unzip_to_dataframe(azure_connectionSftp, settings.SFTP_CONTAINER_NAME, file)
+                df_hier = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
             elif "market_dim" in file:
-                df_mark = unzip_to_dataframe(azure_connectionSftp, settings.SFTP_CONTAINER_NAME, file)
+                df_mark = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
             elif "period_dim" in file:
-                df_period = unzip_to_dataframe(azure_connectionSftp, settings.SFTP_CONTAINER_NAME, file)
+                df_period = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
             elif "product_dim" in file:
-                df_prod = unzip_to_dataframe(azure_connectionSftp, settings.SFTP_CONTAINER_NAME, file)
+                df_prod = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
         else:
             continue
     df_agg_prod = pd.merge(df_agg,df_prod,how="inner",on="product_id")
@@ -286,7 +281,7 @@ for code in codes:
     path = "nielsen/nielsen_cbc/"+code[1]+"/"+code[1]+"_"+code[0]
     print(path)
     # Carga de los datos en la zona de procesados
-    azureConnection.upload_dataframe(df_agg_prod_mark_period_melt,path,settings.PROCESADOS_CONTAINER_NAME)
+    azConnection.upload_dataframe(df_agg_prod_mark_period_melt,path,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 

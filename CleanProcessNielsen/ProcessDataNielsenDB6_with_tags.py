@@ -1,6 +1,4 @@
 # Databricks notebook source
-import os
-
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
@@ -22,6 +20,7 @@ import pandas as pd
 import fsspec
 import time
 import io
+import os
 import sys
 from librarytools import GlobalLog
 import warnings

@@ -87,17 +87,17 @@ diccionario_segment={
 diccionario_size={
   "size"           :["size",str],
   "container"      :["container",str],
-  "Size"           :["size_dict",str],
-  "Container"      :["container_dict",str],
+  "Size Dict"      :["size_dict",str],
+  "Container Dict" :["container_dict",str],
   "Retornabilidad" :["returnability_dict",str],
   "Occasion"       :["occasion_dict",str],
 }
 
 diccionario_flavor={
   "Main_Segment" :["main_segment_dict",str],
-  "Segment2"     :["segment_dict",str],
-  "Producer3"    :["producer_dict",str],
-  "Brand4"       :["brand_dict",str],
+  "Segment Dict" :["segment_dict",str],
+  "Producer Dict":["producer_dict",str],
+  "Brand Dict"   :["brand_dict",str],
   # Se obtiene
   "Flavor"       :["flavor_dict",str],
 }
@@ -106,12 +106,7 @@ diccionario_flavor={
 
 lista = azureConnection.blobs_from(dias=1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.dictionary_path,extension='xlsx')
 # Archivos a procesar en la lista
-filterFilesCountries=["Dic_Nielsen_GT",
-                      "Dic_Nielsen_SV",
-                      "Diccionario_ecuador",
-                      "Dic_Nielsen_HN",
-                      "Dic_Nielsen_NI",
-                      "Dic_Nielsen_PERU"]
+filterFilesCountries=["DiccionarioConjuntoNielsen"]
 lista = [x for x in lista if any([y in x for y in filterFilesCountries])]
 
 # COMMAND ----------
@@ -177,7 +172,6 @@ for file in lista:
 	lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=2)
 	df_dic_size = pd.concat([df_dic_size,uniformidad_tipos_pd(lecture,diccionario_size)])
 
-df_dic_size = df_dic_size.drop("returnability",axis=1)
 # Columnas a mayusculas
 columns_upper = ["size","container","size_dict","container_dict","returnability_dict","occasion_dict"]
 for col in columns_upper:

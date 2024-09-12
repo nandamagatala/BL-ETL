@@ -17,15 +17,10 @@ import fsspec
 import io
 import os
 import sys
-import time
-import logging
 
-from datetime import date
 from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
-from pyspark.sql.functions import col,when,row_number
-from pyspark.sql import Window
 
 # COMMAND ----------
 
@@ -82,25 +77,28 @@ class CleanProcess():
             
             df = df_raw.rename(columns=columns)
             df['cta_cp'] = df['cta_cp'].astype(str)  # Convert cta_cp to string if it's not already
-
+            # Eliminar duplicados
+            df = df.drop_duplicates()
+            # print of count
+            print(df.shape)
             return df
                        
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar Partidas Individuales Carga', optExcInfo=sys.exc_info())
-    
-            
-    def saveCatalog(self, dataframe):
 
+
+    def saveCatalog(self, dataframe,name):
         try:
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
             dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
 
             with fsspec.open("memory://temp.parquet", 'rb') as file:
                     df_parquet = file.read()
-                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path.lower() + self.actual_date + '/PARTIDAS_INDIVIDUALES_CARGA.parquet'))
+            full_path=self.path + self.actual_date + '/' + name + '.parquet'
+            print(full_path)
+            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=full_path)
             blob_client.upload_blob(df_parquet, overwrite=True)
         except Exception as e:
             self.globallog.error(
@@ -117,36 +115,29 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = datetime.today().strftime('%Y/%m/%d') 
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    actual_date = "2024/09/01"
     log = GlobalLog('PARTIDAS_INDIVIDUALES_CARGA.parquet', 'Partidas Individuales Carga', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Partidas Individuales Carga', ignore=False)
     archivos = clean_process.list_files()
+    archivos = [archivo for archivo in archivos if 'A901' in archivo]
     for index, archivo in enumerate(archivos):
         # if index >= 15:
         #     break
         if archivo.endswith('.xlsx'):
             print(archivo)            
             clean_process.extractFileSharepoint(archivo)
-    
+
     df = clean_process.processData()
-    print(df)
 
     # Almacenamiento de información final
-    clean_process.saveCatalog(df)
+    clean_process.saveCatalog(df,"A901")
 
     log.info('Fin de Procesamiento Sharepoint', ignore=False)
 
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-
-
-# COMMAND ----------
-
-
