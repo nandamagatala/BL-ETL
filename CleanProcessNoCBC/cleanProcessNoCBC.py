@@ -59,6 +59,7 @@ class Settings():
     islena      =f"{DIRECCION_ALMACENAMIENTO}/islena/"
     volio       =f"{DIRECCION_ALMACENAMIENTO}/volio/"
     kasim       =f"{DIRECCION_ALMACENAMIENTO}/kasim/"
+    gepp        =f"{DIRECCION_ALMACENAMIENTO}/gepp/"
 
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
@@ -376,6 +377,16 @@ diccionario_merica={
     'company':['company',str],                          # compay              # Exist
     'original_company':['original_company',str],        # original_company    # Exist
     'DELEGACION':["delegacion", str]                    # delegacion          # Exist
+}
+
+diccionario_gepp ={
+    "DISTRIBUTOR"       : ["distributor",str],
+    "SKU_CODE"          : ["external_sku",str],
+    "SKU_DESCRIPTION"   : ["external_sku_description",str],
+    "SALES_CASES"       : ["sales_cases",float],
+    "SALES_DATE"        : ["sales_date","date"],
+    "company"           : ["company",str],
+    'report_date'       : ['report_date','date']
 }
 
 # COMMAND ----------
@@ -822,6 +833,9 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','ISLEÑA')
                     file=self.agregar_columnas_especifico(file,'company','ISLEÑA')
+                elif nombre_fuente == 'gepp':
+                    file=self.agregar_columnas_especifico(file,'report_date',pathDate)
+                    file=self.agregar_columnas_especifico(file,'company','GEPP')
                 # Una vez realizada la funcion especifica de cada uno
                 # Se renombran las columnas declaradas en el diccionario
                 # Tambien se convierten a los tipos de datos
@@ -922,6 +936,8 @@ def main(filename,df_entrada,fechaPath=None):
             diccionario=diccionario_impadoel_historico
         elif ('historico' not in file_name):
             diccionario=diccionario_transmundi
+    elif sourceOrigin == 'gepp':
+        diccionario=diccionario_gepp
 
     # Se realiza una limpieza pocamente diferente para el diccionario
     limpieza=No_CBC()
@@ -1139,14 +1155,17 @@ for file in lista:
 
 # COMMAND ----------
 
+Dias = 10
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.islena,extension='xlsx')
 for file in lista:
     fechaPath=pd.to_datetime(file.replace(settings.islena,'')[:10])
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    lecture.drop(lecture.columns[0],axis=1,inplace=True)
+    f_column = lecture.columns[0]
+    lecture.rename(columns={f_column:"distributor"},inplace=True)
     df_nocbc = main(file,lecture,fechaPath)
-    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+    print(df_nocbc.dtypes)
+    # azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -1162,6 +1181,21 @@ for file in lista:
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sep=";")
         df_nocbc = main(file,lecture)
         azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### GEPP
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.gepp,extension='xlsx')
+for file in lista:
+    fechaPath=pd.to_datetime(file.replace(settings.gepp,'')[:10])
+    print(f'________   {file}   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df_nocbc = main(file,lecture,fechaPath)
+    azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -1260,4 +1294,4 @@ for file in lista:
 
 # COMMAND ----------
 
-GLOBALLOG.info('Fin de procesamiento No CBC', ignore=False)
+GLOBALLOG.info(msg='Fin de procesamiento No CBC',ignore=False,zonaDestino='zona-procesados',origen='zona-crudos')
