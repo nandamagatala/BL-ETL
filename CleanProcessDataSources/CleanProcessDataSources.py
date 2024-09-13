@@ -105,50 +105,8 @@ dataset_path = files[-1]
 
 # COMMAND ----------
 
-# Creación del cliente de servicio Blob
-blob_service_client = BlobServiceClient.from_connection_string(dl_connection)
-blob_client = blob_service_client.get_blob_client(container=in_container, blob=dataset_path)
-
-# COMMAND ----------
-
-# Descarga el archivo en memoria
-stream_downloader = blob_client.download_blob()
-file_content = stream_downloader.readall()
-
-# COMMAND ----------
-
-# Apertura del archivo Excel desde la memoria
-workbook = openpyxl.load_workbook(filename=BytesIO(file_content))
-
-# COMMAND ----------
-
-# Selección de la hoja activa
-sheet = workbook.active
-
-# COMMAND ----------
-
-# Recorre todas las filas y columnas para extraer valores y enlaces
-data = []
-for row in sheet.iter_rows(min_row=6, min_col=2, values_only=False):
-    row_data = []
-    for cell in row:
-        # Si la celda tiene un hipervínculo
-        if (cell.hyperlink):
-            row_data.append(cell.hyperlink.target)  # Extrae solo el enlace
-        else:
-            row_data.append(cell.value)  # Extrae el valor de la celda si no tiene enlace
-    data.append(row_data)
-
-# COMMAND ----------
-
-# Uso de la primera fila de datos como nombres de columnas
-column_names = data[0]
-data = data[1:]
-
-# COMMAND ----------
-
-# Conversión de la lista de listas en un DataFrame de pandas
-df = pd.DataFrame(data, columns=column_names)
+# Descarga del dataframe desde el blob
+df = azure_connection.download_file_to_dataframe(in_container, dataset_path)
 
 # COMMAND ----------
 
