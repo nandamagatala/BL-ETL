@@ -19,33 +19,27 @@ import numpy as np
 
 from azure.storage.blob import BlobServiceClient, BlobClient
 from librarytools import GlobalLog
+from pyspark.sql.types import LongType, DoubleType
+from pyspark.sql.functions import lit, to_date, year
 from datetime import datetime, date
 
 # COMMAND ----------
 
 class CleanProcess():
     def __init__(self, connection_string_beliv, in_container, out_container, actual_date, globallog):
+        dl_connection_dict = { key: value for key, value in (pair.split("=", 1) for pair in connection_string_beliv.split(";")) }
+        self.storage_account_name = dl_connection_dict["AccountName"]
+        self.storage_account_access_key = dl_connection_dict["AccountKey"]
         self.dl_connection = connection_string_beliv
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
         self.globallog = globallog
-        
-    def extractFile(self, path_file_in, container):
-        try:
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=container,  blob_name=path_file_in)
-            blob_data = blob_client.download_blob()
-            bytes_data = io.BytesIO()
-            blob_data.download_to_stream(bytes_data)
-            return bytes_data
-        except Exception as e:
-            print(container, path_file_in)
-            self.globallog.error(f'Error al obtener el documento del container origen', optExcInfo = sys.exc_info())
     
-    def process_sap_tables(self, tables_name, path_data):
+    def process_tables(self, tables_name, path_data):
         try:
             df_msku = self.msku_process(tables_name)
-            print(len(df_msku))
+            print(df_msku.count())
         
             self.save_data(df_msku, path_data)
         except Exception as e:
@@ -72,24 +66,18 @@ class CleanProcess():
                     SELECT 
                         marm.MATNR sku_code
                         , msku.WERKS location_code
-                        , null warehouse_code
                         , msku.CHARG batch_number
                         , msku.KUNNR client_code
                         , marm.MEINH measure_name
                         , date(now()) stock_date
                         , msku.KULAB stock_in_units
                         , stock_in_units/umrez*umren as converted_stock
-                        , null stock_in_transfer_in_units
-                        , null stock_in_transfer_in_cases
                         , msku.KUINS stock_in_quality_inspection_in_units
                         , stock_in_quality_inspection_in_units/umrez*umren stock_in_quality_inspection_in_cases
                         , msku.KUEIN total_stock_of_all_restricted_batches_in_units
                         , total_stock_of_all_restricted_batches_in_units/umrez*umren total_stock_of_all_restricted_batches_in_cases
-                        , null blocked_stock_in_units
-                        , null blocked_stock_in_cases
-                        , null blocked_stock_returns_in_units
-                        , null blocked_stock_returns_in_cases
 
+                        
                         , marm.UMREZ umrez
                         , marm.UMREN umren
                         , mara.MATKL matkl
@@ -105,10 +93,17 @@ class CleanProcess():
                     inner join t001_uniques t001 
                         on msku.WERKS = t001.WERKS
                     """)
-            #TODO: Remove toPandas() and use only spark
-            dataframe = df_msku.toPandas()
-            dataframe = dataframe[['sku_code', 'location_code', 'warehouse_code', 'batch_number', 'client_code', 'measure_name', 'stock_date', 'stock_in_units', 'converted_stock', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases']]
-        
+            
+            dataframe = df_msku.withColumn("stock_in_transfer_in_units", lit(0).cast(DoubleType()))
+            dataframe = dataframe.withColumn("warehouse_code", lit(""))
+            dataframe = dataframe.withColumn("stock_in_transfer_in_cases", lit(0).cast(DoubleType()))
+            dataframe = dataframe.withColumn("blocked_stock_in_units", lit(0).cast(DoubleType()))
+            dataframe = dataframe.withColumn("blocked_stock_in_cases", lit(0).cast(DoubleType()))
+            dataframe = dataframe.withColumn("blocked_stock_returns_in_units", lit(0).cast(DoubleType()))
+            dataframe = dataframe.withColumn("blocked_stock_returns_in_cases", lit(0).cast(DoubleType()))
+
+            dataframe = dataframe.select('sku_code', 'location_code', 'warehouse_code', 'batch_number', 'client_code', 'measure_name', 'stock_date', 'stock_in_units', 'converted_stock', 'stock_in_transfer_in_units', 'stock_in_transfer_in_cases', 'stock_in_quality_inspection_in_units', 'stock_in_quality_inspection_in_cases', 'total_stock_of_all_restricted_batches_in_units', 'total_stock_of_all_restricted_batches_in_cases', 'blocked_stock_in_units', 'blocked_stock_in_cases', 'blocked_stock_returns_in_units', 'blocked_stock_returns_in_cases')
+
             dataframe = dataframe.drop_duplicates()
             return dataframe
         except Exception as e:
@@ -116,18 +111,14 @@ class CleanProcess():
                 
     def save_data(self, dataframe, path_data):
         try:
-            dataframe['ingest_date'] = pd.to_datetime(self.actual_date)
-            dataframe['year'] = pd.to_datetime(self.actual_date).year
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
+            dataframe = dataframe.withColumn("ingest_date", to_date(lit(self.actual_date), 'yyyy/MM/dd'))
+            dataframe = dataframe.withColumn("year", lit(year(dataframe.ingest_date)).cast(LongType()))
 
-            print(path_data + self.actual_date + '/MSKU.parquet')
-            df_parquet = dataframe.to_parquet(index=False)
+            file_path = f"abfss://{self.out_container}@{self.storage_account_name}.dfs.core.windows.net/{path_data}{self.actual_date}/"
+            dataframe.write.parquet(file_path, mode="overwrite")
 
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(f'{path_data}{self.actual_date}/MSKU.parquet'))
-
-            blob_client.upload_blob(df_parquet, overwrite=True)
-            return dataframe
+            print(dataframe.dtypes)
         except Exception as e:
             self.globallog.error(f'Error al guardar la información en zona-procesados', optExcInfo = sys.exc_info())
 
@@ -135,7 +126,7 @@ class CleanProcess():
 
 def transformData():
     try:
-        env_mode = "kvbelivdatadev"#dbutils.widgets.get('ENV_MODE')
+        env_mode = dbutils.widgets.get('ENV_MODE')
     except:
         env_mode = "kvBelivDataProd"
 
@@ -145,9 +136,8 @@ def transformData():
         "mara" : os.environ.get('mara_table'),
         "marm" : os.environ.get('marm_table')
     }
+
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
-    # dl_connection = os.environ.get('DLBELIVDATA_CONNECTION')
-    # dl_connection_apex = os.environ.get('STORAGE_DLBELIVAPEX_CONNECTION')
     path_data = os.environ.get('BLOB_BASE_INVENTARIOS_MSKU_BELIV')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
@@ -158,11 +148,10 @@ def transformData():
     
     log = GlobalLog('MSKU.parquet', 'MSKU', dl_connection, log_container, log_file, 'zona-procesados', 'SAP')
     
-    # clean_process = CleanProcess(dl_connection, dl_connection_apex, in_container, out_container, actual_date, log)
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento de Inventarios CBC - MSKU', ignore=False)
-    clean_process.process_sap_tables(tables_name, path_data)
+    clean_process.process_tables(tables_name, path_data)
     log.info('Fin de Procesamiento de Inventarios CBC - MSKU', ignore=False)
 
 # COMMAND ----------
