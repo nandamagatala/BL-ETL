@@ -560,8 +560,8 @@ def limpieza_corripio_2(df_general):
 def limpieza_feduro(df_feduro,filename):
     ###############################################################################
     filename=str(filename).lower()
-    filename_t=str(filename.replace(filename.split(' ')[0],'')).strip()
-    filename_t=filename_t.replace('.xlsx','')
+    filename=str(filename.split("feduro_")[1]).strip()
+    filename_t=str(filename.replace("_"," ")).replace(".xlsx","")
     meses={'enero':'january','febrero':'february','marzo':'march','abril':'april','mayo':'may','junio':'june','julio':'july','agosto':'august','septiembre':'september','octubre':'october','noviembre':'november','diciembre':'december'}
     for i in meses.keys():
         if i in filename_t:

@@ -44,13 +44,12 @@ class Settings():
     except:
         env_mode = "kvBelivDataProd"
     # STORAGE CLOUD
-    DLBELIVDATA_NAME           = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-NAME')
-    DLBELIVDATA_KEY_CONNECTION_SFTP = "DefaultEndpointsProtocol=https;AccountName=sftpcontaineraz;AccountKey=YGD8zAiYlxBejAWcoXtZMsu6Asvc7pm9s4JcunmPt4xYOec2OUDk5zGgyIPl4qNMuM+DT/uxjK54+AStB/3GMQ==;EndpointSuffix=core.windows.net"
-    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
-    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+    DLBELIVDATA_CONNECTION_SFTP = "DefaultEndpointsProtocol=https;AccountName=sftpcontaineraz;AccountKey=YGD8zAiYlxBejAWcoXtZMsu6Asvc7pm9s4JcunmPt4xYOec2OUDk5zGgyIPl4qNMuM+DT/uxjK54+AStB/3GMQ==;EndpointSuffix=core.windows.net"
+    DLBELIVDATA_CONNECTION      = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    SFTP_CONTAINER_NAME       = "nielsencbc"#os.environ.get('SFTP_CONTAINER_NAME')
     CRUDOS_CONTAINER_NAME = os.environ.get('CRUDOS_CONTAINER_NAME')
+    SFTP_CONTAINER_NAME   = "nielsencbc"#os.environ.get('SFTP_CONTAINER_NAME')
+
     # LOG
     LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
     LOG_FILE      = os.environ.get('LOG_FILE')
@@ -66,7 +65,7 @@ settings = Settings()
 
 # Instancia del GlobalLog para los logs del procedimiento
 global_log = GlobalLog(
-    filename="Nielsen CBC",
+    filename="Copia de archivos Nielsen CBC",
     fuente="Nielsen CBC",
     dl_connection=settings.DLBELIVDATA_CONNECTION,
     log_container=settings.LOG_CONTAINER,
@@ -77,25 +76,35 @@ global_log = GlobalLog(
 
 # COMMAND ----------
 
+# MAGIC %md
+# MAGIC ### Conexión a los dos contenedores, CBC y Beliv
+
+# COMMAND ----------
+
 # Conexión a procesados para descargar del almacenamiento SFTP
 try:
-	azConnectionSftp = AzureConnection(settings.DLBELIVDATA_KEY_CONNECTION_SFTP)
+	azConnectionSftp = AzureConnection(settings.DLBELIVDATA_CONNECTION_SFTP)
 	azConnectionSftp.connect()
 except Exception as e:
 	global_log.error(msg=f"Error intentando conectar con Azure: {e}", optExcInfo=True)
 # Conexión a CBC
-azConnectionSftpExtended = BlobServiceClient.from_connection_string(settings.DLBELIVDATA_KEY_CONNECTION_SFTP)
+azConnectionSftpExtended = BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION_SFTP)
 
 # COMMAND ----------
 
 # Conexión a procesados para cargar a procesados
 try:
-    azConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
+    azConnection = AzureConnection(settings.DLBELIVDATA_CONNECTION)
     azConnection.connect()
 except Exception as e:
     global_log.error(msg=f"Error trying to connect to azure: " + str(e),optExcInfo=True)
 # Conexión a Beliv
 azConnectionBeliv = BlobServiceClient.from_connection_string(settings.DLBELIVDATA_CONNECTION)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Copiar los archivos comprimidos en el contenedor Beliv
 
 # COMMAND ----------
 
@@ -122,5 +131,43 @@ for blob_name in files:
     # Conectarse a Beliv
     blobClientBeliv = azConnectionBeliv.get_blob_client(container=settings.CRUDOS_CONTAINER_NAME,blob=save_path)
     blobClientBeliv.upload_blob(data,overwrite=True)
+    # Eliminar la información cruda con BlobServiceClient
+    blob_client.delete_blob()
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Eliminar archivos vacios que tengan la extención "completed"
+
+# COMMAND ----------
+
+files = azConnectionSftp.blobs_from(
+    container=settings.SFTP_CONTAINER_NAME,
+    basePath=settings.NIELSEN_CBC_PATH,
+    extension="completed",
+)
+
+for blob_name in files:
+    # Obtener la información del blob
+    blob_client = azConnectionSftpExtended.get_blob_client(container=settings.SFTP_CONTAINER_NAME, blob=blob_name)
+    # Eliminar la información cruda con BlobServiceClient
+    blob_client.delete_blob()
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Eliminar archivos vacios que tengan la extención "txt"
+
+# COMMAND ----------
+
+files = azConnectionSftp.blobs_from(
+    container=settings.SFTP_CONTAINER_NAME,
+    basePath=settings.NIELSEN_CBC_PATH,
+    extension="txt",
+)
+
+for blob_name in files:
+    # Obtener la información del blob
+    blob_client = azConnectionSftpExtended.get_blob_client(container=settings.SFTP_CONTAINER_NAME, blob=blob_name)
     # Eliminar la información cruda con BlobServiceClient
     blob_client.delete_blob()
