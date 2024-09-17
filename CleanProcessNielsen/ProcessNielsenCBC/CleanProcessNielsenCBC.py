@@ -17,18 +17,18 @@ branch = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-BRANCH"
 # COMMAND ----------
 
 # Librerías necesarias para el procedimiento
+from sys import getsizeof
 import pandas as pd
+import numpy as np
 import warnings
+import time
 import zlib
 import io
 import os
 # Módulos necesarios para el procedimiento
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
-
-# COMMAND ----------
-
-
+from pandas_methods import rename_dataframe_columns
 
 # COMMAND ----------
 
@@ -47,17 +47,16 @@ class Settings():
         env_mode = "kvBelivDataProd"
     # STORAGE CLOUD
     DLBELIVDATA_NAME           = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-NAME')
-    DLBELIVDATA_KEY_CONNECTION_SFTP = "DefaultEndpointsProtocol=https;AccountName=sftpcontaineraz;AccountKey=YGD8zAiYlxBejAWcoXtZMsu6Asvc7pm9s4JcunmPt4xYOec2OUDk5zGgyIPl4qNMuM+DT/uxjK54+AStB/3GMQ==;EndpointSuffix=core.windows.net"
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    SFTP_CONTAINER_NAME       = "nielsencbc"#os.environ.get('SFTP_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
     LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
     LOG_FILE      = os.environ.get('LOG_FILE')
     # SAVE FILES
-    nielsencbc = "nielsencbc/"
+    BELIV_PATH_FILES = "nielsen/compra_cbc/"
 
 # Instancia de las configuraciones del procedimiento
 settings = Settings()
@@ -77,15 +76,6 @@ global_log = GlobalLog(
 
 # COMMAND ----------
 
-# Conexión a procesados para descargar del almacenamiento SFTP
-try:
-	azConnectionSftp = AzureConnection(settings.DLBELIVDATA_KEY_CONNECTION_SFTP)
-	azConnectionSftp.connect()
-except Exception as e:
-	global_log.error(msg=f"Error intentando conectar con Azure: {e}", optExcInfo=True)
-
-# COMMAND ----------
-
 # Conexión a procesados para cargar a procesados
 try:
     azConnection=AzureConnection(settings.DLBELIVDATA_CONNECTION)
@@ -95,19 +85,16 @@ except Exception as e:
 
 # COMMAND ----------
 
-# Días y archivos obtenidos de la zona de crudos
-files = azConnectionSftp.blobs_from(
-    dias=-1,
-    container=settings.SFTP_CONTAINER_NAME,
-    basePath=settings.nielsencbc,
-    extension="txt",
-)
+def delete_columns(df, list_to_delete):
+    # Eliminar las columnas del df con la lista
+    for col in list_to_delete:
+        if col in df.columns:
+            df.drop(columns=col, inplace=True)
+    return df
 
-# COMMAND ----------
-
-def unzip_to_dataframe(azConnectionSftp, CONTAINER_NAME, file):
+def unzip_to_dataframe(azConnection, CONTAINER_NAME, file):
     # Se descarga el 
-    data = azConnectionSftp.download_in_memory(
+    data = azConnection.download_in_memory(
         container=CONTAINER_NAME,
         path=file,
     )
@@ -118,170 +105,227 @@ def unzip_to_dataframe(azConnectionSftp, CONTAINER_NAME, file):
 
 # COMMAND ----------
 
+# Diccionarios de renombres
+categorical_names={
+            # variantes de la columna "base"
+            "bebidas gaseosas":["base",str],
+            "gaseosas + agua mineral":["base",str],
+            "soft drinks":["base",str],
+            # variantes de la columna "brand"
+            "brand":["brand",str],
+            "brand i":["brand",str],
+            "marca":["brand",str],
+            "marcas":["brand",str],
+            # variantes de la columna "calorie_rating"
+            "regular/light":["calorie_rating",str],
+            "reg_light":["calorie_rating",str],
+            # variantes de la columna "container"
+            "material del envase":["container",str],
+            "total empaque":["container",str],
+            # variantes de la columna "flavor"
+            "flavor 2580":["flavor",str],
+            "limas y naranjas":["flavor",str],
+            "sabor":["flavor",str],
+            # variantes de la columna "hierarchy_level"
+            "hierarchy_level":["hierarchy_level",int],
+            # variantes de la columna "hierarchy_level_name"
+            "hierarchy_level_name":["hierarchy_level_name",str],
+            # variantes de la columna "hierarchy_number"
+            "hierarchy_number":["hierarchy_number",int],
+            # variantes de la columna "mkt_description"
+            "market description":["mkt_description",str],
+            # variantes de la columna "mkt_id"
+            "market_id":["mkt_id",str],
+            # variantes de la columna "consumption_occasion"
+            "ocassions":["consumption_occasion",str],
+            # variantes de la columna "ocassion_dict"
+            "serving":["ocassion_dict",str],
+            "ss_ms":["ocassion_dict",str],
+            "personal/familiar":["ocassion_dict",str],
+            # variantes de la columna "period_ending_datetime"
+            "period_ending_datetime":["period_ending_datetime",str],
+            # variantes de la columna "producer"
+            "fabricante":["producer",str],
+            "manufacturer":["producer",str],
+            "manufacturer i":["producer",str],
+            # variantes de la columna "product_id"
+            "product_id":["product_id",int],
+            # variantes de la columna "returnability"
+            "package":["returnability",str],
+            "ret/no ret":["returnability",str],
+            "retornable":["returnability",str],
+            # variantes de la columna "package"
+            "package 2594":["returnability",str],
+            # variantes de la columna "holding"
+            "holding co":["holding",str],
+            # variantes de la columna "segment"
+            "segmento":["segment",str],
+            "segmento-37":["segment",str],
+            # variantes de la columna "size"
+            "peso":["size",str],
+            "size":["size",str],
+            "size 993":["size",str],
+            "total tamanos":["size",str],
+            # variantes de la columna "sub_brand"
+            "sub brand 2750":["sub_brand",str],
+            "submarca":["sub_brand",str],
+            # fact
+            "fact":["fact",str],
+            "value":["value",float],
+}
+
+# Listado de columnas que se eliminarán
+list_to_delete = ["OCCASIONS COLAS/SABORES","INDUSTRY GASEOSAS + BLUR","TYPE 2749","ITEM CODE"]
+
+# Listado de paises que se renombrarán
+map_country={
+    "PE":"PERÚ",
+    "NIC":"NICARAGUA",
+    "PR":"PUERTO RICO",
+    "EC":"ECUADOR",
+    "GUA":"GUATEMALA",
+    "ELS":"EL SALVADOR",
+    "HON":"HONDURAS"
+}
+
+# COMMAND ----------
+
+def read_dfs_by_code(files,code):
+    for file in files:
+        if code in file:
+            if "aggregated_data" in file:
+                df_agg   = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
+            elif "characteristics_ref" in file:
+                df_char  = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
+                df_char  = df_char[df_char["dimension"] != "PRD"]
+            elif "facts_ref" in file:
+                df_fact = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
+                df_fact.reset_index(drop=True, inplace=True)
+            # El archivo de Hierarchies no se va a usar
+            #elif "hierarchies_ref" in file:
+            #    df_hier   = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
+            elif "market_dim" in file:
+                df_mark   = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
+            elif "period_dim" in file:
+                df_period = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
+            elif "product_dim" in file:
+                df_prod   = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
+        else:
+            continue
+    return df_agg,df_char,df_fact,df_mark,df_period,df_prod
+
+def uniform_dataframes(df_agg,df_char,df_fact,df_mark,df_period,df_prod):
+    df_joined = pd.merge(df_agg,df_prod,how="inner",on="product_id")
+    # aggregate + prod + market with inner join
+    df_joined = pd.merge(df_joined,df_mark[["market_id","MRKT_DSC_SHRT"]],how="inner",on="market_id")
+    # Left join to period table
+    df_joined = pd.merge(df_joined,df_period[["period_id","period_ending_datetime"]],how="left",on="period_id")
+    # Melt df_char to get the columns names
+    df_joined.columns = df_joined.columns.to_series().map(lambda key:df_char.set_index("column_name")["char_description"].to_dict().get(key, key))
+    # Melt df_fact to get the columns names
+    df_joined.columns = df_joined.columns.to_series().map(lambda key:df_fact.set_index("fact_column")["fact_description"].to_dict().get(key, key))
+    # Hacer un listado de columnas fact_column basada en la columna fact_column del df_fact sin indice
+    facts_columns = df_fact["fact_description"].to_list()
+    # Listado de columnas que no sean factores
+    all_columns_nofacts = [col for col in df_joined.columns if col not in facts_columns]
+    # Hacer un melt del dataframe con las columnas que no sean factores
+    df_joined_melt = pd.melt(df_joined, id_vars=all_columns_nofacts, value_vars=facts_columns, var_name="fact", value_name="value")
+    return df_joined_melt
+
+# COMMAND ----------
+
+# Días y archivos obtenidos de la zona de crudos
+files = azConnection.blobs_from(
+    dias=45,
+    container=settings.CRUDOS_CONTAINER_NAME,
+    basePath=settings.BELIV_PATH_FILES,
+    extension="gz",
+)
+
 codes=[]
 # Una vez obtenidos los archivos, se procede a descargarlos y descomprimirlos
 for file in files:
+    # Obtener la fecha del archivo
+    file_date = "/".join(str(file.replace(settings.BELIV_PATH_FILES,"")).split("/")[0:3])
+    # Nombre del archivo
+    file_name = file.split("/")[-1]
     # obtener los codigos de archivos
-    file_code = file.split("_").pop().split(".")[0]
+    file_code = file_name.split("_").pop().split(".")[0]
     # obtener el pais del archivo: CBC_NIC_GASEOSAS_hierarchies_ref_325703.txt.gz
-    pais = file.split("_")[1]
-    code=[file_code,pais]
+    pais = file_name.split("_")[1]
+    # OBTENER LA CATEGORIA DEL ARCHIVO "GASEOSAS"
+    base=file_name.split("_")[2]
+    code=[file_code,pais,base,file_date]
     codes.append(code)
 # Eliminar duplicados
 codes = list(set(map(tuple, codes)))
 
 # COMMAND ----------
 
-# Diccionarios de renombres
-categorical_names={# Variantes de la columna "base"
-            "BEBIDAS GASEOSAS":["base",str],
-            "GASEOSAS + AGUA MINERAL":["base",str],
-            "SOFT DRINKS":["base",str],
-            # Variantes de la columna "brand"
-            "BRAND":["brand",str],
-            "BRAND I":["brand",str],
-            "MARCA":["brand",str],
-            "MARCAS":["brand",str],
-            # Variantes de la columna "calorie_rating"
-            "REGULAR/LIGHT":["calorie_rating",str],
-            "REG_LIGHT":["calorie_rating",str],
-            # Variantes de la columna "container"
-            "MATERIAL DEL ENVASE":["container",str],
-            "TOTAL EMPAQUE":["container",str],
-            # Variantes de la columna "flavor"
-            "FLAVOR 2580":["flavor",str],
-            "LIMAS Y NARANJAS":["flavor",str],
-            "SABOR":["flavor",str],
-            # Variantes de la columna "hierarchy_level"
-            "hierarchy_level":["hierarchy_level",str],
-            # Variantes de la columna "hierarchy_level_name"
-            "hierarchy_level_name":["hierarchy_level_name",str],
-            # Variantes de la columna "hierarchy_number"
-            "hierarchy_number":["hierarchy_number",str],
-            # Variantes de la columna "mkt_description"
-            "Market Description":["mkt_description",str],
-            # Variantes de la columna "mkt_id"
-            "market_id":["mkt_id",str],
-            # Variantes de la columna "consumption_occasion"
-            "OCASSIONS":["consumption_occasion",str],
-            # Variantes de la columna "ocassion_dict"
-            "SERVING":["ocassion_dict",str],
-            "SS_MS":["ocassion_dict",str],
-            "PERSONAL/FAMILIAR":["ocassion_dict",str],
-            # Variantes de la columna "period_id"
-            "period_id":["period_id",str],
-            # Variantes de la columna "period_long_description"
-            "period_long_description":["period_long_description",str],
-            # Variantes de la columna "producer"
-            "FABRICANTE":["producer",str],
-            "MANUFACTURER":["producer",str],
-            "MANUFACTURER I":["producer",str],
-            # Variantes de la columna "product_id"
-            "product_id":["product_id",str],
-            # Variantes de la columna "returnability"
-            "PACKAGE":["returnability",str],
-            "RET/NO RET":["returnability",str],
-            "RETORNABLE":["returnability",str],
-            # Variantes de la columna "package"
-            "PACKAGE 2594":["returnability",str],
-            # Variantes de la columna "holding"
-            "HOLDING CO":["holding",str],
-            # Variantes de la columna "segment"
-            "SEGMENTO":["segment",str],
-            "SEGMENTO-37":["segment",str],
-            # Variantes de la columna "size"
-            "PESO":["size",str],
-            "SIZE":["size",str],
-            "SIZE 993":["size",str],
-            "TOTAL TAMANOS":["size",str],
-            # Variantes de la columna "sub_brand"
-            "SUB BRAND 2750":["sub_brand",str],
-            "SUBMARCA":["sub_brand",str],
-}
-
-# Listado de columnas que se eliminarán
-list_to_delete = ["OCCASIONS COLAS/SABORES","INDUSTRY GASEOSAS + BLUR","TYPE 2749"]
-
-# Listado de columnas que se mantendrán
-def rename_and_convert(df, diccionario):
-    # Renombrar las columnas del df con el diccionario
-    for col in df.columns:
-        if col in diccionario.keys():
-            df.rename(columns={col:diccionario[col][0]}, inplace=True)
-        # Hacer un print de las columnas que no se encuentran en el diccionario
-        #else:
-        #    print(f"Columna no encontrada en el diccionario: {col}")
-    return df
-
-def delete_columns(df, list_to_delete):
-    # Eliminar las columnas del df con la lista
-    for col in list_to_delete:
-        if col in df.columns:
-            df.drop(columns=col, inplace=True)
-    return df
-
-# COMMAND ----------
-
 # Los archivos vienen agrupados por codigos y son 8 archivos por cada código, descomprimir y unir los archivos
 for code in codes:
     print("**"*50)
-    print("Codigo:",code[0])
-    print("Pais:  ",code[1])
-    for file in files:
-        if code[0] in file:
-            if "aggregated_data" in file:
-                df_agg = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
-            elif "characteristics_ref" in file:
-                df_char = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
-            elif "facts_ref" in file:
-                df_fact = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
-            elif "hierarchies_ref" in file:
-                df_hier = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
-            elif "market_dim" in file:
-                df_mark = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
-            elif "period_dim" in file:
-                df_period = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
-            elif "product_dim" in file:
-                df_prod = unzip_to_dataframe(azConnectionSftp, settings.SFTP_CONTAINER_NAME, file)
-        else:
-            continue
-    df_agg_prod = pd.merge(df_agg,df_prod,how="inner",on="product_id")
-    # aggregate + prod + market with inner join
-    df_agg_prod_mark=pd.merge(df_agg_prod,df_mark[["market_id","MRKT_DSC_SHRT"]],how="inner",on="market_id")
-    # Left join to period table
-    df_agg_prod_mark_period=pd.merge(df_agg_prod_mark,df_period[["period_id","period_long_description"]],how="left",on="period_id")
-    # Melt df_char to get the columns names
-    #[column_name,dimension,char_description]
-    for index, row in df_char.iterrows():
-        # if dimension is "PRD"
-        if row["dimension"]=="PRD":
-            continue
-        # rename the column
-        df_agg_prod_mark_period.rename(columns={row["column_name"]:row["char_description"]},inplace=True)
-    # Rename facts columns with facts description
-    facts_columns = []
-    for index, row in df_fact.iterrows():
-        # si el nombre existe, renombrar y añadirlo a una lista de factores
-        if row["fact_column"] in df_agg_prod_mark_period.columns:
-            df_agg_prod_mark_period.rename(columns={row["fact_column"]:row["fact_description"]},inplace=True)
-            facts_columns.append(row["fact_description"])
+    print("|-> Codigo: ",code[0])
+    print("|-> fecha:  ",code[3])
+    print("|-> Pais:   ",code[1])
+    print("|-> base:   ",code[2])
 
-    # Delete columns
-    df_agg_prod_mark_period = delete_columns(df_agg_prod_mark_period, list_to_delete)
-    # Select and convert columns
-    df_agg_prod_mark_period = rename_and_convert(df_agg_prod_mark_period, categorical_names)
-    # Agregar el país y el código
-    df_agg_prod_mark_period["pais"] = code[1]
-    df_agg_prod_mark_period["codigo"] = code[0]
-    # Listado de columnas que se mantendrán hay que tomar todas las columnas que no sean facts
-    all_columns = df_agg_prod_mark_period.columns
-    all_columns_no_facts = [col for col in all_columns if col not in facts_columns]
-    # Realizar un melt de las columnas que no son facts
-    df_agg_prod_mark_period_melt = pd.melt(df_agg_prod_mark_period, id_vars=all_columns_no_facts, value_vars=facts_columns, var_name="fact", value_name="value")
-    path = "nielsen/nielsen_cbc/"+code[1]+"/"+code[1]+"_"+code[0]
-    print(path)
-    # Carga de los datos en la zona de procesados
-    azConnection.upload_dataframe(df_agg_prod_mark_period_melt,path,settings.PROCESADOS_CONTAINER_NAME)
+    df_agg,df_char,df_fact,df_mark,df_period,df_prod=read_dfs_by_code(files,code[0])
+
+    for period in df_period["period_id"]:
+        # Filter the dataframe by period
+        df_agg_period = df_agg.loc[df_agg["period_id"]==period]
+        # Unir los dataframes
+        df_joined_melt_period = uniform_dataframes(df_agg_period,df_char,df_fact,df_mark,df_period,df_prod)
+        # Borrar columnas que no sean necesarias
+        df_joined_melt_period = delete_columns(df_joined_melt_period, list_to_delete)
+        # Select and convert columns
+        df_joined_melt_period = rename_dataframe_columns(df_joined_melt_period, categorical_names)
+        # if column "base" is not in the dataframe, add it
+        if 'base' not in df_joined_melt_period.columns:
+            df_joined_melt_period['base'] = code[2]
+        # If 'segment' is not in the dataframe, copy base column
+        if 'segment' not in df_joined_melt_period.columns:
+            df_joined_melt_period['segment'] = df_joined_melt_period['base']
+        # colas + sabores
+        if 'colas + sabores' in df_joined_melt_period.columns:
+            # pasar "NOT APPLICABLE" A None
+            df_joined_melt_period['colas + sabores'] = df_joined_melt_period['colas + sabores'].fillna("NA")
+            df_joined_melt_period['colas + sabores'] = df_joined_melt_period['colas + sabores'].apply(lambda x: "NA" if x == 'NOT APPLICABLE' else x)
+            # Hacer un subdataframe solo con valores NA
+            df_joined_melt_period_na = df_joined_melt_period[df_joined_melt_period['colas + sabores']=="NA"]
+            # Eliminar de df_joined_melt_period los valores NA
+            df_joined_melt_period = df_joined_melt_period[df_joined_melt_period['colas + sabores']!="NA"]
+            # para el dataframe df_joined_melt_period_na, copiar el valor de la columna segment a colas + sabores
+            df_joined_melt_period_na['colas + sabores'] = df_joined_melt_period_na['segment']
+            # concatenar los dataframes
+            df_joined_melt_period = pd.concat([df_joined_melt_period,df_joined_melt_period_na])
+            # copiar la columna segment a colas + sabores
+            df_joined_melt_period['segment'] = df_joined_melt_period['colas + sabores']
+            # Eliminar la columna segment
+            df_joined_melt_period.drop(['colas + sabores'], axis=1, inplace=True)
+        # Agregar el país y el código
+        df_joined_melt_period['country'] = code[1]
+        df_joined_melt_period['file_code'] = code[0]
+        # Cambiar los prefijos de los paises al Nombre
+        # If not exist, dejar como esta
+        df_joined_melt_period['country'] = df_joined_melt_period['country'].apply(lambda x: map_country[x] if x in map_country.keys() else x)
+        # convertir la fecha ending datetime a datetime
+        df_joined_melt_period['period'] = pd.to_datetime(df_joined_melt_period['period_ending_datetime'],format='%Y-%m-%d')
+        df_joined_melt_period['year']   = df_joined_melt_period['period'].dt.year
+        df_joined_melt_period['month']  = df_joined_melt_period['period'].dt.month
+        # una variable que tenga el año y mes del periodo
+        period_str=df_joined_melt_period['period'].dt.strftime('%Y_%m').unique()[0]
+        # Group la columna df_joined
+        df_joined_melt_period['period'] = df_joined_melt_period['period'].dt.date
+
+        df_joined_melt_period.drop(['period_ending_datetime','period_id'], axis=1, inplace=True)
+
+        # Generar el path para subir el archivo
+        load_path = settings.BELIV_PATH_FILES+code[1]+"/"+code[3]+"/"+code[1]+"_"+code[0]+"_"+period_str
+        print(load_path)
+        # Carga de los datos en la zona de procesados
+        azConnection.upload_dataframe(df_joined_melt_period,load_path,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
