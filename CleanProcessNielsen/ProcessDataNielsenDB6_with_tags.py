@@ -343,7 +343,7 @@ def transformData():
     #actual_date = "2024/6/18"
     print(actual_date)
     log = GlobalLog('Nielsen', 'Nielsen', dl_connection, log_container, log_file, 'zona-procesados', 'Nielsen')
-    
+
     log.info('Inicio de Procesamiento', ignore=False)
     print("Inicio de procesamiento")
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
