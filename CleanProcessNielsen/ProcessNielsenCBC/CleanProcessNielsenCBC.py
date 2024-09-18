@@ -236,7 +236,7 @@ def uniform_dataframes(df_agg,df_char,df_fact,df_mark,df_period,df_prod):
 
 # Días y archivos obtenidos de la zona de crudos
 files = azConnection.blobs_from(
-    dias=45,
+    dias=2,
     container=settings.CRUDOS_CONTAINER_NAME,
     basePath=settings.BELIV_PATH_FILES,
     extension="gz",

@@ -130,7 +130,7 @@ dict_nielsen_rpa = {
     "geographical_base":['geographical_base',str],
     "base":['base',str],
     "source_name":['source_name',str],
-    "period":['period',"date"]
+    "period":['period',"date"],
     "mkt_tag":['mkt_tag',str],
     "prod_tag":['prod_tag',str],
     "per_tag":['per_tag',"date"],
@@ -146,7 +146,22 @@ dict_nielsen_rpa = {
 
 # COMMAND ----------
 
-Dias = 20
+Dias = 10
+
+# COMMAND ----------
+
+COLUMNAS = {
+    "beliv_centro_america/aguas": {
+    },
+    "beliv_centro_america/jugos_nectares": {
+    },
+    "beliv_ecuador/aguas": {
+    },
+    "beliv_ecuador/energizantes": {
+    },
+    "beliv_ecuador/gaseosas":{
+    },
+}
 
 # COMMAND ----------
 
@@ -176,30 +191,35 @@ for base_date in dates_files:
 	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_dim,extension='csv')[0]
 	# Download file
 	df_dim = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
+	print("Lectura de Dim")
 	#############################################################################################################
 	# Find filename DIM
 	file_path_fact = "nielsen/"+base_path + "/fact_data/" + date
 	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_fact,extension='csv')[0]
 	# Download file
 	df_fact = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
+	print("Lectura de Fact Data")
 	#############################################################################################################
 	# Find filename DIM
 	file_path_fct = "nielsen/"+base_path + "/fct/" + date
 	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_fct,extension='csv')[0]
 	# Download file
 	df_fct = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
+	print("Lectura de Fct")
 	#############################################################################################################
 	# Find filename DIM
 	file_path_mkt = "nielsen/"+base_path + "/mkt/" + date
 	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_mkt,extension='csv')[0]
 	# Download file
 	df_mkt = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
+	print("Lectura de MKT")
 	#############################################################################################################
 	# Find filename DIM
 	file_path_per = "nielsen/"+base_path + "/per/" + date
 	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_per,extension='csv')[0]
 	# Download file
 	df_per = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
+	print("Lectura de PER")
 	#############################################################################################################
 	# Find filename DIM
 	file_path_prod = "nielsen/"+base_path + "/prod/" + date
