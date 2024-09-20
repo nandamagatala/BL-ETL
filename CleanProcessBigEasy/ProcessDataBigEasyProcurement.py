@@ -91,7 +91,7 @@ class CleanProcess():
             azureConn = AzureConnection(self.dl_connection)
             azureConn.connect()
             full_path = f'{self.path}{self.actual_date}/PROCUREMENT_DASHBOARD'
-            azureConn.upload_dataframe(df, full_path, self.out_container)            
+            azureConn.upload_dataframe(df, full_path, self.out_container)
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar procurement dashboard', optExcInfo=sys.exc_info())
