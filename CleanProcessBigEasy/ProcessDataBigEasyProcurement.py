@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -14,17 +14,18 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from bs4 import BeautifulSoup as bs
-import pandas as pd
 import io
 import os
 import sys
 import time
 import logging
+import pandas as pd
 
+from bs4 import BeautifulSoup as bs
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from azureconnection import AzureConnection
 
 # COMMAND ----------
 
@@ -87,14 +88,10 @@ class CleanProcess():
             data_frame = data_frame.rename(columns=columns)
             df = data_frame.iloc[:-1 , :]
             
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-
-            # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/PROCUREMENT_DASHBOARD.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
-            
+            azureConn = AzureConnection(self.dl_connection)
+            azureConn.connect()
+            full_path = f'{self.path}{self.actual_date}/PROCUREMENT_DASHBOARD'
+            azureConn.upload_dataframe(df, full_path, self.out_container)
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar procurement dashboard', optExcInfo=sys.exc_info())
@@ -102,18 +99,23 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_GOEKOS_PROCUREMENT_DASHBOARD_BELIV')
-    env_mode = dbutils.widgets.get('ENV_MODE')
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+
+    path = os.environ.get('BLOB_BASE_GOEKOS_PROCUREMENT_DASHBOARD_BELIV')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
+
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file = in_container + '/' + path + actual_date + '/procurement_dashboard.xls'
+    path_file = f'{in_container}/{path}{actual_date}/procurement_dashboard.xls'
     log = GlobalLog('Procurement Dashboard', 'Big Easy', dl_connection, log_container, log_file, 'zona-procesados', 'Big Easy')
     
-    log.info('Inicio de Procesamiento', ignore=False)
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento Big Easy', ignore=False)
@@ -124,7 +126,3 @@ def transformData():
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-

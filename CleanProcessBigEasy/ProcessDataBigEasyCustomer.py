@@ -14,16 +14,17 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from bs4 import BeautifulSoup as bs
 import pandas as pd
 import io
 import os
 import sys
 import time
 import logging
+from bs4 import BeautifulSoup as bs
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from azureconnection import AzureConnection
 
 # COMMAND ----------
 
@@ -34,7 +35,6 @@ class CleanProcess():
         self.in_container = in_container
         self.out_container = out_container
         self.actual_date = actual_date
-        self.file = ""
         self.globallog = globallog
 
     def extractFile(self, path_file):
@@ -74,10 +74,10 @@ class CleanProcess():
             blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
 
             # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/CUSTOMER_DETAILS.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
+            azureConn = AzureConnection(self.dl_connection)
+            azureConn.connect()
+            full_path = f'{self.path}{self.actual_date}/CUSTOMER_DETAILS'
+            azureConn.upload_dataframe(df, full_path, self.out_container)
             
         except Exception as e:
             self.globallog.error(
@@ -86,15 +86,19 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path = os.environ.get('BLOB_BASE_GOEKOS_CUSTOMER_DETAILS_BELIV')
-    env_mode = dbutils.widgets.get('ENV_MODE')
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+    path = os.environ.get('BLOB_BASE_GOEKOS_CUSTOMER_DETAILS_BELIV')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file = in_container + '/' + path + actual_date + '/customer_details_-_beliv_rpa.xls'
+    path_file = f'{in_container}/{path}{actual_date}/customer_details_-_beliv_rpa.xls'
     log = GlobalLog('Customer Details', 'Big Easy', dl_connection, log_container, log_file, 'zona-procesados', 'Big Easy')
     
     log.info('Inicio de Procesamiento', ignore=False)
@@ -108,7 +112,3 @@ def transformData():
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-
