@@ -63,12 +63,7 @@ class CleanProcess():
             }
             
             df_usa = df_usa.rename(columns=columns)
-            df_usa = df_usa.drop_duplicates(subset=['client_code_custom'])            
-            
-            df = pd.read_excel(self.file, sheet_name="DATA")
-
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
+            df_usa = df_usa.drop_duplicates(subset=['client_code_custom'])
 
             columns = {
                 "Código_SAP":"client_code",
@@ -88,14 +83,21 @@ class CleanProcess():
                 "País":"country",
                 "Abr. País":"abr_country",
                 "País WEB":"web_country",
+                "Orden":"orden",
+                "Operador":"operador"
             }
+            df = pd.read_excel(self.file, sheet_name="DATA", usecols=list(columns.keys()))
+
+            df['ingest_date'] = pd.to_datetime(self.actual_date)
+            df['year'] = pd.to_datetime(self.actual_date).year
             df = df.rename(columns=columns)
             
             df['unique_code'] = df['unique_code'].astype(str)
             df["client_code"]=df["client_code"].astype(str)
             df["unique_code_p"]=df["unique_code_p"].astype(str)
             df["code"]=df["code"].astype(str)
-            df["Orden"]=df["Orden"].astype(float)
+            df["orden"]=df["orden"].astype(float)
+
             df_usa["client_code_custom"]=df_usa["client_code_custom"].astype(str)
     
 
