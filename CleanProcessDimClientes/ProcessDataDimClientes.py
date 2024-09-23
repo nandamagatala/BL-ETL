@@ -253,7 +253,7 @@ class CleanProcess():
 
     def extractFile(self, table_name):
         try:
-            df_spark = spark.read.table(table_name)
+            df_spark = spark.read.table(table_name).select(*[i[0] for i in new_columns])
             print("registros ---> ",df_spark.count())
             self.dataframe = df_spark
             
@@ -324,10 +324,11 @@ def transformData():
     except:
         env_mode = "kvBelivDataProd"
 
+    dl_connection_data = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+
     table_name = os.environ.get('APEX_SAP_TABLE_NAME')
     path_data = os.environ.get('BLOB_BASE_DIM_CLIENTES_BELIV')
     path = os.environ.get('BLOB_BASE_CLIENTES_USA_BELIV')
-    dl_connection_data = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
