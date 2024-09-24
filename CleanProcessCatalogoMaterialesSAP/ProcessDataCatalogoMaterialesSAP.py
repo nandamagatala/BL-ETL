@@ -32,20 +32,7 @@ from office365.sharepoint.files.file import File
 from librarytools import GlobalLog
 from pyspark.sql.functions import col,when,row_number
 from pyspark.sql import Window
-
-# COMMAND ----------
-
-sql = f'''SELECT lock_status_code, lock_status_description
-            FROM (
-                SELECT SPRAS,
-                    MMSTA AS lock_status_code,
-                    MTSTB AS lock_status_description,
-                    ROW_NUMBER() OVER (PARTITION BY MMSTA ORDER BY CASE WHEN SPRAS = 'S' THEN 2 WHEN SPRAS = 'E' THEN 1 ELSE 0 END DESC) AS row_num
-                FROM beliv_prd.sap_ecc.tbl_mm_t141t
-            ) sorted_and_numbered
-            WHERE row_num = 1;'''
-df_spark = spark.sql(sql)
-df_lock_status = df_spark.toPandas()
+from azureconnection import AzureConnection
 
 # COMMAND ----------
 
@@ -184,20 +171,7 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al cambiar nombres en columnas en el catálogo de materiales SAP', optExcInfo=sys.exc_info())
-            
-    def saveCatalog(self, dataframe,path_data):
-        try:
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)            
-            dataframe.to_parquet("memory://temp.parquet",index=False)
-            with fsspec.open("memory://temp.parquet", 'rb') as file:
-                df_parquet = file.read()
 
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(path_data + self.actual_date + '/CATALOGO_MATERIALES_SAP.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
-        except Exception as e:
-            self.globallog.error(
-                f'Error al guardar el catálogo de materiales SAP', optExcInfo=sys.exc_info())                
-            
 
 # COMMAND ----------
 
@@ -207,32 +181,42 @@ def transformData():
     path_data = os.environ.get('BLOB_BASE_CATALOGO_MATERIALES_SAP_BELIV')
     
     # Variables de entorno para almacenamiento de configuraciones
-    env_mode = dbutils.widgets.get('ENV_MODE')
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    
+    file_internal_classification_url = os.environ.get('ClASSIFICATION_URL_SHAREPOINT_SUPPLY')
+    mara_table = os.environ.get('MARA_TABLE')
+    t023t_table = os.environ.get('T023T_TABLE')
+    zmm_skus_table=os.environ.get('ZMM_SKUS_TABLE')
+    ymmtbact900_table = os.environ.get('YMMTBACT900_TABLE')
+    ymmtbact896_table = os.environ.get('YMMTBACT896_TABLE')
+    zskus_table = os.environ.get('ZSKUS_TABLE')
+    makt_table = os.environ.get('MAKT_TABLE')
+    twewt_table = os.environ.get('TWEWT_TABLE')
+    t179t_table = os.environ.get('T179T_TABLE')
+    t141t_table = os.environ.get('T141T_TABLE')
+
     url = dbutils.secrets.get(scope='kvBelivDataProd', key='SHAREPOINT-BELIV-DATA-URL')
     client_id = dbutils.secrets.get(scope='kvBelivDataProd', key='SHAREPOINT-BELIV-DATA-CLIENT-ID')
     client_secret = dbutils.secrets.get(scope='kvBelivDataProd', key='SHAREPOINT-BELIV-DATA-CLIENT-SECRET')
-    file_internal_classification_url = os.environ.get('ClASSIFICATION_URL_SHAREPOINT_SUPPLY')
-    global df_lock_status
-    
-
+        
     log = GlobalLog('CatalogoMaterialesSAP.parquet', 'Catalogo Materiales SAP', dl_connection, log_container, log_file, out_container, in_container)
     actual_date = datetime.today().strftime('%Y/%m/%d')
     
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
     
-
     log.info('Inicio de Procesamiento catálogo de materiales SAP', ignore=False)
     
     # Extracción de información de las tablas fuentes
-
-    df_mara = spark.sql("""SELECT MATNR, MTART, MATKL, EXTWG, PRDHA, MEINS, NTGEW, GEWEI, VOLUM, VOLEH, ERSDA,
-                           LVORM, MSTAE FROM bronze_prd.sap_ecc.mara""")    
+    df_mara = spark.sql(f"""SELECT MATNR, MTART, MATKL, EXTWG, PRDHA, MEINS, NTGEW, GEWEI, VOLUM, VOLEH, ERSDA,
+                           LVORM, MSTAE FROM {mara_table}""")    
     df_mara = df_mara.toPandas()   
     df_mara['LVORM'] = ["true" if str(item).lower() == "x" else "false" for item in list(df_mara['LVORM'])]
     df_mara = df_mara.sort_values(by=['MATNR', 'ERSDA'])
@@ -240,45 +224,49 @@ def transformData():
     df_mara = df_mara.reset_index(drop=True)
     df_mara["MATNR_CUSTOM"]=[x[re.search("[^0]", x).start():] for x in df_mara["MATNR"]] 
 
-
-    df_t023t = spark.sql("""SELECT MATKL, WGBEZ, SPRAS FROM bronze_prd.sap_ecc.t023t""")
+    df_t023t = spark.sql(f"""SELECT MATKL, WGBEZ, SPRAS FROM {t023t_table}""")
     df_t023t = df_t023t.toPandas()
     df_t023t = clean_process.languageFilter(df_t023t, 'MATKL')
 
-
-    df_zmm_skus = spark.sql("""SELECT COD_MAT, COD_EMPAQ, COD_SABOR, COD_SEG, COD_CATFRAN, COD_CATBELIV, COD_EXT, 
-                                    COD_VOLUMEN, COD_ADIC1, COD_COMBOS FROM bronze_prd.sap_ecc.tbl_sd_zmm_skus""")
+    df_zmm_skus = spark.sql(f"""SELECT COD_MAT, COD_EMPAQ, COD_SABOR, COD_SEG, COD_CATFRAN, COD_CATBELIV, COD_EXT, 
+                                    COD_VOLUMEN, COD_ADIC1, COD_COMBOS 
+                            FROM {zmm_skus_table}""")
     df_zmm_skus = df_zmm_skus.toPandas()
 
-
-    df_brand_ext = spark.sql("""SELECT COD_EXT, DES_EXT FROM beliv_prd.sap_ecc.tbl_sd_ymmtbact0000900""")
+    df_brand_ext = spark.sql(f"""SELECT COD_EXT, DES_EXT FROM {ymmtbact900_table}""")
     df_brand_ext = df_brand_ext.toPandas()
 
-
-    df_content = spark.sql("""SELECT COD_VOLUMEN, DES_VOLUMEN FROM beliv_prd.sap_ecc.tbl_sd_ymmtbact0000896""")
+    df_content = spark.sql(f"""SELECT COD_VOLUMEN, DES_VOLUMEN FROM {ymmtbact896_table}""")
     df_content = df_content.toPandas()
 
-
-    #df_zskus = spark.sql("""SELECT MATNR, CONV_A_BOTELLAS FROM bronze_prd.sap_ecc.tbl_gn_zskus""")
-    df_zskus = spark.sql("""SELECT MATNR, CONV_A_BOTELLAS FROM bw_migracion_prd.bronze.tbl_sd_zskus""")
+    df_zskus = spark.sql(f"""SELECT MATNR, CONV_A_BOTELLAS FROM {zskus_table}""")
     df_zskus = df_zskus.toPandas()
 
-
-    df_makt = spark.sql("""SELECT MATNR, MAKTX, SPRAS FROM bronze_prd.sap_ecc.makt""")
+    df_makt = spark.sql(f"""SELECT MATNR, MAKTX, SPRAS FROM {makt_table}""")
     df_makt = df_makt.toPandas()
     df_makt = clean_process.languageFilter(df_makt, 'MATNR')
     df_makt = df_makt.drop_duplicates(subset=['MATNR'], keep='last')
     df_makt = df_makt.reset_index(drop=True)
 
-
-    df_twewt = spark.sql("""SELECT EXTWG, EWBEZ, SPRAS FROM bronze_prd.sap_ecc.twewt""")
+    df_twewt = spark.sql(f"""SELECT EXTWG, EWBEZ, SPRAS FROM {twewt_table}""")
     df_twewt = df_twewt.toPandas()
     df_twewt = clean_process.languageFilter(df_twewt, 'EXTWG')
 
-
-    df_t179t = spark.sql("""SELECT PRODH, VTEXT, SPRAS FROM beliv_prd.sap_ecc.tbl_fi_t179t""")
+    df_t179t = spark.sql(f"""SELECT PRODH, VTEXT, SPRAS FROM {t179t_table}""")
     df_t179t = df_t179t.toPandas()
     df_t179t = clean_process.languageFilter(df_t179t, 'PRODH')
+    
+    df_spark = spark.sql(f'''
+                    SELECT lock_status_code, lock_status_description
+                    FROM (
+                        SELECT SPRAS,
+                            MMSTA AS lock_status_code,
+                            MTSTB AS lock_status_description,
+                            ROW_NUMBER() OVER (PARTITION BY MMSTA ORDER BY CASE WHEN SPRAS = 'S' THEN 2 WHEN SPRAS = 'E' THEN 1 ELSE 0 END DESC) AS row_num
+                        FROM {t141t_table}
+                    ) sorted_and_numbered
+                    WHERE row_num = 1;''')
+    df_lock_status = df_spark.toPandas()
     
     file_internal_classification = get_file_sharepoint(url, client_id, client_secret, file_internal_classification_url, 'Diccionario.xlsx', log)
     df_int_classification = pd.read_excel(file_internal_classification, names=['Clasificación interna', 'Tipo de material', 'Denominacion'])
@@ -293,14 +281,13 @@ def transformData():
     df_material_catalog['lock_status_description'] = df_material_catalog['lock_status_code'].map(df_lock_status.set_index("lock_status_code")["lock_status_description"])
     
     # Almacenamiento de información final
-    clean_process.saveCatalog(df_material_catalog,path_data)
-    
+    azureconn = AzureConnection(dl_connection)
+    azureconn.connect()
+    full_path = f'{path_data}{actual_date}/CATALOGO_MATERIALES_SAP'
+    azureconn.upload_dataframe(df_material_catalog, full_path, out_container)
+
     log.info('Fin de Procesamiento catálogo de materiales SAP', ignore=False)
 
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-
