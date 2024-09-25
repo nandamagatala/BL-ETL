@@ -1,5 +1,4 @@
 # Databricks notebook source
-import os
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
@@ -25,6 +24,41 @@ from pyspark.sql.functions import col
 from datetime import date, datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from pandas_methods import rename_dataframe_columns
+from azureconnection import AzureConnection
+
+# COMMAND ----------
+
+column_names ={
+  "kunnr": ["client_code",str],
+  "vkorg": ["sales_organization_code",str],
+  "vtweg": ["distribution_channel_code",str],
+  "spart": ["sector_code",str],
+  "begru": ["authorization_group",str],
+  "loevm": ["deletion_request_for_client",str],
+  "aufsd": ["order_block_for_client",str],
+  "kdgrp": ["client_group",str],
+  "bzirk": ["sales_area",str],
+  "konda": ["price_group_client",str],
+  "pltyp": ["price_list_type",str],
+  "lifsd": ["delivery_block_for_client",str],
+  "autlf": ["full_delivery_per_order",str],
+  "antlf": ["maximum_number_of_partial_deliveries_allowed_per_item","double"],
+  "kztlf": ["partial_delivery_at_item_level",str],
+  "kzazu": ["order_grouping_indicator",str],
+  "lprio": ["delivery_priority",str],
+  "eikto": ["our_account_with_the_client_or_supplier",str],
+  "waers": ["currency",str],
+  "klabc": ["client_classification",str],
+  "zterm": ["payment_terms_key",str],
+  "vkgrp": ["group_of_sellers",str],
+  "vkbur": ["sales_office",str],
+  "kvgr2": ["client_group_2",str],
+  "kvgr4": ["client_group_4",str],
+  "uebto": ["tolerance_limit_for_oversupply","double"],
+  "untto": ["tolerance_limit_for_incomplete_delivery","double"],
+  "uebtk": ["unlimited_oversupply_allowed",str]
+}
 
 # COMMAND ----------
 
@@ -39,7 +73,8 @@ class CleanProcess():
 
     def extractFile(self, table_name):
         try:
-            df_spark = spark.table(table_name).where(col("fecha_ejecucion") == self.actual_date.replace("/","-"))
+            today = datetime.today().strftime('%Y-%m-%d')
+            df_spark = spark.table(table_name).select("KUNNR","VKORG","VTWEG","SPART","BEGRU","LOEVM","AUFSD","KDGRP","BZIRK","KONDA","PLTYP","LIFSD","AUTLF","ANTLF","KZTLF","KZAZU","LPRIO","EIKTO","WAERS","KLABC","ZTERM","VKGRP","VKBUR","KVGR2","KVGR4","UEBTO","UNTTO","UEBTK").where(col("fecha_ejecucion") == today)
             print("registros -> ",df_spark.count())
             df = df_spark.toPandas()
             self.dataframe = df
@@ -50,70 +85,8 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df = self.dataframe
-            df = df[[
-                "KUNNR"
-                ,"VKORG"
-                ,"VTWEG"
-                ,"SPART"
-                ,"BEGRU"
-                ,"LOEVM"
-                ,"AUFSD"
-                ,"KDGRP"
-                ,"BZIRK"
-                ,"KONDA"
-                ,"PLTYP"
-                ,"LIFSD"
-                ,"AUTLF"
-                ,"ANTLF"
-                ,"KZTLF"
-                ,"KZAZU"
-                ,"LPRIO"
-                ,"EIKTO"
-                ,"WAERS"
-                ,"KLABC"
-                ,"ZTERM"
-                ,"VKGRP"
-                ,"VKBUR"
-                ,"KVGR2"
-                ,"KVGR4"
-                ,"UEBTO"
-                ,"UNTTO"
-                ,"UEBTK"
-            ]]          
-            
-            columns = {
-                "KUNNR":"client_code"
-                ,"VKORG":"sales_organization_code"
-                ,"VTWEG":"distribution_channel_code"
-                ,"SPART":"sector_code"
-                ,"BEGRU":"authorization_group"
-                ,"LOEVM":"deletion_request_for_client"
-                ,"AUFSD":"order_block_for_client"
-                ,"KDGRP":"client_group"
-                ,"BZIRK":"sales_area"
-                ,"KONDA":"price_group_client"
-                ,"PLTYP":"price_list_type"
-                ,"LIFSD":"delivery_block_for_client"
-                ,"AUTLF":"full_delivery_per_order"
-                ,"ANTLF":"maximum_number_of_partial_deliveries_allowed_per_item"
-                ,"KZTLF":"partial_delivery_at_item_level"
-                ,"KZAZU":"order_grouping_indicator"
-                ,"LPRIO":"delivery_priority"
-                ,"EIKTO":"our_account_with_the_client_or_supplier"
-                ,"WAERS":"currency"
-                ,"KLABC":"client_classification"
-                ,"ZTERM":"payment_terms_key"
-                ,"VKGRP":"group_of_sellers"
-                ,"VKBUR":"sales_office"
-                ,"KVGR2":"client_group_2"
-                ,"KVGR4":"client_group_4"
-                ,"UEBTO":"tolerance_limit_for_oversupply"
-                ,"UNTTO":"tolerance_limit_for_incomplete_delivery"
-                ,"UEBTK":"unlimited_oversupply_allowed"
-            }
-            
-            df = df.rename(columns=columns)
+            df = self.dataframe            
+            df=rename_dataframe_columns(df, column_names)
             
             # realizar actualización de códigos para oficinas de ventas
             df.loc[df["client_code"] == '0007000296', "sales_office"] = "PS17"
@@ -123,19 +96,12 @@ class CleanProcess():
             df.loc[df["client_code"] == '0007008313', "sales_office"] = "PS17"
             df.loc[df["client_code"] == '0007004634', "sales_office"] = "PS17"
 
-            df['ingest_date'] = pd.to_datetime(self.actual_date)
-            df['year'] = pd.to_datetime(self.actual_date).year
+            print(df.dtypes)
+            full_path = f'{self.path_data}{self.actual_date}/DATOS_MAESTROS_VENTAS_CLIENTES'
 
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection_data)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/DATOS_MAESTROS_VENTAS_CLIENTES.parquet'))
-
-            # Process to save data in zona-procesados
-            df.to_parquet("memory://temp.parquet",index=False)
-            with fsspec.open("memory://temp.parquet", 'rb') as file:
-                df_parquet = file.read()
-                blob_client.upload_blob(df_parquet, overwrite=True)
-
+            azureConn = AzureConnection(self.dl_connection_data)
+            azureConn.connect()
+            azureConn.upload_dataframe(df,full_path,self.out_container)
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar datos maestros ventas clientes', optExcInfo=sys.exc_info())
@@ -143,10 +109,15 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
-    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
-    path_data = os.environ.get('BLOB_BASE_ORGANIZACIONES_VENTAS_BELIV')
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+    
     dl_connection_data = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+
+    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
+    path_data = os.environ.get('BLOB_BASE_ORGANIZACIONES_VENTAS_BELIV')    
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
