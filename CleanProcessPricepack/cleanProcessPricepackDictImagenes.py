@@ -12,13 +12,9 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from azure.storage.blob import BlobServiceClient
-from datetime import datetime,timedelta
+from datetime import datetime
 import pandas as pd
-import numpy as np
 import warnings
-import binascii
-import base64
 import os
 # Variables
 from azureconnection import AzureConnection
@@ -75,7 +71,7 @@ except Exception as e:
 
 diccionario_imagenes={
     'id sku':['id_sku',str],
-    'nombre imagen':['img_name',str]
+    'nombre imagen':['image_name',str]
 }
 
 # COMMAND ----------
