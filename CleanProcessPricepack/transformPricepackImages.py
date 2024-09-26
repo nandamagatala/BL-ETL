@@ -13,18 +13,17 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-import matplotlib.image as mpimg
-import matplotlib.pyplot as plt
 from datetime import datetime
 from PIL import Image
 import pandas as pd
+import warnings
 import base64
-import cv2
 import os
 import io
 # Módulos necesarios para el procedimiento
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
+warnings.simplefilter("ignore")
 
 # COMMAND ----------
 
@@ -101,12 +100,12 @@ def get_img_base64(file,file_memory):
 
 # COMMAND ----------
 
-img_df = pd.DataFrame(columns=["name","original_size","resized_size"])
+img_df = pd.DataFrame(columns=["name","base64_original","base64_resized"])
 for file in lista:
     file_memory = azConnection.download_in_memory(settings.CRUDOS_CONTAINER_NAME,file)
     file_name,size_original,size_resized = get_img_base64(file,file_memory)
     # Create dataframe with name, original size and resized size
-    img_df = img_df.append(pd.DataFrame([[file_name,size_original,size_resized]],columns=["name","original_size","resized_size"]))
+    img_df = img_df.append(pd.DataFrame([[file_name,size_original,size_resized]],columns=["name","base64_original","base64_resized"]))
 
 # COMMAND ----------
 

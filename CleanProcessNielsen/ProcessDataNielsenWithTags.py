@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -13,38 +13,39 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from azure.storage.blob import BlobServiceClient
-from sys import getsizeof
-import pandas as pd
-import time
-import sys
-import warnings
 from datetime import datetime
-warnings.filterwarnings("ignore")
+import pandas as pd
+import warnings
+import time
+import os
+import gc
+
 # Variables
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
+from pandas_methods import rename_dataframe_columns
 # not limits of columns
+warnings.filterwarnings("ignore")
 pd.set_option('display.max_columns', None)
 
 # COMMAND ----------
 
 class Settings():
     # ENVIRONMENT
-    #try:
-    #    env_mode = dbutils.widgets.get('ENV_MODE')
-    #except:
-    #    env_mode = "kvBelivDataProd"
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
     # STORAGE CLOUD
-    DLBELIVDATA_NAME ="dlbelivdataprod"
-    DLBELIVDATA_KEY_CONNECTION ="RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg=="
-    DLBELIVDATA_CONNECTION ="DefaultEndpointsProtocol=https;AccountName=dlbelivdataprod;AccountKey=RvATTFM6WOKosdVRYx6750rySSj/zbsCKnyPULftDECHzO+WLofKo8Dez8tN0BOXLlzqliSEUBhR+AStIW7Rwg==;EndpointSuffix=core.windows.net"
+    DLBELIVDATA_NAME           = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-NAME')
+    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
+    DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    PROCESADOS_CONTAINER_NAME ="zona-procesados"
-    CRUDOS_CONTAINER_NAME ="zona-crudos"
+    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
-    LOG_CONTAINER ="logs"
-    LOG_FILE ="log_"
+    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
+    LOG_FILE      = os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
     PATH_NIELSEN= "nielsen/"
 
@@ -71,6 +72,70 @@ except Exception as e:
 
 # COMMAND ----------
 
+dict_nielsen_beliv = {
+    # |-> hier_num
+    'hier_num':['hier_num',int],
+    # |-> hier_level_num
+    'hier_level_num':['hier_level_num',int],
+    # |-> segment
+    "segmento-6":['segment',str], # versión para, beliv_centro_america/jugos_nectares
+    "segmento-4":['segment',str], # versión para, beliv_centro_america/aguas
+    #       segment no existe para beliv_ecuador/aguas
+    #       segment no existe para beliv_ecuador/energizantes
+    "segmento sabores":['segment',str], # versión para, beliv_ecuador/gaseosas
+    # |-> producer
+    "fabricante":['producer',str],
+    # |-> brand
+    "marca":['brand',str],
+    # |-> sub_brand
+    #         sub_brand no existe para beliv_centro_america/aguas
+    "submarca":['sub_brand',str], # versión para, beliv_centro_america/jugos_nectares y beliv_ecuador/gaseosas
+    #         sub_brand no existe para beliv_ecuador/aguas
+    #         sub_brand no existe para beliv_ecuador/energizantes
+    # |-> container
+    "envase":['container',str],   # versión para, beliv_centro_america/aguas
+    "envase-1":['container',str], # versión para, beliv_centro_america/jugos_nectares
+    "empaque/envase.":['container',str], # versión para, beliv_ecuador/aguas
+    "empaque/envase":['container',str], # versión para, beliv_ecuador/energizantes
+    # |-> envases 2
+    "envases 2":['packing',str],
+    #          container no existe para beliv_ecuador/gaseosas
+    # |-> size
+    "tamanos":['size',str], # versión para, beliv_centro_america/aguas y
+    "tamano-29":['size',str], # versión para, beliv_centro_america/jugos_nectares
+    "peso":['size',str], # versión para, beliv_ecuador/aguas, beliv_ecuador/energizantes y beliv_ecuador/gaseosas
+    # |-> flavor
+    "sabor":['flavor',str], # versión para, beliv_ecuador/aguas y beliv_ecuador/gaseosas
+    #     flavor no existe para beliv_centro_america/aguas
+    #     flavor no existe para beliv_centro_america/jugos_nectares
+    #     flavor no existe para beliv_ecuador/energizantes
+    # |-> light/regular
+    "light/regular":['light_regular',str],
+    #################################################################################################################
+    # DATOS CONCISTENTES
+
+    "mkt_tag":['mkt_tag',str],
+    "prod_code":['prod_code',str],
+
+    "source_name":['source_name',str],
+    "period":['period',"datetime64"],
+    "per_code":['per_code',str],
+
+    "mkt_code":['mkt_code',str],
+    "prod_tag":['prod_tag',str],
+    "per_code":['per_code',str],
+
+    "kpi":['kpi',str],
+    "value":['value',float],
+    "report_date":['report_date',"datetime64"],
+    "geographical_base":['geographical_base',str],
+    "base":['base',str],
+}
+
+list_to_delete = ["ALOE","SEGMENTO - DICC"]
+
+# COMMAND ----------
+
 def getDate(per_tag):
 	date = per_tag.split(" ")
 	months = {
@@ -89,60 +154,85 @@ def getDate(per_tag):
 	}
 	return date[1] + '/' + months[date[0]] + '/1'
 
+def downloadData(base_path, fileDim,date_file):
+    # Crear Path para de descarga de archivos
+    filePath = settings.PATH_NIELSEN+base_path+fileDim+date_file
+    fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=filePath,extension='csv')[0]
+    # Download file
+    return azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
+
 # COMMAND ----------
 
-dict_nielsen_rpa = {
-    # |-> hier_num
-    'HIER_NUM':['hier_num',str],
-    # |-> hier_level_num
-    'HIER_LEVEL_NUM':['hier_level_num',str],
-    # |-> segment
-    "SEGMENTO-6":['segment',str], # VERSIÓN PARA, beliv_centro_america/jugos_nectares
-    "SEGMENTO-4":['segment',str], # VERSIÓN PARA, beliv_centro_america/aguas
-    #       segment no existe para beliv_ecuador/aguas
-    #       segment no existe para beliv_ecuador/energizantes
-    "SEGMENTO SABORES":['segment',str], # VERSIÓN PARA, beliv_ecuador/gaseosas
-    # |-> producer
-    "FABRICANTE":['producer',str],
-    # |-> brand
-    "MARCA":['brand',str],
-    # |-> sub_brand
-    #         sub_brand no existe para beliv_centro_america/aguas
-    "SUBMARCA":['sub_brand',str], # VERSIÓN PARA, beliv_centro_america/jugos_nectares y beliv_ecuador/gaseosas
-    #         sub_brand no existe para beliv_ecuador/aguas
-    #         sub_brand no existe para beliv_ecuador/energizantes
-    # |-> container
-    "ENVASE":['container',str],   # VERSIÓN PARA, beliv_centro_america/aguas
-    "ENVASE-1":['container',str], # VERSIÓN PARA, beliv_centro_america/jugos_nectares
-    "EMPAQUE/ENVASE.":['container',str], # VERSIÓN PARA, beliv_ecuador/aguas
-    "EMPAQUE/ENVASE":['container',str], # VERSIÓN PARA, beliv_ecuador/energizantes
-    #          container no existe para beliv_ecuador/gaseosas
-    # |-> size
-    "TAMANOS":['size',str], # VERSIÓN PARA, beliv_centro_america/aguas y
-    "TAMANO-29":['size',str], # VERSIÓN PARA, beliv_centro_america/jugos_nectares
-    "PESO":['size',str], # VERSIÓN PARA, beliv_ecuador/aguas, beliv_ecuador/energizantes y beliv_ecuador/gaseosas
-    # |-> flavor
-    "SABOR":['flavor',str], # VERSIÓN PARA, beliv_ecuador/aguas y beliv_ecuador/gaseosas
-    #     flavor no existe para beliv_centro_america/aguas
-    #     flavor no existe para beliv_centro_america/jugos_nectares
-    #     flavor no existe para beliv_ecuador/energizantes
-    # DATOS CONCISTENTES
-    "geographical_base":['geographical_base',str],
-    "base":['base',str],
-    "source_name":['source_name',str],
-    "period":['period',"date"],
-    "mkt_tag":['mkt_tag',str],
-    "prod_tag":['prod_tag',str],
-    "per_tag":['per_tag',"date"],
-    "kpi":['kpi',str],
-    "value":['value',float],
-    "mkt_code":['mkt_code',str],
-    "per_code":['per_code',str],
-    "prod_code":['prod_code',str],
-    "ingest_date":['ingest_date',"date"],
-    "year":['year',int],
-    "report_date":['report_date',"date"]
-}
+def getJoinedData(base,date):
+    # 
+    df_fact = downloadData(base,"/fact_data/",date)
+    df_fact.rename(columns={"MKT_TAG":"mkt_code","PROD_TAG":"prod_code","PER_TAG":"per_code"},inplace=True)
+    # 
+    df_prod = downloadData(base,"/prod/",date)
+    df_prod = df_prod.loc[:,~df_prod.columns.str.contains("level")]
+    df_prod = df_prod.drop(["PARENT_TAG","HIER_NAME","HIER_LEVEL_NAME","SHORT","LONG","DISPLAY_ORDER"], axis=1)
+    #
+    df_joinedData = pd.merge(df_fact,df_prod,how="left",left_on="prod_code",right_on="TAG").drop(["TAG"],axis=1)
+    del df_fact
+    del df_prod
+    gc.collect()
+    # 
+    df_per = downloadData(base,"/per/",date)
+    df_per = df_per[["TAG","SHORT","report_date"]]
+    # 
+    df_joinedData = pd.merge(df_joinedData,df_per,how="left",left_on="per_code",right_on="TAG").drop(["TAG"],axis=1)
+    del df_per
+    gc.collect()
+    # 
+    df_mkt = downloadData(base,"/mkt/",date)
+    df_mkt = df_mkt[["TAG","SHORT"]]
+    df_mkt.rename(columns={"SHORT":"mkt_tag"},inplace=True)
+    # 
+    df_joinedData = pd.merge(df_joinedData,df_mkt,how="left",left_on="mkt_code",right_on="TAG").drop(["TAG"],axis=1)
+    del df_mkt
+    gc.collect()
+    # 
+    df_fct = downloadData(base,"/fct/",date)
+    df_fct.reset_index(drop=True, inplace=True)
+    facts_columns = df_fct["SHORT"].to_list()
+    # 
+    df_joinedData.columns = df_joinedData.columns.to_series().map(lambda key:df_fct.set_index("TAG")["SHORT"].to_dict().get(key, key))
+    del df_fct
+    gc.collect()
+    return df_joinedData,facts_columns
+
+def cleaData(df_joinedData_period,base_path):
+    df_joinedData_period["period"] = df_joinedData_period["SHORT"].apply(getDate)
+    df_joinedData_period["period"] = pd.to_datetime(df_joinedData_period["period"])
+    df_joinedData_period["year_month"] = df_joinedData_period["period"].dt.strftime("%Y_%m")
+
+    # Crear columnas que no vengan, dependiendo de las bases 
+
+    if base_path == "beliv_centro_america/aguas":
+        df_joinedData_period['sub_brand'] = "MARCA"
+    if base_path == "beliv_ecuador/aguas":
+        df_joinedData_period['segment'] = df_joinedData_period['gas'] + " " + df_joinedData_period['tipo']
+    if base_path == "beliv_ecuador/energizantes":
+        df_joinedData_period["segment"] = "ENERGÍA"
+
+    # Crear las columnas estaticas
+
+    df_joinedData_period['geographical_base'] = base_path.split("/")[0]
+    df_joinedData_period['base'] = "csd" if base_path.split("/")[1] == "gaseosas" else base_path.split("/")[1]
+    df_joinedData_period['source_name'] = 'beliv'
+
+    # Borrar columnas que no sean necesarias
+    df_joinedData_period = df_joinedData_period.drop(columns=list_to_delete, errors='ignore')
+    return df_joinedData_period
+
+# COMMAND ----------
+
+bases=[#"beliv_centro_america/aguas",
+       "beliv_centro_america/jugos_nectares",
+       #"beliv_ecuador/aguas",
+       #"beliv_ecuador/energizantes",
+       #"beliv_ecuador/gaseosas"
+       ]
 
 # COMMAND ----------
 
@@ -150,23 +240,8 @@ Dias = 10
 
 # COMMAND ----------
 
-COLUMNAS = {
-    "beliv_centro_america/aguas": {
-    },
-    "beliv_centro_america/jugos_nectares": {
-    },
-    "beliv_ecuador/aguas": {
-    },
-    "beliv_ecuador/energizantes": {
-    },
-    "beliv_ecuador/gaseosas":{
-    },
-}
-
-# COMMAND ----------
-
 dates_files = []
-for base in COLUMNAS.keys():
+for base in bases:
 	base_path = settings.PATH_NIELSEN+base
 	# Buscar si existe un archivo entrante en la fecha buscando en los datos del periodo
 	complete_path = base_path + "/per/"
@@ -174,127 +249,53 @@ for base in COLUMNAS.keys():
 	if len(lista)==0:
 		print(f"No se encontraron archivos en {complete_path}")
 		continue
-	# append [base_path,lista[0].replace(base_path+"/per/","")[:10]]
-	dates_files.append([base_path,lista[0].replace(base_path+"/per/","")[:10]])
+	for i in range(len(lista)):
+		dates_files.append([base_path,lista[i].replace(base_path+"/per/","")[:10]])
 dates_files
 
 # COMMAND ----------
 
 for base_date in dates_files:
-	# Extract metadata
-	base_path = base_date[0].replace(settings.PATH_NIELSEN,"")
-	date = base_date[1]
-	# DESCARGAS
-	#############################################################################################################
-	# Find filename DIM
-	file_path_dim = "nielsen/"+base_path + "/dim/" + date
-	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_dim,extension='csv')[0]
-	# Download file
-	df_dim = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
-	print("Lectura de Dim")
-	#############################################################################################################
-	# Find filename DIM
-	file_path_fact = "nielsen/"+base_path + "/fact_data/" + date
-	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_fact,extension='csv')[0]
-	# Download file
-	df_fact = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
-	print("Lectura de Fact Data")
-	#############################################################################################################
-	# Find filename DIM
-	file_path_fct = "nielsen/"+base_path + "/fct/" + date
-	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_fct,extension='csv')[0]
-	# Download file
-	df_fct = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
-	print("Lectura de Fct")
-	#############################################################################################################
-	# Find filename DIM
-	file_path_mkt = "nielsen/"+base_path + "/mkt/" + date
-	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_mkt,extension='csv')[0]
-	# Download file
-	df_mkt = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
-	print("Lectura de MKT")
-	#############################################################################################################
-	# Find filename DIM
-	file_path_per = "nielsen/"+base_path + "/per/" + date
-	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_per,extension='csv')[0]
-	# Download file
-	df_per = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
-	print("Lectura de PER")
-	#############################################################################################################
-	# Find filename DIM
-	file_path_prod = "nielsen/"+base_path + "/prod/" + date
-	fl_path=azConnection.blobs_from(container=settings.CRUDOS_CONTAINER_NAME,basePath=file_path_prod,extension='csv')[0]
-	# Download file
-	df_prod = azConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=fl_path,sep='|',encoding='ISO-8859-1')
-	#############################################################################################################
+    start = time.time()
+    # Extract metadata
+    base_path = base_date[0].replace(settings.PATH_NIELSEN,"")
+    date = base_date[1]
 
-	print(f'size before none of file_dim {getsizeof(df_dim)} file_fact_data {getsizeof(df_fact)} file_fct {getsizeof(df_fct)} file_mkt {getsizeof(df_mkt)} file_per {getsizeof(df_per)} file_prod {getsizeof(df_prod)}')
+    df_joinedData,facts_columns = getJoinedData(base_path,date)
 
-	# Transformaciones
-	df_fact.rename(columns={'MKT_TAG':'mkt_code','PROD_TAG':'prod_code','PER_TAG':'per_code'}, inplace=True)
+    print("|-> Antes del melt toma ",time.time()-start)
 
-	columns = df_fct[['TAG', 'SHORT']].copy().set_index('TAG').to_dict()
-	columnas_prod = COLUMNAS[base_path]
+    # Recorrer las filas del dataframe conjunto
+    for row_per in df_joinedData["per_code"].unique():
+        start = time.time()
+        print("_"*75)
+        print("|-> Inicio de lectura de Mes",row_per)
+        df_joinedData_period = df_joinedData[df_joinedData['per_code'] == row_per].copy()
+        df_joinedData = df_joinedData[df_joinedData['per_code'] != row_per].copy()
 
-	print("prod columns name1:",df_prod.columns)
-	df_prod.rename(columns=columnas_prod, inplace=True)
-	print("df_prod columns name2:",df_prod.columns)
+        df_joinedData_period = cleaData(df_joinedData_period,base_path)
 
-	if base_path == "nielsen/beliv_ecuador/aguas":
-		df_prod['GAS_TIPO'] = df_prod['GAS'] + " " + df_prod['TIPO']
+        all_columns_nofacts = [col for col in df_joinedData_period.columns if col not in facts_columns]
 
-	for raw_per_tag in df_per['TAG'].unique():
-		df_temporal = df_fact[df_fact['per_code'] == raw_per_tag].copy()
-		df_fact = df_fact[df_fact['per_code'] != raw_per_tag].copy()
+        melt_time = time.time()
+        df = pd.melt(df_joinedData_period, id_vars=all_columns_nofacts,value_vars=facts_columns,var_name='kpi',value_name='value')
+        print("|-> Hasta el melt toma ",time.time()-start," El tiempo de melt fue de ",time.time()-melt_time)
 
-		per_tag = df_per[df_per['TAG'] == raw_per_tag]['SHORT'].values[0]
-		report_date = df_per[df_per['TAG'] == raw_per_tag]['report_date'].values[0]
+        del df_joinedData_period
+        gc.collect()
 
-		## COLOCANDO PERIODO EN LA VARIABLE GLOBAL
-		str_period_temporal = getDate(per_tag)
-		period_temporal = pd.to_datetime(str_period_temporal)
-		print(str_period_temporal)
+        # Select and convert columns
+        df = rename_dataframe_columns(df, dict_nielsen_beliv)
 
-		print('obtener columnas por tag y short')
-		df_temporal.columns = df_temporal.columns.to_series().map(lambda key: columns.get("SHORT").get(key) if key in columns.get("SHORT") else key)
-		print('aplicar actualización de nombre de columnas')
-		df_temporal["mkt_tag"] = df_temporal["mkt_code"].map(df_mkt.set_index("TAG")["SHORT"])
-		print('mkt_tag actualizar los valores de tag a short')
-		df_temporal["per_tag"] = df_temporal["per_code"].map(df_per.set_index("TAG")["SHORT"])
-		print('per_tag actualizar los valores de tag a short')
+        load_path="nielsen/"+base_path+"/"+date+"/cam_jnsd_"+df["year_month"].unique()[0]
+        end = time.time()
+        print("|-> Fin de carga del mes :", (end-start), "s")
+        print("|-> Carga de datos a:\n",load_path)
+        azConnection.upload_dataframe(df,load_path,settings.PROCESADOS_CONTAINER_NAME)
 
-		columns_temp = list(df_temporal.columns)
+        del df
+        gc.collect()
 
+# COMMAND ----------
 
-		start = time.time()
-		df = pd.melt(df_temporal, id_vars=columns_temp[0:3]+columns_temp[-2:],value_vars=columns_temp[3:-2],var_name='kpi',value_name='value')
-		end = time.time()
-		print("melt :", (end-start), "s")
-		df['geographical_base'] = base_path.split("/")[0]
-		df['base'] = "csd" if base_path.split("/")[1] == "gaseosas" else base_path.split("/")[1]
-		df['period'] = period_temporal
-		#df['period'] = df['period'].dt.date
-		#df['ingest_date'] = pd.to_datetime(actual_date)
-		#df['ingest_date'] = df['ingest_date'].dt.date
-		df['year'] = period_temporal.year
-		df['report_date'] = pd.to_datetime(report_date)
-		#df['report_date'] = df['report_date'].dt.date
-		df['source_name'] = 'beliv'
-
-		# Este for es para agregar las columnas de la tabla de productos
-
-		for v in columnas_prod.values():
-			df[v] = df['prod_code'].map(df_prod.set_index('TAG')[v])
-
-		if base_path == "beliv_centro_america/aguas":
-			df['sub_brand'] = "MARCA"
-		if base_path == "beliv_ecuador/aguas":
-			df["segment"] = df["prod_code"].map(df_prod.set_index("TAG")["GAS_TIPO"])
-		if base_path == "beliv_ecuador/energizantes":
-			df["segment"] = "ENERGÍA"
-
-		df["prod_tag"] = df["prod_code"].map(df_prod.set_index("TAG")["SHORT"])
-  
-		load_path="nielsen/"+base_path+"/"+date+"/nielsen_"+str(per_tag.replace(" ","_")).lower()
-		azConnection.upload_dataframe(df,load_path,settings.PROCESADOS_CONTAINER_NAME)
-	break
+GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=False)
