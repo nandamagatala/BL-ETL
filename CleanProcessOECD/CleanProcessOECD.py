@@ -12,17 +12,14 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from azure.storage.blob import BlobServiceClient
-from datetime import datetime,timedelta
 import pandas as pd
-import numpy as np
 import warnings
-import time
 import io
 import os
 # Variables
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
+pd.set_option('display.max_columns', None)
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
@@ -80,18 +77,22 @@ def metadata_path(str_path):
 
 def main(df_entrada):
 	df_entrada=df_entrada[df_entrada['INDICATOR']=='CCI']
-	df_entrada.rename(columns={'INDICATOR':'indicator','SUBJECT':'subject','FREQUENCY':'frequency','OBS_VALUE':'value','COUNTRY':'country'},inplace=True)
+	df_entrada.rename(columns={'INDICATOR':'indicator',
+							'SUBJECT':'subject',
+							'FREQUENCY':'frequency',
+							'OBS_VALUE':'value',
+							'COUNTRY':'country'},inplace=True)
 	df_entrada['date']=df_entrada['TIME_PERIOD'].astype(str)+"-01"
-	df_entrada['date']=pd.to_datetime(df_entrada['date'],format='%Y-%m-%d')
-	df_entrada=df_entrada[['indicator','subject','frequency','country','value','date']]
+	df_entrada['date']=pd.to_datetime(df_entrada['date'],format='%Y-%m-%d').dt.date
+	df_entrada["year"]=pd.to_datetime(df_entrada['TIME_PERIOD'],format='%Y-%m').dt.year
+	df_entrada=df_entrada[['indicator','subject','frequency','country','value','date','year']]
 	df_entrada.replace({'frequency': {'M': 'month'}},inplace=True)
-	df_entrada['year']=df_entrada['date'].dt.year
 	df_entrada=df_entrada[df_entrada['country'].notnull()]
 	return df_entrada
 
 # COMMAND ----------
 
-Dias=15
+Dias=2
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.oecd,extension='parquet')
 for file in lista:
     print('_________   ' + file+ '   __________')
