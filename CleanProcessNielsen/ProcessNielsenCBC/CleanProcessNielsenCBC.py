@@ -127,15 +127,15 @@ categorical_names={
             "limas y naranjas":["flavor",str],
             "sabor":["flavor",str],
             # variantes de la columna "hierarchy_level"
-            "hierarchy_level":["hierarchy_level",int],
+            "hierarchy_level":["hier_level_num",int],
             # variantes de la columna "hierarchy_level_name"
-            "hierarchy_level_name":["hierarchy_level_name",str],
+            "hierarchy_level_name":["hier_level_tag",str],
             # variantes de la columna "hierarchy_number"
-            "hierarchy_number":["hierarchy_number",int],
-            # variantes de la columna "mkt_description"
-            "market description":["mkt_description",str],
+            "hierarchy_number":["hier_num",int],
+            # variantes de la columna "mkt_tag"
+            "market description":["mkt_tag",str],
             # variantes de la columna "mkt_id"
-            "market_id":["mkt_id",str],
+            "market_id":["mkt_code",str],
             # variantes de la columna "consumption_occasion"
             "ocassions":["consumption_occasion",str],
             # variantes de la columna "ocassion_dict"
@@ -149,7 +149,7 @@ categorical_names={
             "manufacturer":["producer",str],
             "manufacturer i":["producer",str],
             # variantes de la columna "product_id"
-            "product_id":["product_id",int],
+            "product_id":["prod_code",int],
             # variantes de la columna "returnability"
             "package":["returnability",str],
             "ret/no ret":["returnability",str],

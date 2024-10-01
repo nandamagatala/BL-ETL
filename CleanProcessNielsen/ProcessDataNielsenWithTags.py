@@ -19,7 +19,6 @@ import warnings
 import time
 import os
 import gc
-
 # Variables
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
@@ -95,7 +94,7 @@ dict_nielsen_beliv = {
     # |-> container
     "envase":['container',str],   # versión para, beliv_centro_america/aguas
     "envase-1":['container',str], # versión para, beliv_centro_america/jugos_nectares
-    "empaque/envase.":['container',str], # versión para, beliv_ecuador/aguas
+    "empaque/envase.":['ocassion',str], # versión para, beliv_ecuador/aguas
     "empaque/envase":['container',str], # versión para, beliv_ecuador/energizantes
     # |-> envases 2
     "envases 2":['packing',str],
@@ -111,6 +110,7 @@ dict_nielsen_beliv = {
     #     flavor no existe para beliv_ecuador/energizantes
     # |-> light/regular
     "light/regular":['light_regular',str],
+    "regular/light":['light_regular',str],
     #################################################################################################################
     # DATOS CONCISTENTES
 
@@ -178,6 +178,8 @@ def getJoinedData(base,date):
     gc.collect()
     # 
     df_per = downloadData(base,"/per/",date)
+    if "report_date" not in df_per.columns:
+        df_per["report_date"] = pd.to_datetime(date)
     df_per = df_per[["TAG","SHORT","report_date"]]
     # 
     df_joinedData = pd.merge(df_joinedData,df_per,how="left",left_on="per_code",right_on="TAG").drop(["TAG"],axis=1)
@@ -203,6 +205,7 @@ def getJoinedData(base,date):
 
 def cleaData(df_joinedData_period,base_path):
     df_joinedData_period["period"] = df_joinedData_period["SHORT"].apply(getDate)
+    df_joinedData_period.drop(columns=["SHORT"], errors='ignore', inplace=True)
     df_joinedData_period["period"] = pd.to_datetime(df_joinedData_period["period"])
     df_joinedData_period["year_month"] = df_joinedData_period["period"].dt.strftime("%Y_%m")
 
@@ -211,6 +214,7 @@ def cleaData(df_joinedData_period,base_path):
     if base_path == "beliv_centro_america/aguas":
         df_joinedData_period['sub_brand'] = "MARCA"
     if base_path == "beliv_ecuador/aguas":
+        df_joinedData_period['sub_brand'] = "MARCA"
         df_joinedData_period['segment'] = df_joinedData_period['gas'] + " " + df_joinedData_period['tipo']
     if base_path == "beliv_ecuador/energizantes":
         df_joinedData_period["segment"] = "ENERGÍA"
@@ -234,9 +238,17 @@ bases=[#"beliv_centro_america/aguas",
        #"beliv_ecuador/gaseosas"
        ]
 
+base_name_file = {
+    "beliv_centro_america/aguas": "cam_aguas",
+    "beliv_centro_america/jugos_nectares": "cam_jnsd",
+    "beliv_ecuador/aguas": "ec_aguas",
+    "beliv_ecuador/energizantes": "ec_energizantes",
+    "beliv_ecuador/gaseosas": "ec_gaseosas"
+}
+
 # COMMAND ----------
 
-Dias = 10
+Dias = 980
 
 # COMMAND ----------
 
@@ -251,11 +263,18 @@ for base in bases:
 		continue
 	for i in range(len(lista)):
 		dates_files.append([base_path,lista[i].replace(base_path+"/per/","")[:10]])
+# Eliminar el primer y segundo elemento de la lista
+dates_files = dates_files[9:]
+# 
 dates_files
 
 # COMMAND ----------
 
 for base_date in dates_files:
+    print("="*100)
+    print("="*100)
+    print("Procesando base: ",base_date[0])
+    print("Procesando fecha: ",base_date[1])
     start = time.time()
     # Extract metadata
     base_path = base_date[0].replace(settings.PATH_NIELSEN,"")
@@ -268,8 +287,8 @@ for base_date in dates_files:
     # Recorrer las filas del dataframe conjunto
     for row_per in df_joinedData["per_code"].unique():
         start = time.time()
-        print("_"*75)
-        print("|-> Inicio de lectura de Mes",row_per)
+        print(" |   ........................................................................................   |")
+        print(" |-> Inicio de lectura de Mes",row_per)
         df_joinedData_period = df_joinedData[df_joinedData['per_code'] == row_per].copy()
         df_joinedData = df_joinedData[df_joinedData['per_code'] != row_per].copy()
 
@@ -279,7 +298,7 @@ for base_date in dates_files:
 
         melt_time = time.time()
         df = pd.melt(df_joinedData_period, id_vars=all_columns_nofacts,value_vars=facts_columns,var_name='kpi',value_name='value')
-        print("|-> Hasta el melt toma ",time.time()-start," El tiempo de melt fue de ",time.time()-melt_time)
+        print(" |-> Hasta el melt toma ",time.time()-start," El tiempo de melt fue de ",time.time()-melt_time)
 
         del df_joinedData_period
         gc.collect()
@@ -287,14 +306,18 @@ for base_date in dates_files:
         # Select and convert columns
         df = rename_dataframe_columns(df, dict_nielsen_beliv)
 
-        load_path="nielsen/"+base_path+"/"+date+"/cam_jnsd_"+df["year_month"].unique()[0]
+        load_path="nielsen2/"+base_path+"/"+date+"/"+base_name_file[base_path]+"_"+df["year_month"].unique()[0]
+        df.drop(columns=["year_month"], errors='ignore', inplace=True)
+
         end = time.time()
-        print("|-> Fin de carga del mes :", (end-start), "s")
-        print("|-> Carga de datos a:\n",load_path)
+        print(" |-> Fin de carga del mes :", (end-start), "s")
+        print(" |-> Carga de datos a:\n",load_path)
         azConnection.upload_dataframe(df,load_path,settings.PROCESADOS_CONTAINER_NAME)
 
         del df
         gc.collect()
+    del df_joinedData
+    gc.collect()
 
 # COMMAND ----------
 
