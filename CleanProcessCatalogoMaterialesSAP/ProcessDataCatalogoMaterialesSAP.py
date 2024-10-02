@@ -216,7 +216,7 @@ def transformData():
     
     # Extracción de información de las tablas fuentes
     df_mara = spark.sql(f"""SELECT MATNR, MTART, MATKL, EXTWG, PRDHA, MEINS, NTGEW, GEWEI, VOLUM, VOLEH, ERSDA,
-                           LVORM, MSTAE FROM {mara_table}""")    
+                           LVORM, MSTAE FROM {mara_table} where MATNR is not null""")    
     df_mara = df_mara.toPandas()   
     df_mara['LVORM'] = ["true" if str(item).lower() == "x" else "false" for item in list(df_mara['LVORM'])]
     df_mara = df_mara.sort_values(by=['MATNR', 'ERSDA'])
