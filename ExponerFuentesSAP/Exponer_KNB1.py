@@ -53,16 +53,11 @@ class ExposeSAP:
 
 def extractAndExpose():
     dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
-    # table_name = os.environ.get('TABLE_NAME_KNB1')
-    # file_path = os.environ.get('FILE_PATH_KNB1')    
-    # in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    # log_container = os.environ.get('LOG_CONTAINER')
-    # log_file = os.environ.get('LOG_FILE')
-    table_name = "beliv_prd.sap_ecc.tbl_mm_knb1"
-    file_path = "SAP/SAP_ECC/KNB1/"
-    in_container = "zona-crudos"
-    log_container = "logs"
-    log_file = "log_"
+    table_name = os.environ.get('TABLE_NAME_KNB1')
+    file_path = os.environ.get('FILE_PATH_KNB1')    
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    log_container = os.environ.get('LOG_CONTAINER')
+    log_file = os.environ.get('LOG_FILE')
 
     actual_date = datetime.today().strftime('%Y/%m')
 
