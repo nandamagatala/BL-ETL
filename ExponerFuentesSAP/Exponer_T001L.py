@@ -74,9 +74,9 @@ def extractAndExpose():
         body = f"<h3>Error al extraer la fuente SAP T001L</h3>"
         send_email.addHTML(SendAutomatedEmail.Section.ERRORS.value,body)
         send_email.sendEmail()
-        log.error(f'Error al exponer la fuente SAP T030', optExcInfo = sys.exc_info())
+        log.error(f'Error al exponer la fuente SAP T001L', optExcInfo = sys.exc_info())
         
-    log.info('Fin de extraccion T030', ignore=False)
+    log.info('Fin de extraccion T001L', ignore=False)
     
 
 
