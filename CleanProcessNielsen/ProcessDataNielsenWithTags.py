@@ -59,7 +59,7 @@ GLOBALLOG = GlobalLog(filename="Carga de Nielsen RPA",
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=False)
+GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=True)
 
 # COMMAND ----------
 
@@ -76,6 +76,9 @@ dict_nielsen_beliv = {
     'hier_num':['hier_num',int],
     # |-> hier_level_num
     'hier_level_num':['hier_level_num',int],
+    # |-> hier_level_tag
+    'hier_level_tag':['hier_level_tag',str],
+
     # |-> segment
     "segmento-6":['segment',str], # versión para, beliv_centro_america/jugos_nectares
     "segmento-4":['segment',str], # versión para, beliv_centro_america/aguas
@@ -94,12 +97,12 @@ dict_nielsen_beliv = {
     # |-> container
     "envase":['container',str],   # versión para, beliv_centro_america/aguas
     "envase-1":['container',str], # versión para, beliv_centro_america/jugos_nectares
-    "empaque/envase.":['ocassion',str], # versión para, beliv_ecuador/aguas
     "empaque/envase":['container',str], # versión para, beliv_ecuador/energizantes
     # |-> envases 2
-    "envases 2":['packing',str],
+    "envases 2":['container_2',str],
     #          container no existe para beliv_ecuador/gaseosas
     # |-> size
+    "tamanos-1":['size',str], # versión para centro america para aguas
     "tamanos":['size',str], # versión para, beliv_centro_america/aguas y
     "tamano-29":['size',str], # versión para, beliv_centro_america/jugos_nectares
     "peso":['size',str], # versión para, beliv_ecuador/aguas, beliv_ecuador/energizantes y beliv_ecuador/gaseosas
@@ -109,8 +112,13 @@ dict_nielsen_beliv = {
     #     flavor no existe para beliv_centro_america/jugos_nectares
     #     flavor no existe para beliv_ecuador/energizantes
     # |-> light/regular
-    "light/regular":['light_regular',str],
-    "regular/light":['light_regular',str],
+    "light/regular":['calorie_rating',str],
+    "regular/light":['calorie_rating',str],
+    # Returnability
+    "ret/no ret":["returnability",str],
+    # Ocassion
+    "empaque/envase.":['ocassion',str], # versión para, beliv_ecuador/aguas
+    "serves":['ocassion',str], #
     #################################################################################################################
     # DATOS CONCISTENTES
 
@@ -122,7 +130,6 @@ dict_nielsen_beliv = {
     "per_code":['per_code',str],
 
     "mkt_code":['mkt_code',str],
-    "prod_tag":['prod_tag',str],
     "per_code":['per_code',str],
 
     "kpi":['kpi',str],
@@ -132,7 +139,7 @@ dict_nielsen_beliv = {
     "base":['base',str],
 }
 
-list_to_delete = ["ALOE","SEGMENTO - DICC"]
+list_to_delete = ["ALOE","SEGMENTO - DICC","MARCAS","SEGMENTO"]
 
 # COMMAND ----------
 
@@ -170,7 +177,7 @@ def getJoinedData(base,date):
     # 
     df_prod = downloadData(base,"/prod/",date)
     df_prod = df_prod.loc[:,~df_prod.columns.str.contains("level")]
-    df_prod = df_prod.drop(["PARENT_TAG","HIER_NAME","HIER_LEVEL_NAME","SHORT","LONG","DISPLAY_ORDER"], axis=1)
+    df_prod = df_prod.drop(["PARENT_TAG","HIER_NAME","SHORT","LONG","DISPLAY_ORDER"], axis=1)
     #
     df_joinedData = pd.merge(df_fact,df_prod,how="left",left_on="prod_code",right_on="TAG").drop(["TAG"],axis=1)
     del df_fact
@@ -215,15 +222,17 @@ def cleaData(df_joinedData_period,base_path):
         df_joinedData_period['sub_brand'] = "MARCA"
     if base_path == "beliv_ecuador/aguas":
         df_joinedData_period['sub_brand'] = "MARCA"
-        df_joinedData_period['segment'] = df_joinedData_period['gas'] + " " + df_joinedData_period['tipo']
+        df_joinedData_period['segment'] = df_joinedData_period['GAS'] + " " + df_joinedData_period['TIPO']
+        if "PERSONAL/FAMILIAR" in df_joinedData_period.columns:
+            df_joinedData_period.drop(columns=["EMPAQUE/ENVASE."], errors='ignore', inplace=True)
+            df_joinedData_period.rename(columns={"PERSONAL/FAMILIAR":"ocassion"},inplace=True)
     if base_path == "beliv_ecuador/energizantes":
         df_joinedData_period["segment"] = "ENERGÍA"
 
     # Crear las columnas estaticas
-
     df_joinedData_period['geographical_base'] = base_path.split("/")[0]
     df_joinedData_period['base'] = "csd" if base_path.split("/")[1] == "gaseosas" else base_path.split("/")[1]
-    df_joinedData_period['source_name'] = 'beliv'
+    df_joinedData_period['source_name'] = 'BELIV'
 
     # Borrar columnas que no sean necesarias
     df_joinedData_period = df_joinedData_period.drop(columns=list_to_delete, errors='ignore')
@@ -232,8 +241,8 @@ def cleaData(df_joinedData_period,base_path):
 # COMMAND ----------
 
 bases=[#"beliv_centro_america/aguas",
-       "beliv_centro_america/jugos_nectares",
-       #"beliv_ecuador/aguas",
+       #"beliv_centro_america/jugos_nectares",
+       "beliv_ecuador/aguas",
        #"beliv_ecuador/energizantes",
        #"beliv_ecuador/gaseosas"
        ]
@@ -248,7 +257,8 @@ base_name_file = {
 
 # COMMAND ----------
 
-Dias = 980
+Dias = 965
+#Dias = 264
 
 # COMMAND ----------
 
@@ -263,10 +273,22 @@ for base in bases:
 		continue
 	for i in range(len(lista)):
 		dates_files.append([base_path,lista[i].replace(base_path+"/per/","")[:10]])
-# Eliminar el primer y segundo elemento de la lista
-dates_files = dates_files[9:]
-# 
+dates_files = dates_files[-1:]
 dates_files
+
+# COMMAND ----------
+
+columnas_eliminar=[
+# ["beliv_centro_america/jugos_nectares","2023/07/10","MARCAS"],
+]
+
+def deleteSpecificColumns(df,columnas_eliminar,base,date):
+    # si la base y la columna se encuentran en la lista de columnas a eliminar
+    if base in base_path and date in base_date[1]:
+        for column in columnas_eliminar:
+            if column[0] in base and column[1] in date:
+                df.drop(column[2], axis=1, inplace=True)
+    return df
 
 # COMMAND ----------
 
@@ -281,6 +303,7 @@ for base_date in dates_files:
     date = base_date[1]
 
     df_joinedData,facts_columns = getJoinedData(base_path,date)
+    deleteSpecificColumns(df_joinedData,columnas_eliminar,base_path,base_date[1])
 
     print("|-> Antes del melt toma ",time.time()-start)
 
@@ -321,4 +344,4 @@ for base_date in dates_files:
 
 # COMMAND ----------
 
-GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=False)
+GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=True)

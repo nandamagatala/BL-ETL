@@ -19,7 +19,6 @@ branch = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-BRANCH"
 # Librerías necesarias para el procedimiento
 from sys import getsizeof
 import pandas as pd
-import numpy as np
 import warnings
 import time
 import zlib
