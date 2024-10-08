@@ -71,7 +71,7 @@ def cleanXlsxFile(df):
     columns = {
         "Año":"anio",
         "Período":"periodo",
-        "Soc.":"sociedad",
+        "Soc.":"soc",
         "Cuenta":"cuenta",
         "Nº doc.":"no_doc",
         "Cta.CP":"cta_cp",
@@ -151,7 +151,7 @@ for file in lista:
     print('_________   ' + file+ '   __________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
     df = cleanXlsxFile(lecture)
-    azureConnection.upload_dataframe(lecture,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
+    azureConnection.upload_dataframe(df,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
