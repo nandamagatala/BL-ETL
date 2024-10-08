@@ -1,6 +1,6 @@
 # Databricks notebook source
 # Ambiente de ejecución del notebook
-ENV_MODE = "kvBelivDataProd" # dbutils.widgets.get("ENV_MODE")
+ENV_MODE = dbutils.widgets.get("ENV_MODE")
 
 # COMMAND ----------
 
