@@ -9,6 +9,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install fsspec
 %pip install xlrd
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
+# test
 
 # COMMAND ----------
 
