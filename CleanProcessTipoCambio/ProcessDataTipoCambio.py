@@ -43,11 +43,11 @@ class CleanProcess():
             df = dataframe
             
             columns = {
-                "escenario_cd":"scenery",                
-                "divisa_cd":"currency",
-                "tasa_val":"factor",
-                "periodo_mes_dt":"period",
-                "anio_cd":"year"
+                "escenario_cd":"scenery", # 
+                "divisa_destino_cd":"currency", #
+                "tasa_cambio_divisa_val":"factor", #
+                "periodo_mes_dt":"period", #
+                "anio_cd":"year" 
             }
             
             df = df.rename(columns=columns)
@@ -55,36 +55,41 @@ class CleanProcess():
             df['year'] = df['year'].astype(str)
             #df['fisc_per'] = df['period'].dt.year.astype(str) + '0' + df['period'].dt.month.astype(str).str.zfill(2)
             df['fisc_per'] = df['year']+ "0"+ df['mes_cd'].apply(lambda x: f"{x:02d}")
-
-            df = df.drop(columns=['mes_cd', 'unidad_cd'])
+            
+            df = df.drop(columns=['tipo_tasa_txt', 'divisa_fuente_cd']) 
 
             return df
             
-                
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar TIPO CAMBIO SAP', optExcInfo=sys.exc_info())
     
-    def saveCatalog(self, dataframe,path_data):
+    # def saveCatalog(self, dataframe,path_data):
 
-        try:
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
-            dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
+    #     try:
+    #         blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
+    #         dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
 
-            with fsspec.open("memory://temp.parquet", 'rb') as file:
-                    df_parquet = file.read()
-                    #blob_client.upload_blob(df_parquet, overwrite=True)
+    #         with fsspec.open("memory://temp.parquet", 'rb') as file:
+    #                 df_parquet = file.read()
+    #                 #blob_client.upload_blob(df_parquet, overwrite=True)
 
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/TIPO_CAMBIO.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
-        except Exception as e:
-            self.globallog.error(
-                f'Error al procesar TIPO CAMBIO SAP', optExcInfo=sys.exc_info())
+    #         blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/TIPO_CAMBIO.parquet'))
+    #         blob_client.upload_blob(df_parquet, overwrite=True)
+    #     except Exception as e:
+    #         self.globallog.error(
+    #             f'Error al procesar TIPO CAMBIO SAP', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
+from pyspark.sql.functions import to_date, col, year
+
 def transformData():
-    env_mode = dbutils.widgets.get('ENV_MODE') if dbutils.widgets.get('ENV_MODE') else "kvBelivDataProd"
+    try: 
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+
     path_data = os.environ.get('BLOB_BASE_TIPO_CAMBIO_BELIV')
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
@@ -98,17 +103,18 @@ def transformData():
 
     log.info('Inicio de Procesamiento Tipo cambio SAP', ignore=False)
 
-    df_cambio = spark.sql("""SELECT * FROM commercial_prd.precios_public.maestro_divisas""")    
-    df_cambio = df_cambio.toPandas()   
-    
+    df_cambio = spark.sql("""SELECT * FROM integrations_prd.oracle_epm_public.datos_divisas_oracle_epm WHERE tipo_tasa_txt='Average Rate'""")
+
+    df_cambio = df_cambio.withColumn("anio_cd", year(col("periodo_mes_dt")))
+    # df_cambio.show()
+
+    df_cambio = df_cambio.toPandas()
     df = clean_process.processData(df_cambio)
     print(df)
 
     # Almacenamiento de información final
-    clean_process.saveCatalog(df,path_data)
-    log.info('Fin de Procesamiento Tipo cambio SAP', ignore=False)
-
-    
+    # clean_process.saveCatalog(df,path_data)
+    # log.info('Fin de Procesamiento Tipo cambio SAP', ignore=False)
 
 
 # COMMAND ----------
