@@ -83,7 +83,6 @@ def transformData():
         env_mode = "kvBelivDataProd"
 
     path_data = os.environ.get('BLOB_BASE_TIPO_CAMBIO_BELIV')
-    print("path_data", path_data)
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -104,7 +103,6 @@ def transformData():
 
     df_cambio = df_cambio.toPandas()
     df = clean_process.processData(df_cambio)
-    print(df)
 
     # Almacenamiento de información final
     clean_process.saveCatalog(df,path_data)
