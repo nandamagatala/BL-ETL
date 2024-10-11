@@ -26,6 +26,7 @@ from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
 from pyspark.sql.functions import col,when,row_number
 from pyspark.sql import Window
+from azureconnection import AzureConnection
 
 # COMMAND ----------
 
@@ -64,25 +65,16 @@ class CleanProcess():
             self.globallog.error(
                 f'Error al procesar TIPO CAMBIO SAP', optExcInfo=sys.exc_info())
     
-    # def saveCatalog(self, dataframe,path_data):
+    def saveCatalog(self, dataframe,path_data):
+        azureConnect = AzureConnection(self.dl_connection)
+        azureConnect.connect()
+        full_path = self.path_data + self.actual_date + '/TIPO_CAMBIO'
+        azureConnect.upload_dataframe(dataframe, full_path, self.out_container)
 
-    #     try:
-    #         blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)         
-    #         dataframe.to_parquet("memory://temp.parquet", engine='pyarrow', index=False)
-
-    #         with fsspec.open("memory://temp.parquet", 'rb') as file:
-    #                 df_parquet = file.read()
-    #                 #blob_client.upload_blob(df_parquet, overwrite=True)
-
-    #         blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/TIPO_CAMBIO.parquet'))
-    #         blob_client.upload_blob(df_parquet, overwrite=True)
-    #     except Exception as e:
-    #         self.globallog.error(
-    #             f'Error al procesar TIPO CAMBIO SAP', optExcInfo=sys.exc_info())
 
 # COMMAND ----------
 
-from pyspark.sql.functions import to_date, col, year
+from pyspark.sql.functions import to_date, col, year, month
 
 def transformData():
     try: 
@@ -91,11 +83,13 @@ def transformData():
         env_mode = "kvBelivDataProd"
 
     path_data = os.environ.get('BLOB_BASE_TIPO_CAMBIO_BELIV')
+    print("path_data", path_data)
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
+    table_divisas = os.environ.get('TABLE_DIVISAS')
     actual_date = datetime.today().strftime('%Y/%m/%d')
     log = GlobalLog('TIPO_CAMBIO.parquet', 'Tipo cambio SAP', dl_connection, log_container, log_file, out_container, in_container)
 
@@ -103,18 +97,18 @@ def transformData():
 
     log.info('Inicio de Procesamiento Tipo cambio SAP', ignore=False)
 
-    df_cambio = spark.sql("""SELECT * FROM integrations_prd.oracle_epm_public.datos_divisas_oracle_epm WHERE tipo_tasa_txt='Average Rate'""")
+    df_cambio = spark.sql(f"""SELECT * FROM {table_divisas} WHERE tipo_tasa_txt='Average Rate'""")
 
     df_cambio = df_cambio.withColumn("anio_cd", year(col("periodo_mes_dt")))
-    # df_cambio.show()
+    df_cambio = df_cambio.withColumn("mes_cd", month(col("periodo_mes_dt")))
 
     df_cambio = df_cambio.toPandas()
     df = clean_process.processData(df_cambio)
     print(df)
 
     # Almacenamiento de información final
-    # clean_process.saveCatalog(df,path_data)
-    # log.info('Fin de Procesamiento Tipo cambio SAP', ignore=False)
+    clean_process.saveCatalog(df,path_data)
+    log.info('Fin de Procesamiento Tipo cambio SAP', ignore=False)
 
 
 # COMMAND ----------
