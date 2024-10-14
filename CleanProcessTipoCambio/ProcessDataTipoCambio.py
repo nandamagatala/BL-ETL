@@ -49,11 +49,10 @@ class CleanProcess():
                 "tasa_cambio_divisa_val":"factor", #
                 "periodo_mes_dt":"period", #
                 "anio_cd":"year",
-                "tipo_tasa_txt":"currency_account"
+                "tipo_tasa_txt":"rate_type"
             }
             
             df = df.rename(columns=columns)
-            df['currency_account'] = df['currency_account'].apply(lambda x: 'AVG' if x == 'Average Rate' else ('ENDING' if x == 'Ending Rate' else x))
             df['year'] = df['year'].astype(str)
             #df['fisc_per'] = df['period'].dt.year.astype(str) + '0' + df['period'].dt.month.astype(str).str.zfill(2)
             df['fisc_per'] = df['year']+ "0"+ df['mes_cd'].apply(lambda x: f"{x:02d}")
