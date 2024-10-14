@@ -48,16 +48,17 @@ class CleanProcess():
                 "divisa_destino_cd":"currency", #
                 "tasa_cambio_divisa_val":"factor", #
                 "periodo_mes_dt":"period", #
-                "anio_cd":"year" 
+                "anio_cd":"year",
+                "tipo_tasa_txt":"currency_account"
             }
             
             df = df.rename(columns=columns)
-            df['currency_account'] = "AVG"
+            df['currency_account'] = df['currency_account'].apply(lambda x: 'AVG' if x == 'Average Rate' else ('ENDING' if x == 'Ending Rate' else x))
             df['year'] = df['year'].astype(str)
             #df['fisc_per'] = df['period'].dt.year.astype(str) + '0' + df['period'].dt.month.astype(str).str.zfill(2)
             df['fisc_per'] = df['year']+ "0"+ df['mes_cd'].apply(lambda x: f"{x:02d}")
             
-            df = df.drop(columns=['tipo_tasa_txt', 'divisa_fuente_cd']) 
+            df = df.drop(columns=['divisa_fuente_cd']) 
 
             return df
             
@@ -96,7 +97,7 @@ def transformData():
 
     log.info('Inicio de Procesamiento Tipo cambio SAP', ignore=False)
 
-    df_cambio = spark.sql(f"""SELECT * FROM {table_divisas} WHERE tipo_tasa_txt='Average Rate'""")
+    df_cambio = spark.sql(f"""SELECT * FROM {table_divisas}""")
 
     df_cambio = df_cambio.withColumn("anio_cd", year(col("periodo_mes_dt")))
     df_cambio = df_cambio.withColumn("mes_cd", month(col("periodo_mes_dt")))
@@ -107,7 +108,6 @@ def transformData():
     # Almacenamiento de información final
     clean_process.saveCatalog(df,path_data)
     log.info('Fin de Procesamiento Tipo cambio SAP', ignore=False)
-
 
 # COMMAND ----------
 
