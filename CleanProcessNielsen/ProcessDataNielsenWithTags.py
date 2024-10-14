@@ -77,8 +77,7 @@ dict_nielsen_beliv = {
     # |-> hier_level_num
     'hier_level_num':['hier_level_num',int],
     # |-> hier_level_tag
-    'hier_level_tag':['hier_level_tag',str],
-
+    'hier_name':['hier_level_tag',str],
     # |-> segment
     "segmento-6":['segment',str], # versión para, beliv_centro_america/jugos_nectares
     "segmento-4":['segment',str], # versión para, beliv_centro_america/aguas
@@ -116,16 +115,15 @@ dict_nielsen_beliv = {
     "regular/light":['calorie_rating',str],
     # Returnability
     "ret/no ret":["returnability",str],
-    # Ocassion
-    "empaque/envase.":['ocassion',str], # versión para, beliv_ecuador/aguas
-    "serves":['ocassion',str], #
+    # occasion
+    "empaque/envase.":['occasion',str], # versión para, beliv_ecuador/aguas
+    "serves":['occasion',str], #
     #################################################################################################################
     # DATOS CONCISTENTES
 
     "mkt_tag":['mkt_tag',str],
     "prod_code":['prod_code',str],
 
-    "source_name":['source_name',str],
     "period":['period',"datetime64"],
     "per_code":['per_code',str],
 
@@ -223,16 +221,16 @@ def cleaData(df_joinedData_period,base_path):
     if base_path == "beliv_ecuador/aguas":
         df_joinedData_period['sub_brand'] = "MARCA"
         df_joinedData_period['segment'] = df_joinedData_period['GAS'] + " " + df_joinedData_period['TIPO']
+        df_joinedData_period.drop(columns=["GAS","TIPO"], errors='ignore', inplace=True)
         if "PERSONAL/FAMILIAR" in df_joinedData_period.columns:
             df_joinedData_period.drop(columns=["EMPAQUE/ENVASE."], errors='ignore', inplace=True)
-            df_joinedData_period.rename(columns={"PERSONAL/FAMILIAR":"ocassion"},inplace=True)
+            df_joinedData_period.rename(columns={"PERSONAL/FAMILIAR":"occasion"},inplace=True)
     if base_path == "beliv_ecuador/energizantes":
         df_joinedData_period["segment"] = "ENERGÍA"
 
     # Crear las columnas estaticas
     df_joinedData_period['geographical_base'] = base_path.split("/")[0]
     df_joinedData_period['base'] = "csd" if base_path.split("/")[1] == "gaseosas" else base_path.split("/")[1]
-    df_joinedData_period['source_name'] = 'BELIV'
 
     # Borrar columnas que no sean necesarias
     df_joinedData_period = df_joinedData_period.drop(columns=list_to_delete, errors='ignore')
@@ -257,7 +255,7 @@ base_name_file = {
 
 # COMMAND ----------
 
-Dias = 965
+Dias = 1000
 #Dias = 264
 
 # COMMAND ----------
