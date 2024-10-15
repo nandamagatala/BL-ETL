@@ -33,7 +33,6 @@ class CleanProcess():
         self.dl_connection_data = connection_string_data
         self.out_container = out_container
         self.actual_date = actual_date
-        self.file = ""
         self.globallog = globallog
 
     def extractFile(self, table_name):
@@ -41,34 +40,33 @@ class CleanProcess():
             df_spark = spark.read.table(table_name)
             df = df_spark.select("MATNR", "MEINH", "UMREZ", "UMREN")
             self.marmDFrame = df
-            
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener el documento del container zona-crudos APEX', optExcInfo=sys.exc_info())
-    
+
     def processData(self, t006a_table):
         try:
             df = self.marmDFrame
-            
+
             df_t006a = spark.sql(f"SELECT MSEHI, MSEHL FROM {t006a_table} WHERE SPRAS = 'S';")
-            
-            df = df.withColumn('conversion_factor', col("UMREN")/ col("UMREZ"))
-            
+
+            df = df.withColumn('conversion_factor', col("UMREN") / col("UMREZ"))
+
             df = df.join(df_t006a, df.MEINH == df_t006a.MSEHI, 'left')
-        
+
             df = df.select("MATNR", "MEINH", "MSEHL", "UMREZ", "UMREN", "conversion_factor").toPandas()
-            
+
             columns = {
-                "MATNR":"sku_code",
-                "MEINH":"measure_name",
-                "MSEHL":"measure_description",
+                "MATNR": "sku_code",
+                "MEINH": "measure_name",
+                "MSEHL": "measure_description",
                 "UMREZ": "conversion_numerator",
                 "UMREN": "conversion_denominator",
-                "conversion_factor":"conversion_factor",
+                "conversion_factor": "conversion_factor",
             }
-            
+
             df = df.rename(columns=columns)
-            
+
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = pd.to_datetime(self.actual_date).year
 
@@ -76,11 +74,11 @@ class CleanProcess():
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path_data + self.actual_date + '/CATALOGO_FACTORES_CONVERSION.parquet'))
 
-            df.to_parquet('memory://temp.parquet',index=False)
+            df.to_parquet('memory://temp.parquet', index=False)
             with fsspec.open('memory://temp.parquet', 'rb') as file:
                 df_parquet = file.read()
                 blob_client.upload_blob(df_parquet, overwrite=True)
-                
+
         except Exception as e:
             self.globallog.error(
                 f'Error al procesar catálogo de factores de conversión', optExcInfo=sys.exc_info())
