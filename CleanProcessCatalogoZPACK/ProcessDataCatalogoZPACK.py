@@ -148,6 +148,9 @@ def transformData():
 
     df = clean_process.processData(df_zpack)
 
+    for null_string_value in ["", "nan", "null", "None"]:
+        df = df.replace(null_string_value, None)
+
     # Almacenamiento de información final
     clean_process.saveCatalog(df, path_data)
 
