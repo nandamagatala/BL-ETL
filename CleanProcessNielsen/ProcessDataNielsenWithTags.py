@@ -59,7 +59,7 @@ GLOBALLOG = GlobalLog(filename="Carga de Nielsen RPA",
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=True)
+GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=False)
 
 # COMMAND ----------
 
@@ -77,7 +77,7 @@ dict_nielsen_beliv = {
     # |-> hier_level_num
     'hier_level_num':['hier_level_num',int],
     # |-> hier_level_tag
-    'hier_name':['hier_level_tag',str],
+    'hier_level_name':['hier_level_tag',str],
     # |-> segment
     "segmento-6":['segment',str], # versión para, beliv_centro_america/jugos_nectares
     "segmento-4":['segment',str], # versión para, beliv_centro_america/aguas
@@ -238,11 +238,11 @@ def cleaData(df_joinedData_period,base_path):
 
 # COMMAND ----------
 
-bases=[#"beliv_centro_america/aguas",
-       #"beliv_centro_america/jugos_nectares",
+bases=["beliv_centro_america/aguas",
+       "beliv_centro_america/jugos_nectares",
        "beliv_ecuador/aguas",
-       #"beliv_ecuador/energizantes",
-       #"beliv_ecuador/gaseosas"
+       "beliv_ecuador/energizantes",
+       "beliv_ecuador/gaseosas"
        ]
 
 base_name_file = {
@@ -255,8 +255,7 @@ base_name_file = {
 
 # COMMAND ----------
 
-Dias = 1000
-#Dias = 264
+Dias = 1
 
 # COMMAND ----------
 
@@ -271,7 +270,6 @@ for base in bases:
 		continue
 	for i in range(len(lista)):
 		dates_files.append([base_path,lista[i].replace(base_path+"/per/","")[:10]])
-dates_files = dates_files[-1:]
 dates_files
 
 # COMMAND ----------
@@ -290,7 +288,9 @@ def deleteSpecificColumns(df,columnas_eliminar,base,date):
 
 # COMMAND ----------
 
+dbutils.jobs.taskValues.set(key = 'status', value = 'stop')
 for base_date in dates_files:
+    dbutils.jobs.taskValues.set(key = 'status', value = 'continue')
     print("="*100)
     print("="*100)
     print("Procesando base: ",base_date[0])
@@ -327,7 +327,7 @@ for base_date in dates_files:
         # Select and convert columns
         df = rename_dataframe_columns(df, dict_nielsen_beliv)
 
-        load_path="nielsen2/"+base_path+"/"+date+"/"+base_name_file[base_path]+"_"+df["year_month"].unique()[0]
+        load_path="nielsen/"+base_path+"/"+date+"/"+base_name_file[base_path]+"_"+df["year_month"].unique()[0]
         df.drop(columns=["year_month"], errors='ignore', inplace=True)
 
         end = time.time()
@@ -342,4 +342,4 @@ for base_date in dates_files:
 
 # COMMAND ----------
 
-GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=True)
+GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=False)
