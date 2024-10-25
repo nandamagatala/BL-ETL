@@ -121,17 +121,16 @@ dict_nielsen_beliv = {
     #################################################################################################################
     # DATOS CONCISTENTES
 
-    "mkt_tag":['mkt_tag',str],
     "prod_code":['prod_code',str],
+    "per_code":['per_code',str],
+    "mkt_code":['mkt_code',str],
+    "mkt_tag":['mkt_tag',str],
 
     "period":['period',"datetime64"],
-    "per_code":['per_code',str],
-
-    "mkt_code":['mkt_code',str],
-    "per_code":['per_code',str],
-
     "kpi":['kpi',str],
     "value":['value',float],
+
+    "to_absolute":["to_absolute",float],
     "report_date":['report_date',"datetime64"],
     "geographical_base":['geographical_base',str],
     "base":['base',str],
@@ -201,12 +200,18 @@ def getJoinedData(base,date):
     # 
     df_fct = downloadData(base,"/fct/",date)
     df_fct.reset_index(drop=True, inplace=True)
-    facts_columns = df_fct["SHORT"].to_list()
-    # 
+    # Crear una columna to_abosolute, que pasa una metrica a un valor real con la siguiente formula: ( DENOMINATOR / (10 ^ PRECISION) )
+    df_fct["to_absolute"] = df_fct["DENOMINATOR"] / (10 ** df_fct["PRECISION"])
+
+    # Este metodo sirve para renombrar las columnas de metricas a su descripción corta
     df_joinedData.columns = df_joinedData.columns.to_series().map(lambda key:df_fct.set_index("TAG")["SHORT"].to_dict().get(key, key))
+
+    # Seleccionar las columnas de descripciones para utilizar en el melt, y la unidad de medida
+    facts_measure = df_fct[["SHORT","to_absolute"]]
+
     del df_fct
     gc.collect()
-    return df_joinedData,facts_columns
+    return df_joinedData,facts_measure
 
 def cleaData(df_joinedData_period,base_path):
     df_joinedData_period["period"] = df_joinedData_period["SHORT"].apply(getDate)
@@ -253,8 +258,6 @@ base_name_file = {
     "beliv_ecuador/gaseosas": "ec_gaseosas"
 }
 
-# COMMAND ----------
-
 Dias = 1
 
 # COMMAND ----------
@@ -300,7 +303,10 @@ for base_date in dates_files:
     base_path = base_date[0].replace(settings.PATH_NIELSEN,"")
     date = base_date[1]
 
-    df_joinedData,facts_columns = getJoinedData(base_path,date)
+    df_joinedData,facts_measure = getJoinedData(base_path,date)
+    facts_columns = facts_measure["SHORT"].to_list()
+    facts_measure_units = dict(zip(facts_measure['SHORT'], facts_measure['to_absolute']))
+
     deleteSpecificColumns(df_joinedData,columnas_eliminar,base_path,base_date[1])
 
     print("|-> Antes del melt toma ",time.time()-start)
@@ -319,6 +325,7 @@ for base_date in dates_files:
 
         melt_time = time.time()
         df = pd.melt(df_joinedData_period, id_vars=all_columns_nofacts,value_vars=facts_columns,var_name='kpi',value_name='value')
+        df['to_absolute'] = df['kpi'].map(facts_measure_units)
         print(" |-> Hasta el melt toma ",time.time()-start," El tiempo de melt fue de ",time.time()-melt_time)
 
         del df_joinedData_period
@@ -334,7 +341,6 @@ for base_date in dates_files:
         print(" |-> Fin de carga del mes :", (end-start), "s")
         print(" |-> Carga de datos a:\n",load_path)
         azConnection.upload_dataframe(df,load_path,settings.PROCESADOS_CONTAINER_NAME)
-
         del df
         gc.collect()
     del df_joinedData
