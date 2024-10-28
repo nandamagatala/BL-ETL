@@ -274,6 +274,7 @@ for base in bases:
 	for i in range(len(lista)):
 		dates_files.append([base_path,lista[i].replace(base_path+"/per/","")[:10]])
 dates_files
+dates_files = []
 
 # COMMAND ----------
 
@@ -348,4 +349,4 @@ for base_date in dates_files:
 
 # COMMAND ----------
 
-GLOBALLOG.info('Inicio de procesamiento de Nielsen RPA', ignore=False)
+GLOBALLOG.info('Fin de procesamiento de Nielsen RPA', ignore=False)
