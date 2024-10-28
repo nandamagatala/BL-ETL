@@ -46,15 +46,15 @@ class Settings():
 
 settings = Settings()
 
-GLOBALLOG = GlobalLog(filename="FBL3N SAP",
-                      fuente='FBL3N SAP',
+GLOBALLOG = GlobalLog(filename="PARTIDAS INDIVIDUALES",
+                      fuente='PARTIDAS INDIVIDUALES',
                       dl_connection=settings.DLBELIVDATA_CONNECTION,
                       log_container=settings.LOG_CONTAINER,
                       log_file=settings.LOG_FILE,
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de procesamiento FBL3N SAP', ignore=False)
+GLOBALLOG.info('Inicio de procesamiento DE PARTIDAS INDIVIDUALES', ignore=False)
 
 # COMMAND ----------
 
@@ -163,3 +163,7 @@ for file in lista:
     df = cleanHtmlFile(lecture)
     print(file.split('.')[0])
     azureConnection.upload_dataframe(df,file.split('.')[0],settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info('Fin de procesamiento de PARTIDAS INDIVIDUALES', ignore=False)

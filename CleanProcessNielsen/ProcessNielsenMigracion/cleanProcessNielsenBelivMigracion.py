@@ -19,7 +19,6 @@ branch = dbutils.secrets.get(scope="kvBelivDataProd", key="LIBRARY-TOOLS-BRANCH"
 # Librerías necesarias para el procedimiento
 from sys import getsizeof
 import pandas as pd
-import numpy as np
 import warnings
 import time
 import zlib
@@ -50,14 +49,13 @@ class Settings():
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    SHARE_CONTAINER_NAME      = "share"#os.environ.get('SHARE_CONTAINER_NAME')
     CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
     PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
     LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
     LOG_FILE      = os.environ.get('LOG_FILE')
     # SAVE FILES
-    BELIV_PATH_FILES = "CAM/JNDS/"
+    BELIV_PATH_FILES = "nielsen/nielsen_migracion/"
 
 # Instancia de las configuraciones del procedimiento
 settings = Settings()
@@ -87,21 +85,20 @@ categorical_names={
             "light/regular":["calorie_rating",str],
             # variantes de la columna "container"
             "envase-1":["container",str],
-
             # variantes de la columna "container 2"
-            "envases 2":["packing",str], ############################################
+            "envases 2":["container_2",str],
             # variantes de la columna "flavor"
 
-            # variantes de la columna "hierarchy_level"
-            "hierarchy_level":["hierarchy_level",int],
-            # variantes de la columna "hierarchy_level_name"
-            "hierarchy_level_name":["hierarchy_level_name",str],
-            # variantes de la columna "hierarchy_number"
-            "hierarchy_number":["hierarchy_number",int],
-            # variantes de la columna "mkt_description"
-            "market description":["mkt_description",str],
+            # variantes de la columna "hier_level_num"
+            "hierarchy_level":["hier_level_num",int],
+            # variantes de la columna "hier_level_tag"
+            "hierarchy_level_name":["hier_level_tag",str],
+            # variantes de la columna "hier_num"
+            "hierarchy_number":["hier_num",int],
+            # variantes de la columna "mkt_tag"
+            "market description":["mkt_tag",str],
             # variantes de la columna "mkt_id"
-            "market_id":["mkt_id",str],
+            "market_id":["mkt_code",str],
 
             # variantes de la columna "consumption_occasion"
 
@@ -112,7 +109,7 @@ categorical_names={
             # variantes de la columna "producer"
             "fabricante":["producer",str],
             # variantes de la columna "product_id"
-            "product_id":["product_id",int],
+            "product_id":["prod_code",int],
 
             # variantes de la columna "returnability"
 
@@ -127,7 +124,7 @@ categorical_names={
             # variantes de la columna "sub_brand"
             "submarca":["sub_brand",str],
             # fact
-            "fact":["fact",str],
+            "fact":["kpi",str],
             "value":["value",float],
             # period ending date
             "period":["period","date"],
@@ -173,20 +170,20 @@ def read_dfs_by_code(files,code):
     for file in files:
         if code in file:
             if "aggregated_data" in file:
-                df_agg   = unzip_to_dataframe(azConnection, settings.SHARE_CONTAINER_NAME, file)
+                df_agg  = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
             elif "characteristics_ref" in file:
-                df_char  = unzip_to_dataframe(azConnection, settings.SHARE_CONTAINER_NAME, file)
-                df_char  = df_char[df_char["dimension"] != "PRD"]
+                df_char = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
+                df_char = df_char[df_char["dimension"] != "PRD"]
             elif "facts_ref" in file:
-                df_fact = unzip_to_dataframe(azConnection, settings.SHARE_CONTAINER_NAME, file)
+                df_fact = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
                 df_fact.reset_index(drop=True, inplace=True)
             # El archivo de Hierarchies no se va a usar
             #elif "hierarchies_ref" in file:
-            #    df_hier   = unzip_to_dataframe(azConnection, settings.SHARE_CONTAINER_NAME, file)
+            #    df_hier   = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
             elif "market_dim" in file:
-                df_mark   = unzip_to_dataframe(azConnection, settings.SHARE_CONTAINER_NAME, file)
+                df_mark   = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
             elif "period_dim" in file:
-                df_period = unzip_to_dataframe(azConnection, settings.SHARE_CONTAINER_NAME, file)
+                df_period = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
                 df_period["period"] = pd.to_datetime(df_period["period_ending_datetime"])
                 # sacar la columna year & month
                 df_period["year"] = df_period["period"].dt.year
@@ -195,7 +192,7 @@ def read_dfs_by_code(files,code):
                 df_period["period"] = df_period["period"].dt.date
                 df_period = df_period[["period_id","period","year","month"]]
             elif "product_dim" in file:
-                df_prod   = unzip_to_dataframe(azConnection, settings.SHARE_CONTAINER_NAME, file)
+                df_prod   = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file)
         else:
             continue
     return df_agg,df_char,df_fact,df_mark,df_period,df_prod
@@ -220,36 +217,36 @@ def uniform_dataframes(df_agg,df_char,df_fact,df_mark,df_period,df_prod):
 
 # COMMAND ----------
 
-# Días y archivos obtenidos de la zona de crudos
-files = azConnection.blobs_from(
-    dias=-1,
-    container=settings.SHARE_CONTAINER_NAME,
-    basePath=settings.BELIV_PATH_FILES,
-    extension="gz",
-)
+bases = [
+    "CAM/AGUA/",
+    "CAM/JNDS/",
+    "EC/AGUA",
+    "EC/ENERGIA",
+    "EC/GASEOSAS",
+]
 
-codes=[]
+files_gz = []
+for base in bases:
+    # Días y archivos obtenidos de la zona de crudos
+    files_base_gz = azConnection.blobs_from(
+        dias=100,
+        container=settings.CRUDOS_CONTAINER_NAME,
+        basePath=settings.BELIV_PATH_FILES + base,
+        extension="gz",
+    )
+    files_gz += files_base_gz
+
+codes = []
 # Una vez obtenidos los archivos, se procede a descargarlos y descomprimirlos
-for file in files:
-    # Obtener la fecha del archivo
-    #file_date = "/".join(str(file.replace(settings.BELIV_PATH_FILES,"")).split("/")[0:3])
-    # Nombre del archivo
-    file_name = file.split("/")[-1]
-    # obtener los codigos de archivos
-    file_code = file_name.split("_").pop().split(".")[0]
-    # obtener el pais del archivo: CBC_NIC_GASEOSAS_hierarchies_ref_325703.txt.gz
-    pais = file_name.split("_")[1]
-    # OBTENER LA CATEGORIA DEL ARCHIVO "GASEOSAS"
-    base=file_name.split("_")[2]
-    #code=[file_code,pais,base,file_date]
-    code=[file_code,pais,base]
-    codes.append(code)
+for file_name_gz in files_gz:
+    file_code = file_name_gz.split("_").pop().split(".")[0]
+    codes.append(str(file_code))
 # Eliminar duplicados
-codes = list(set(map(tuple, codes)))
+codes = list(set(codes))
 
 # COMMAND ----------
 
-codes
+files_gz
 
 # COMMAND ----------
 

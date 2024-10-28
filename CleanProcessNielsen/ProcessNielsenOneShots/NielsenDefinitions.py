@@ -43,6 +43,7 @@ definition_columnas = {
     "envases 2":["container_2",str],
     # variaciones de size
     "tamano":["size",str],
+    "tamanos":["size",str],
     "contenido":["size",str], # variacion de gt 2023-10-16
     "tamano-29":["size",str], # variacion de hn jnsd 2023-07-19
     "rango de tamano":["size",str], # variacion de pe energizantes 2024-05-09
