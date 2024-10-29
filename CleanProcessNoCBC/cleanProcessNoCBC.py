@@ -262,7 +262,7 @@ diccionario_impadoel={
     # Nuevos                                            #
     'CIA'             :['cia',str],                     # New
     'MARCA'           :['marca',str],                   # New
-    'VENDEDOR'        :['vendedor',str],                # New
+    'VENDEDOR'        :['seller',str],                  # New
     'NBR. VENDEDOR'   :['nbr_vendedor',str],            # New
     'VENTA NETA(U)'   :['venta_neta_u',str],            # New
     'VENTA NETA($)'   :['venta_neta_d',str],            # New
@@ -1023,6 +1023,7 @@ for file in lista:
         print('________   ' + file+ '   ________')
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="latin1")
         df_nocbc = main(file,lecture,fechaPath)
+        print(df_nocbc["seller"].unique())
         azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
