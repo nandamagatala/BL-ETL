@@ -80,13 +80,7 @@ def set_default(df,column,value):
 
 # COMMAND ----------
 
-Dias=550
-lista = azConnection.blobs_from(dias=Dias,
-                                container=settings.CRUDOS_CONTAINER_NAME,
-                                basePath=settings.PATH_NIELSEN+"one_shot_hn/jugos/",
-                                extension='xlsx')
-lista = lista[:1]
-lista
+lista=['nielsen/one_shots/one_shot_hn/aguas/2021/11/25/data.xlsx']
 
 # COMMAND ----------
 
@@ -108,10 +102,11 @@ for file in lista:
     df = set_default(df,"hier_level_num",9)
 
     df = set_default(df,"source_name","BELIV")
-    df = set_default(df,"base","jugos_nectares")
-    df = set_default(df,"mkt_tag","T. HONDURAS CIUDAD TEGUCIGALPA")
+    df = set_default(df,"base","aguas")
+    df = set_default(df,"mkt_tag","TOTAL HONDURAS")
     df = set_default(df,"geographical_base","one shot hn")
+    df.drop_duplicates(inplace=True)
 
-    path_file = str((file.replace("nielsen/","nielsen2/")).split('.')[0]).replace(' ','')
+    path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)

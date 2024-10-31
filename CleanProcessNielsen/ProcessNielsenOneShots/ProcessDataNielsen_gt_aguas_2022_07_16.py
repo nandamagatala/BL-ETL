@@ -80,12 +80,7 @@ def set_default(df,column,value):
 
 # COMMAND ----------
 
-Dias=500
-lista = azConnection.blobs_from(dias=Dias,
-                                container=settings.CRUDOS_CONTAINER_NAME,
-                                basePath=settings.PATH_NIELSEN+"one_shot_hn/csds/",
-                                extension='xlsx')
-lista
+lista=['nielsen/one_shots/one_shot_gt/2022/07/16/data.xlsx']
 
 # COMMAND ----------
 
@@ -96,21 +91,25 @@ for file in lista:
     df = nf.find_table_in_excel(df)
     df.columns = df.columns.str.lower().str.strip().str.replace("\xa0", " ")
 
-    df.drop(columns=["segmento","país / región"], errors='ignore', inplace=True)
+    df.drop(columns=["segmento","país / región","regular/light"], errors='ignore', inplace=True)
     df["periodo"] = df["periodo"].astype('datetime64[ns]')
     df["periodo"] = df["periodo"].dt.date
 
     df = rename_dataframe_columns(df, nf.definition_columnas)
 
     df = set_default(df,"hier_num",1)
-    df = set_default(df,"hier_level_num",9)
-
+    df = set_default(df,"hier_level_num",6)
 
     df = set_default(df,"source_name","BELIV")
-    df = set_default(df,"base","csd")
-    df = set_default(df,"mkt_tag","T. HONDURAS CIUDAD TEGUCIGALPA")
-    df = set_default(df,"geographical_base","one shot hn")
+    df = set_default(df,"base","aguas")
+    df = set_default(df,"mkt_tag","T. GUATEMALA AUTOS + TRADIC")
+    df = set_default(df,"geographical_base","one shot gt")
+    df.drop_duplicates(inplace=True)
 
-    path_file = str((file.replace("nielsen/","nielsen2/")).split('.')[0]).replace(' ','')
+    path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info('Inicio de procesamiento de Nielsen One Shot Gt', ignore=True)

@@ -80,13 +80,7 @@ def set_default(df,column,value):
 
 # COMMAND ----------
 
-Dias=500
-lista = azConnection.blobs_from(dias=Dias,
-                                container=settings.CRUDOS_CONTAINER_NAME,
-                                basePath=settings.PATH_NIELSEN+"one_shot_hn_jnsd/",
-                                extension='csv')
-lista=lista[2:3]
-lista
+lista=['nielsen/one_shots/one_shot_hn_jnsd/2023/10/31/data.csv']
 
 # COMMAND ----------
 
@@ -121,6 +115,6 @@ for file in lista:
     df['value'] = df['value'].astype(float)
     df.drop_duplicates(inplace=True)
 
-    path_file = str((file.replace("nielsen/","nielsen2/")).split('.')[0]).replace(' ','')
+    path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)

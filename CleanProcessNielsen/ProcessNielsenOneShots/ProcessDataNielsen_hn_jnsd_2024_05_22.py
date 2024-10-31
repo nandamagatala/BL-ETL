@@ -80,13 +80,44 @@ def set_default(df,column,value):
 
 # COMMAND ----------
 
-Dias=500
-lista = azConnection.blobs_from(dias=Dias,
-                                container=settings.CRUDOS_CONTAINER_NAME,
-                                basePath=settings.PATH_NIELSEN+"one_shot_hn_jnsd/",
-                                extension='csv')
-lista=lista[3:4]
-lista
+lista=['nielsen/one_shots/one_shot_hn_jnsd/2024/05/22/BackDataHN2024.csv']
+
+# COMMAND ----------
+
+def set_level_tag(df, column_levels):
+    # psar todas las columnas de vacio a None
+    for column in column_levels:
+        df[column] = df[column].str.strip()
+        df.loc[df[column].str.strip() == "", column] = None
+    # pasar el listado a m
+    # Este datafrme tiene las columnas ["tamaño","envase","light/regular","submarca","marca","fabricante","segmento-6"]
+    # dependiendo de la cantidad de filas nulas que tenga cada columna es que se sabrá el nivel de jerarquía
+    # si la columna no tiene valores entonces el nivel de jerarquía es el nivel de columnas pasadas en el listado
+    # y la columna con mas valores nulos es la que tiene el nivel de jerarquía 1
+    list_nuls = []
+    # el listado tendra la siguiente estructura list_nuls = ["columna","nulos"]
+    for i in range(len(column_levels)):
+        list_nuls.append([column_levels[i], df[column_levels[i]].isnull().sum()])
+    # ordenar el listado de mayor a menor
+    list_nuls.sort(key=lambda x: x[1], reverse=True)
+    # si dos valores tienen el mismo valor en la posicion 2, quitar la primera y mantener la segunda
+    for i in range(len(list_nuls)-1):
+        if list_nuls[i][1] == list_nuls[i+1][1]:
+            list_nuls.pop(i)
+            column_levels.pop(i)
+    # AGREGAR LA COLUMNA DE NIVELES
+    for i in range(len(column_levels)):
+        list_nuls[i].append(len(column_levels)-i)
+    # la lista tendra la siguiente estructura ["columna","nulos","nivel"]
+    # darle reversa a la lista
+    list_nuls.reverse()
+    df.insert(0, "hier_level_num", None)
+    df.insert(0, "hier_level_tag", None)
+    # hacer la condicion, cuano la "columna" tenga un valor nulo, asignarle el nivel "nivel"
+    for column in list_nuls:
+        df.loc[df[column[0]].notnull(), "hier_level_num"] = column[2]
+        df.loc[df[column[0]].notnull(), "hier_level_tag"] = column[0]
+    return df
 
 # COMMAND ----------
 
@@ -103,22 +134,27 @@ for file in lista:
     df.drop(columns=[col for col in df.columns if 'ytd' in col], errors='ignore', inplace=True)
     df.drop(columns=["_category view","category view","apuam","puam","uam"], errors='ignore', inplace=True)
 
+    column_levels = ['segmento-6','fabricante','marca','submarca','light/regular','envase-1','envases 2','tamano-29']
+    df = set_level_tag(df,column_levels)    
+
     df = rename_dataframe_columns(df, nf.definition_columnas)
 
     all_columns = list(df.columns)
-    cantidad_columnas=10
+    cantidad_columnas=12
 
     df = pd.melt(df, id_vars = all_columns[:cantidad_columnas], var_name="period", value_name="value")
+    df['value'] = df['value'].astype(float)
 
     df = nf.getDate(df)
 
+    # Eliminar cuando hier_level_num is null
+    df = df[df['hier_level_num'].notnull()]
     df = set_default(df,"hier_num",1)
-    df = set_default(df,"hier_level_num",9)
 
     df = set_default(df,"source_name","BELIV")
     df = set_default(df,"base","jugos_nectares")
     df = set_default(df,"geographical_base","one shot hn jnsd")
 
-    path_file = str((file.replace("nielsen/","nielsen2/")).split('.')[0]).replace(' ','')
+    path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)

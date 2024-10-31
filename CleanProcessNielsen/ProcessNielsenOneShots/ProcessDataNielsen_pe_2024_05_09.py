@@ -80,13 +80,7 @@ def set_default(df,column,value):
 
 # COMMAND ----------
 
-Dias=550
-lista = azConnection.blobs_from(dias=Dias,
-                                container=settings.CRUDOS_CONTAINER_NAME,
-                                basePath=settings.PATH_NIELSEN+"one_shot_pe/",
-                                extension='csv')
-lista=lista[5:6]
-lista
+lista=['nielsen/one_shots/one_shot_pe/2024/05/09/data.csv']
 
 # COMMAND ----------
 
@@ -105,6 +99,7 @@ for file in lista:
     df.drop(columns=["_category view","apuam","puam","uam","envase + envases 2","category"], errors='ignore', inplace=True)
 
     df = rename_dataframe_columns(df, nf.definition_columnas)
+    df['container'] = df['container'].map(nf.containers)
 
     all_columns = list(df.columns)
     cantidad_columnas=8
@@ -130,10 +125,6 @@ for file in lista:
     df = set_default(df,"base","energizantes")
     df = set_default(df,"geographical_base","one shot pe")
 
-    path_file = str((file.replace("nielsen/","nielsen2/")).split('.')[0]).replace(' ','')
+    path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)
-
-# COMMAND ----------
-
-df
