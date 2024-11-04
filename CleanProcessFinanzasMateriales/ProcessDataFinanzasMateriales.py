@@ -53,7 +53,6 @@ class CleanProcess():
 
     def processData(self):
         try:
-            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols="A:Z", engine='openpyxl')       
             columns = {
                 "Material":"sku",
                 "Descripción_B":"description",
@@ -82,8 +81,8 @@ class CleanProcess():
                 "Cluster Cat":"category_cluster",
                 "TIPO":"type",
             }
-            
-            
+            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols=list(columns.keys()), engine='openpyxl')       
+                        
             df = df.rename(columns=columns)
             
             # remove row where condition is sku == 'Material'
@@ -134,7 +133,6 @@ class CleanProcess():
 
             with fsspec.open("memory://temp.parquet", 'rb') as file:
                     df_parquet = file.read()
-                    #blob_client.upload_blob(df_parquet, overwrite=True)
 
             blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/SKU_FINANZAS.parquet'))
             blob_client.upload_blob(df_parquet, overwrite=True)
@@ -146,13 +144,18 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
-    path_data = os.environ.get('BLOB_BASE_SKU_BELIV')
-    env_mode = dbutils.widgets.get('ENV_MODE')
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+    path_data = os.environ.get('BLOB_BASE_SKU_BELIV')   
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
+
     actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
     path_file = f'{in_container}/{path_data}{actual_date}/SKU.xlsx'
     print(path_file)
