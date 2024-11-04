@@ -80,13 +80,7 @@ def set_default(df,column,value):
 
 # COMMAND ----------
 
-Dias=550
-lista = azConnection.blobs_from(dias=Dias,
-                                container=settings.CRUDOS_CONTAINER_NAME,
-                                basePath=settings.PATH_NIELSEN+"one_shot_pe/",
-                                extension='csv')
-lista=lista[4:5]
-lista
+lista=['nielsen/one_shots/one_shot_pe/2023/11/03/data.csv']
 
 # COMMAND ----------
 
@@ -106,6 +100,11 @@ def set_level_tag(df, column_levels):
         list_nuls.append([column_levels[i], df[column_levels[i]].isnull().sum()])
     # ordenar el listado de mayor a menor
     list_nuls.sort(key=lambda x: x[1], reverse=True)
+    # si dos valores tienen el mismo valor en la posicion 2, quitar la primera y mantener la segunda
+    for i in range(len(list_nuls)-1):
+        if list_nuls[i][1] == list_nuls[i+1][1]:
+            list_nuls.pop(i)
+            column_levels.pop(i)
     # AGREGAR LA COLUMNA DE NIVELES
     for i in range(len(column_levels)):
         list_nuls[i].append(len(column_levels)-i)
@@ -135,14 +134,14 @@ for file in lista:
     df.drop(columns=[col for col in df.columns if 'ytd' in col], errors='ignore', inplace=True)
     df.drop(columns=["_category view","apuam","puam","uam","envase + envases 2","category"], errors='ignore', inplace=True)
 
-    df.drop(columns=["level","aguas level 0","ss/ms","tipo"], errors='ignore', inplace=True)
+    df.drop(columns=["level","aguas level 0","tipo"], errors='ignore', inplace=True)
 
     # Renombrar "gasif/no gasif." con "segment"
-    df = df.rename(columns={"gasif/no gasif.": "segment"})
+    df = df.rename(columns={"gasif/no gasif.":"segment","ss/ms":"occasion"})
     # replace "S G" a "BEBIDAS REFRESCANTES"
     df.loc[df['segment'] == "S G", "segment"] = "BEBIDAS REFRESCANTES"
 
-    column_levels = ['segment','manufacturer','sub brand','envase','sabor','size']
+    column_levels = ['size','envase','segment','manufacturer','sub brand','sabor','occasion']
     df = set_level_tag(df,column_levels)
 
     df = rename_dataframe_columns(df, nf.definition_columnas)
@@ -152,7 +151,7 @@ for file in lista:
     df = df[columns_to_move + [col for col in df.columns if col not in columns_to_move]]
 
     all_columns = list(df.columns)
-    cantidad_columnas=11
+    cantidad_columnas=12
 
     df = pd.melt(df, id_vars = all_columns[:cantidad_columnas], var_name="period", value_name="value")
 
@@ -174,6 +173,6 @@ for file in lista:
     df['value'] = df['value'].astype(float)
     df.drop_duplicates(inplace=True)
 
-    path_file = str((file.replace("nielsen/","nielsen2/")).split('.')[0]).replace(' ','')
+    path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)

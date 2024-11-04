@@ -1,14 +1,12 @@
 import pandas as pd
 
-# d = {
-#     'P L':'PLASTICO',
-#     'V I': 'VIDRIO',
-#     'T B': 'TETRABRICK',
-#     'S H': 'SACHET',
-#     'L T': 'L T',
-# }
-# df['container'] = df['container'].map(d)
-
+containers = {
+     'P L':'PLASTICO',
+     'V I': 'VIDRIO',
+     'T B': 'TETRABRICK',
+     'S H': 'SACHET',
+     'L T': 'L T',
+    }
 
 definition_columnas = {
     # variaciones de mkt_tag

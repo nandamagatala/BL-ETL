@@ -113,6 +113,6 @@ for file in lista:
     df = set_default(df,"base","aguas")
     df = set_default(df,"geographical_base","one shot gt 2023 June")
 
-    path_file = str((file.replace("nielsen/","nielsen2/")).split('.')[0]).replace(' ','')
+    path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)

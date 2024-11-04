@@ -80,13 +80,7 @@ def set_default(df,column,value):
 
 # COMMAND ----------
 
-Dias=550
-lista = azConnection.blobs_from(dias=Dias,
-                                container=settings.CRUDOS_CONTAINER_NAME,
-                                basePath=settings.PATH_NIELSEN+"one_shot_ni/aguas/",
-                                extension='xlsx')
-lista=lista[:1]
-lista
+lista=['nielsen/one_shots/one_shot_ni/jugos/2022/04/12/data.xlsx']
 
 # COMMAND ----------
 
@@ -97,7 +91,8 @@ for file in lista:
     df = nf.find_table_in_excel(df)
     df.columns = df.columns.str.lower().str.strip().str.replace("\xa0", " ")
 
-    df.drop(columns=["segmento","país / región"], errors='ignore', inplace=True)
+    c_nme = df.columns[0]
+    df.drop(columns=[c_nme,"segmento","país / región"], errors='ignore', inplace=True)
 
     df["periodo"] = df["periodo"].astype('datetime64[ns]')
     df["periodo"] = df["periodo"].dt.date
@@ -108,10 +103,11 @@ for file in lista:
     df = set_default(df,"hier_level_num",9)
 
     df = set_default(df,"source_name","BELIV")
-    df = set_default(df,"base","aguas")
+    df = set_default(df,"base","jugos_nectares")
     df = set_default(df,"mkt_tag","T. NICARAGUA AUTOS + TRADIC.")
     df = set_default(df,"geographical_base","one shot ni")
+    df.drop_duplicates(inplace=True)
 
-    path_file = str((file.replace("nielsen/","nielsen2/")).split('.')[0]).replace(' ','')
+    path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)

@@ -80,13 +80,7 @@ def set_default(df,column,value):
 
 # COMMAND ----------
 
-Dias=550
-lista = azConnection.blobs_from(dias=Dias,
-                                container=settings.CRUDOS_CONTAINER_NAME,
-                                basePath=settings.PATH_NIELSEN+"one_shot_pe/",
-                                extension='csv')
-lista=lista[3:4]
-lista
+lista=['nielsen/one_shots/one_shot_pe/2023/09/18/data.csv']
 
 # COMMAND ----------
 
@@ -104,11 +98,12 @@ for file in lista:
     df.drop(columns=["_category view","apuam","puam","uam","envase + envases 2","category"], errors='ignore', inplace=True)
 
     # Eliminar columnas que son meses repetidos
-    df.drop(columns=["jun-21","jun-22","jun-23","nectares & still"], errors='ignore', inplace=True)
+    df.drop(columns=["jun-21","jun-22","jun-23","descripción"], errors='ignore', inplace=True)
     # renombrar columnas que tienen los meses correctos
-    df = df.rename(columns={"jun-22.1":"jun-22","jun-23.1":"jun-23"})
+    df = df.rename(columns={"jun-22.1":"jun-22","jun-23.1":"jun-23","nectares & still":"segment"})
 
     df = rename_dataframe_columns(df, nf.definition_columnas)
+    df['container'] = df['container'].map(nf.containers)
 
     all_columns = list(df.columns)
     cantidad_columnas=8
@@ -137,6 +132,6 @@ for file in lista:
     # convertir value a float
     df['value'] = df['value'].astype(float)
 
-    path_file = str((file.replace("nielsen/","nielsen2/")).split('.')[0]).replace(' ','')
+    path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)
