@@ -54,7 +54,7 @@ GLOBALLOG = GlobalLog(filename="PARTIDAS INDIVIDUALES",
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de procesamiento DE PARTIDAS INDIVIDUALES', ignore=False)
+GLOBALLOG.info('Inicio de procesamiento de Partidas Individuales', ignore=False)
 
 # COMMAND ----------
 
@@ -166,4 +166,4 @@ for file in lista:
 
 # COMMAND ----------
 
-GLOBALLOG.info('Fin de procesamiento de PARTIDAS INDIVIDUALES', ignore=False)
+GLOBALLOG.info('Fin de procesamiento de Partidas Individuales', ignore=False)
