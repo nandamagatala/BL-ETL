@@ -198,8 +198,10 @@ def getJoinedData(base,date):
     del df_mkt
     gc.collect()
     # 
+    dict_replace = {"ÿ":" ","Ÿ":" ","˙":" ","´":" ","'":" "}
     df_fct = downloadData(base,"/fct/",date)
     df_fct.reset_index(drop=True, inplace=True)
+    df_fct = df_fct.replace(dict_replace, regex=True)
     # Crear una columna to_abosolute, que pasa una metrica a un valor real con la siguiente formula: ( DENOMINATOR / (10 ^ PRECISION) )
     df_fct["to_absolute"] = df_fct["DENOMINATOR"] / (10 ** df_fct["PRECISION"])
 
@@ -274,7 +276,6 @@ for base in bases:
 	for i in range(len(lista)):
 		dates_files.append([base_path,lista[i].replace(base_path+"/per/","")[:10]])
 dates_files
-dates_files = []
 
 # COMMAND ----------
 

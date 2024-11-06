@@ -164,17 +164,6 @@ dict_nielsen_cbc={
 # Listado de columnas que se eliminarán
 list_to_delete = ["OCCASIONS COLAS/SABORES","INDUSTRY GASEOSAS + BLUR","TYPE 2749","ITEM CODE"]
 
-# Listado de paises que se renombrarán
-map_country={
-    "PE":"PERÚ",
-    "NIC":"NICARAGUA",
-    "PR":"PUERTO RICO",
-    "EC":"ECUADOR",
-    "GUA":"GUATEMALA",
-    "ELS":"EL SALVADOR",
-    "HON":"HONDURAS"
-}
-
 # COMMAND ----------
 
 def unzip_to_dataframe(azConnection, CONTAINER_NAME, file):

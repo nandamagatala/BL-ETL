@@ -8,6 +8,27 @@ containers = {
      'L T': 'L T',
     }
 
+dict_replace = {"ÿ":" ",
+                "Ÿ":" ",
+                "˙":" ",
+                "´":" ",
+                "'":" "
+               }
+
+kpi_measure={"VALOR ( 000)":0.001,
+             "LITROS ( 000)":0.001,
+             "LITROS( 000)":0.001,
+             "VENTAS EN UNIDADES (IN 000 LITROS)":0.001,
+             "VTAS. EN UNIDADES (IN 000)":0.001,
+             "VENTAS EN VALOR (IN 000 DOLLAR)":0.001,
+             "VTAS. EN VALOR (IN 000 DOLAR)":0.001,
+             "VTAS. EN UNIDADES EQ (IN 000 LITROS LT)":0.001,
+             "VTAS. EN UNIDADES EQ (IN 000 UNIDADES ES":0.001,
+             "PRECIO PROMEDIO POR UNIDAD EQ (IN HECTOL":0.01,
+             "SHARE VENTAS UNIDADES EQ. (IN HECTOLITRO":0.01,
+             "VTAS. EN UNIDADES EQ (IN HECTOLITROS)":0.01
+            }
+
 definition_columnas = {
     # variaciones de mkt_tag
     "mercado":["mkt_tag",str],

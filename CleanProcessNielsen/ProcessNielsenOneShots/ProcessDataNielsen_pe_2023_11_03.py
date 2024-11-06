@@ -155,6 +155,10 @@ for file in lista:
 
     df = pd.melt(df, id_vars = all_columns[:cantidad_columnas], var_name="period", value_name="value")
 
+    df["kpi"] = df["kpi"].str.upper()
+    df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+    df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
+
     df = nf.getDate(df)
 
     df["brand"] = df["sub_brand"]

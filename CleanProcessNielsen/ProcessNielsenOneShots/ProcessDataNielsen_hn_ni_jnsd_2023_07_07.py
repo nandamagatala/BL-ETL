@@ -167,6 +167,10 @@ for file in lista:
 
     df = nf.getDate(df)
 
+    df["kpi"] = df["kpi"].str.upper()
+    df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+    df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
+
     df = set_default(df,"hier_num",1)
 
     df = set_default(df,"source_name","BELIV")
