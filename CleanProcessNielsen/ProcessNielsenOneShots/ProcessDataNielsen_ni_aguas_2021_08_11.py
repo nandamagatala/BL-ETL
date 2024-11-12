@@ -107,6 +107,9 @@ for file in lista:
 
     df = set_default(df,"source_name","BELIV")
     df = set_default(df,"base","aguas")
+    if "sub_brand" not in df.columns:
+        print("Agregando las columnas")
+        df = set_default(df,"sub_brand","MARCA")
     df = set_default(df,"mkt_tag","T. NICARAGUA AUTOS + TRADIC.")
     df = set_default(df,"geographical_base","one shot ni")
     df.drop_duplicates(inplace=True)

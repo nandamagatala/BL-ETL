@@ -146,6 +146,9 @@ for file in lista:
 	lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name=1)
 	df_dic_segment = pd.concat([df_dic_segment,uniformidad_tipos_pd(lecture,diccionario_segment)])
 
+# Eliminar columna "Concatenacion"
+df_dic_segment = df_dic_segment.drop(columns=["Concatenacion"])
+
 # Columnas a mayusculas
 columns_upper = ["country","segment","producer","brand","sub_brand","main_segment_dict","segment_dict","producer_dict","brand_dict"]
 for col in columns_upper:
