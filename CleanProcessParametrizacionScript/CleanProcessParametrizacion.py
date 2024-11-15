@@ -26,6 +26,7 @@ import numpy as np
 from librarytools import GlobalLog
 from parametrizaciongeneral import JsonToObject
 from typing import Dict, Any, Optional
+from azureconnection import AzureConnection
 from datetime import datetime
 from azure.storage.blob import BlobServiceClient, BlobClient
 
@@ -41,7 +42,7 @@ class CleanProcess():
         self.actual_date = actual_date
         self.info = info
     
-    ###### Get the file path
+    # Get the file path
     def getFilePath(self, in_out = "in"):
         if in_out == "in":
             file_path = f"{self.info['in_path']}"
@@ -62,23 +63,20 @@ class CleanProcess():
         
         return file_path
 
-    
-    ###### Method to download the binary info of the file
+    # Method to download the binary info of the file
     def extractFile(self, file_path):
         print('Direccion: ', file_path)
         blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=self.in_container,  blob_name=file_path)
         blob_data = blob_client.download_blob()
         bytes_data = io.BytesIO()
         blob_data.download_to_stream(bytes_data)
-        print(bytes_data, len(blob_data))
         return bytes_data
     
-    ###### begins read files ######
+    # begins read files
     def readParquet(self, file_path:str) -> pd.DataFrame:
         return pd.read_parquet(self.extractFile(file_path))
 
     def readCSV(self, file_path:str, options: Optional[Dict[str, Any]]) -> pd.DataFrame:
-        print(options,"------")
         csv = self.extractFile(file_path)
         csv = csv.getvalue().decode('utf-16')
 
@@ -97,7 +95,7 @@ class CleanProcess():
         print(df.columns)
         return df
     
-    ###### Process the file ######
+    # Process the file
     def processFile(self, file_path):
         format = self.info["format"]
         read_options = self.info["read_options"] if "read_options" in self.info.keys() else None
@@ -116,9 +114,6 @@ class CleanProcess():
             columns_rename[columns[0]] = columns[1]
             select_columns.append(columns[1])
 
-        print(columns_rename)
-        print(dataframe.shape)
-
         dataframe = dataframe.rename(columns=columns_rename)
         dataframe = dataframe[select_columns]
 
@@ -128,7 +123,6 @@ class CleanProcess():
             else:
                 dataframe["report_date"] = self.actual_date.replace("/","-")
 
-        print(dataframe.shape, "*********")
         dataframe=dataframe.astype(str)
         dataframe=dataframe.replace('nan', np.nan)
         dataframe = dataframe.applymap(lambda x: x.strip() if isinstance(x, str) else x)
@@ -151,6 +145,7 @@ def transformData():
         env_mode = dbutils.widgets.get('ENV_MODE')
     except:
         env_mode = "kvBelivDataProd"
+
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     name_file = os.environ.get("CONFIG_FILE_NAME")
     work_name = os.environ.get('WORK_NAME')
@@ -161,10 +156,6 @@ def transformData():
 
     actual_date = datetime.today().strftime('%Y/%m/%d')
     files_data = file.getObject()
-
-    print("content file:")
-    print(files_data)
-
 
     log = GlobalLog(name_file, work_name, dl_connection, log_container, log_file, files_data[0]["out_container"], files_data[0]["in_container"])
 
@@ -178,7 +169,6 @@ def transformData():
         clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, work_info)
         in_file = clean_process.getFilePath()
         clean_process.processFile(in_file)
-        print(work_info)
         
     log.info(f"Fin de Resultados {name_file}", ignore=False)
 

@@ -3,7 +3,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-%pip install pandas==2.1.0
+%pip install pandas
 %pip install azure-storage-blob
 %pip install openpyxl
 %pip install pyarrow
@@ -25,6 +25,7 @@ import logging
 from datetime import date
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from azureconnection import AzureConnection
 
 # COMMAND ----------
 
@@ -37,6 +38,7 @@ class CleanProcess():
         self.actual_date = actual_date
         self.file = ""
         self.globallog = globallog
+        self.azureconn = AzureConnection(connection_string)
 
     def extractFile(self, path_file):
         try:
@@ -83,13 +85,9 @@ class CleanProcess():
             df['ingest_date'] = pd.to_datetime(self.actual_date)
             df['year'] = [pd.to_datetime(date).year for date in list(df['create_date'])]
             
-            blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
-
-            # Process to save data in zona-procesados
-            df_parquet = df.to_parquet(index=False)
-
-            blob_client = blob_service_client.get_blob_client(container=self.out_container, blob=(self.path + self.actual_date + '/LIF_CATALOGO.parquet'))
-            blob_client.upload_blob(df_parquet, overwrite=True)
+            self.azureconn.connect()
+            full_path = f'{self.path}{self.actual_date}/LIF_CATALOGO'
+            self.azureconn.upload_dataframe(df, full_path, self.out_container)
             
         except Exception as e:
             self.globallog.error(
@@ -98,12 +96,17 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    try:
+        env_mode = dbutils.widgets.get('ENV_MODE')
+    except:
+        env_mode = "kvBelivDataProd"
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     path = os.environ.get('BLOB_BASE_LIF_CATALOGO_BELIV')
-    dl_connection = dbutils.secrets.get(scope='kvBelivDataProd', key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
+    
     actual_date = f'{str(date.today().year)}/{str(date.today().month):0>2}/{str(date.today().day):0>2}'
     path_file = in_container + '/' + path + actual_date + '/LIF.csv'
     print('path', path_file)
