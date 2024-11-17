@@ -104,6 +104,10 @@ for file in lista:
 
     df = pd.melt(df, id_vars = all_columns[:cantidad_columnas], var_name="period", value_name="value")
 
+    df["kpi"] = df["kpi"].str.upper()
+    df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+    df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
+
     df = nf.getDate(df)
 
     df = set_default(df,"hier_num",1)
@@ -111,6 +115,9 @@ for file in lista:
 
     df = set_default(df,"source_name","BELIV")
     df = set_default(df,"base","aguas")
+    if "sub_brand" not in df.columns:
+        print("Agregando las columnas")
+        df = set_default(df,"sub_brand","MARCA")
     df = set_default(df,"geographical_base","one shot gt 2023 June")
 
     path_file = str(file.split('.')[0]).replace(' ','')

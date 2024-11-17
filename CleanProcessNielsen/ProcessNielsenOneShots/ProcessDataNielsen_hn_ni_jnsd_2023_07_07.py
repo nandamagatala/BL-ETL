@@ -167,6 +167,21 @@ for file in lista:
 
     df = nf.getDate(df)
 
+    df["kpi"] = df["kpi"].str.upper()
+    df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['VTAS. EN UNIDADES (IN 000)',
+                    'VTAS. EN UNIDADES EQ (IN 000 LITROS LT)',
+                    'VTAS. EN VALOR (IN 000 DOLAR)']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] * 1000000
+
+    df.loc[df['mkt_tag'].isin(['T. HONDURAS',
+                               'T. HONDURAS AUTOSERVICIOS',
+                               'T. HONDURAS TRADICIONAL']), 'value'] = df['value'] / 100
+
+    df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
+
     df = set_default(df,"hier_num",1)
 
     df = set_default(df,"source_name","BELIV")

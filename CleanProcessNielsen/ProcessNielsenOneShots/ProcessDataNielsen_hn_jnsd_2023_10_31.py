@@ -103,6 +103,16 @@ for file in lista:
 
     df = pd.melt(df, id_vars = all_columns[:cantidad_columnas], var_name="period", value_name="value")
 
+    df["kpi"] = df["kpi"].str.upper()
+    df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['VENTAS EN VALOR (IN 000 DOLLAR)','VENTAS EN UNIDADES (IN 000 LITROS)', 'VTAS. EN UNIDADES (IN 000)']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] * 10000
+
+    df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
+
     df = nf.getDate(df)
 
     df = set_default(df,"hier_num",1)

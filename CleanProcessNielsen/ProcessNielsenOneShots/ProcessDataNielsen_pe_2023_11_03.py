@@ -155,6 +155,10 @@ for file in lista:
 
     df = pd.melt(df, id_vars = all_columns[:cantidad_columnas], var_name="period", value_name="value")
 
+    df["kpi"] = df["kpi"].str.upper()
+    df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+    df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
+
     df = nf.getDate(df)
 
     df["brand"] = df["sub_brand"]
@@ -171,6 +175,16 @@ for file in lista:
     df['value'] = df['value'].str.replace('$', '')
     # convertir value a float
     df['value'] = df['value'].astype(float)
+
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['VTAS. EN VALOR', 'VTAS. EN UNIDADES','PRECIO PROMEDIO POR UNIDAD','DIST. NUM. MANEJANTE MAX', 'DIST. POND. MANEJANTE MAX']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] / 100
+
+    kpi_corregir = ['VTAS. EN UNIDADES EQ (IN HECTOLITROS)','PRECIO PROMEDIO POR UNIDAD EQ (IN HECTOL','SHARE VENTAS UNIDADES EQ. (IN HECTOLITRO']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] * 100
+
     df.drop_duplicates(inplace=True)
 
     path_file = str(file.split('.')[0]).replace(' ','')

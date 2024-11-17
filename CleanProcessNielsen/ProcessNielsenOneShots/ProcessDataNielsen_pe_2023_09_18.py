@@ -123,6 +123,9 @@ for file in lista:
 
     df = set_default(df,"source_name","BELIV")
     df = set_default(df,"base","aguas")
+    if "sub_brand" not in df.columns:
+        print("Agregando las columnas")
+        df = set_default(df,"sub_brand","MARCA")
     df = set_default(df,"geographical_base","one shot pe")
 
     # Remplazar "," por ""
@@ -131,6 +134,15 @@ for file in lista:
     df['value'] = df['value'].str.replace('$', '')
     # convertir value a float
     df['value'] = df['value'].astype(float)
+
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['VTAS. EN VALOR', 'VTAS. EN UNIDADES EQ (in RND)',
+                    'VTAS. EN UNIDADES', 'Share Valor', 'Share Volumen',
+                    'Share Unidades No Convert', 'Precio Promedio',
+                    'Precio Promedio Unidades No Convertidas',
+                    'Dist. Num. Manejante Max', 'Dist. Pond. Manejante Max']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] / 100
 
     path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)

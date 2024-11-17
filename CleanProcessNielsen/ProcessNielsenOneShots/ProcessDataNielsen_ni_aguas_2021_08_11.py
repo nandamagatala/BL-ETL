@@ -98,11 +98,24 @@ for file in lista:
 
     df = rename_dataframe_columns(df, nf.definition_columnas)
 
+    df["kpi"] = df["kpi"].str.upper()
+    df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['LITROS ( 000)', 'VALOR ( 000)']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] * 1000000
+
+    df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
+
     df = set_default(df,"hier_num",1)
     df = set_default(df,"hier_level_num",9)
 
     df = set_default(df,"source_name","BELIV")
     df = set_default(df,"base","aguas")
+    if "sub_brand" not in df.columns:
+        print("Agregando las columnas")
+        df = set_default(df,"sub_brand","MARCA")
     df = set_default(df,"mkt_tag","T. NICARAGUA AUTOS + TRADIC.")
     df = set_default(df,"geographical_base","one shot ni")
     df.drop_duplicates(inplace=True)

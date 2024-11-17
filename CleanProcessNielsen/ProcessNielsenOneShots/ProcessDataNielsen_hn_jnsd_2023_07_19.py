@@ -97,11 +97,15 @@ for file in lista:
     df.drop(columns=["_category view","apuam","puam","uam"], errors='ignore', inplace=True)
 
     df = rename_dataframe_columns(df, nf.definition_columnas)
-    
+
     all_columns = list(df.columns)
     cantidad_columnas=10
 
     df = pd.melt(df, id_vars = all_columns[:cantidad_columnas], var_name="period", value_name="value")
+
+    df["kpi"] = df["kpi"].str.upper()
+    df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+    df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
 
     df = nf.getDate(df)
 

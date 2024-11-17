@@ -145,6 +145,16 @@ for file in lista:
     df = pd.melt(df, id_vars = all_columns[:cantidad_columnas], var_name="period", value_name="value")
     df['value'] = df['value'].astype(float)
 
+    df["kpi"] = df["kpi"].str.upper()
+    df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['VTAS. EN VALOR (IN 000 DOLAR)','VTAS. EN UNIDADES EQ (IN 000 LITROS LT)','VTAS. EN UNIDADES (IN 000)']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] * 1000000
+
+    df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
+
     df = nf.getDate(df)
 
     # Eliminar cuando hier_level_num is null
@@ -158,3 +168,7 @@ for file in lista:
     path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+df
