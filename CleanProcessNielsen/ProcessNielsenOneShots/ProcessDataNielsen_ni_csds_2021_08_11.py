@@ -103,7 +103,7 @@ for file in lista:
     # correción de unidades de medida de kpi
     kpi_corregir = ['LITROS ( 000)', 'VALOR ( 000)']
     # multiplicar kpi_value por 1000
-    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] * 100
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] * 1000000
 
     df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
 

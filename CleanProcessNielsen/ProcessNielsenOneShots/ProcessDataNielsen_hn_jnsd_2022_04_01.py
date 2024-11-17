@@ -99,6 +99,13 @@ for file in lista:
     df = rename_dataframe_columns(df, nf.definition_columnas)
     df["kpi"] = df["kpi"].str.upper()
     df['kpi'] = df['kpi'].replace(nf.dict_replace, regex=True)
+
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['VALOR ( 000)',
+                    'LITROS ( 000)']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] * 10000
+
     df['to_absolute'] = df['kpi'].map(nf.kpi_measure).fillna(1)
 
     df = set_default(df,"hier_num",1)

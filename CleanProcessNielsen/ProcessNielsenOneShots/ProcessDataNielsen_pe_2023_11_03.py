@@ -175,6 +175,16 @@ for file in lista:
     df['value'] = df['value'].str.replace('$', '')
     # convertir value a float
     df['value'] = df['value'].astype(float)
+
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['VTAS. EN VALOR', 'VTAS. EN UNIDADES','PRECIO PROMEDIO POR UNIDAD','DIST. NUM. MANEJANTE MAX', 'DIST. POND. MANEJANTE MAX']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] / 100
+
+    kpi_corregir = ['VTAS. EN UNIDADES EQ (IN HECTOLITROS)','PRECIO PROMEDIO POR UNIDAD EQ (IN HECTOL','SHARE VENTAS UNIDADES EQ. (IN HECTOLITRO']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] * 100
+
     df.drop_duplicates(inplace=True)
 
     path_file = str(file.split('.')[0]).replace(' ','')

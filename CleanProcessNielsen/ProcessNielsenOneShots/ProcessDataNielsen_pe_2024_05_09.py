@@ -120,6 +120,11 @@ for file in lista:
     # convertir a float
     df.value = df.value.astype(float)
 
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['VENTAS VALOR', 'VENTAS EQ (LT)', 'VENTAS UNIDADES']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] / 100
+
     df = set_default(df,"segment","ENERGÍA")
     df = set_default(df,"source_name","BELIV")
     df = set_default(df,"base","energizantes")

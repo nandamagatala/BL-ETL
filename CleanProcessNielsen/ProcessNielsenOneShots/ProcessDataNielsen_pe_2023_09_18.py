@@ -135,6 +135,15 @@ for file in lista:
     # convertir value a float
     df['value'] = df['value'].astype(float)
 
+    # correción de unidades de medida de kpi
+    kpi_corregir = ['VTAS. EN VALOR', 'VTAS. EN UNIDADES EQ (in RND)',
+                    'VTAS. EN UNIDADES', 'Share Valor', 'Share Volumen',
+                    'Share Unidades No Convert', 'Precio Promedio',
+                    'Precio Promedio Unidades No Convertidas',
+                    'Dist. Num. Manejante Max', 'Dist. Pond. Manejante Max']
+    # multiplicar kpi_value por 1000
+    df.loc[df['kpi'].isin(kpi_corregir), 'value'] = df['value'] / 100
+
     path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)
