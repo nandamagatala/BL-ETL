@@ -106,9 +106,11 @@ for base in bases:
 
 # COMMAND ----------
 
+dbutils.jobs.taskValues.set(key = 'status', value = 'stop')
 for file in files_gz:
-    geo_base = "/".join(file.split("/")[:2])
+    dbutils.jobs.taskValues.set(key = 'status', value = 'continue')
     # Obtener la información del blob
+    geo_base = "/".join(file.split("/")[:2])
     blob_client = azConnectionBeliv.get_blob_client(container=settings.SHARE_CONTAINER_NAME, blob=file)
     blob_properties = blob_client.get_blob_properties()
     # Obtener la fecha de carga
@@ -121,7 +123,7 @@ for file in files_gz:
     print(save_path)
     # Conectarse a Beliv
     blobClientBeliv = azConnectionBeliv.get_blob_client(container=settings.CRUDOS_CONTAINER_NAME,blob=save_path)
-    blobClientB eliv.upload_blob(data,overwrite=True)
+    blobClientBeliv.upload_blob(data,overwrite=True)
     # Eliminar la información cruda con BlobServiceClient
     blob_client.delete_blob()
 

@@ -116,7 +116,9 @@ files = azConnectionSftp.blobs_from(
 
 # COMMAND ----------
 
+dbutils.jobs.taskValues.set(key = 'status', value = 'stop')
 for blob_name in files:
+    dbutils.jobs.taskValues.set(key = 'status', value = 'continue')
     # Obtener la información del blob
     blob_client = azConnectionSftpExtended.get_blob_client(container=settings.SFTP_CONTAINER_NAME, blob=blob_name)
     blob_properties = blob_client.get_blob_properties()
