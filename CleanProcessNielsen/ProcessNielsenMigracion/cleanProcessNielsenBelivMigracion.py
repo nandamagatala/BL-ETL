@@ -275,7 +275,7 @@ bases = [
     "EC/GASEOSAS/",
 ]
 
-Dias = 150
+Dias = 2
 
 # COMMAND ----------
 

@@ -69,15 +69,15 @@ except Exception as e:
 
 def cleanXlsxFile(df):
     columns = {
-        "Año":"anio",
-        "Período":"periodo",
-        "Soc.":"soc",
-        "Cuenta":"cuenta",
-        "Nº doc.":"no_doc",
+        "Año":"year",
+        "Período":"month",
+        "Soc.":"organization_code",
+        "Cuenta":"account",
+        "Nº doc.":"document_code",
         "Cta.CP":"cta_cp",
-        "Pos":"pos",
-        "Material":"material",
-        "Cantidad":"cantidad",
+        "Pos":"position_code",
+        "Material":"sku_code",
+        "Cantidad":"quantity",
         "UMB":"umb"
     }
     
@@ -89,15 +89,15 @@ def cleanXlsxFile(df):
 
 
 column_names = [
-    'anio', 
-    'periodo', 
-    'soc', 
-    'cuenta', 
-    'no_doc', 
+    'year', 
+    'month', 
+    'organization_code', 
+    'account', 
+    'document_code', 
     'cta_cp', 
-    'pos', 
-    'material', 
-    'cantidad', 
+    'position_code', 
+    'sku_code', 
+    'quantity', 
     'umb'
 ]
 
@@ -145,7 +145,7 @@ def cleanHtmlFile(lecture):
 
 # COMMAND ----------
 
-Dias=2
+Dias=15
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.sap_fbl3n_path,extension='xlsx')
 for file in lista:
     print('_________   ' + file+ '   __________')
@@ -155,7 +155,7 @@ for file in lista:
 
 # COMMAND ----------
 
-Dias=2
+Dias=15
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.sap_fbl3n_path,extension='htm')
 for file in lista:
     print('_________   ' + file+ '   __________')
