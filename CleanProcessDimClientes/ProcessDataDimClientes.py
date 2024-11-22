@@ -29,6 +29,12 @@ from pyspark.sql.types import LongType
 
 # COMMAND ----------
 
+client_columns = ['KUNNR', 'LAND1', 'NAME1', 'NAME2', 'ORT01', 'PSTLZ', 'REGIO', 'SORTL', 'STRAS', 'TELF1', 'TELFX', 'XCPDK', 'ADRNR', 'MCOD1', 'MCOD2', 'MCOD3', 'ANRED', 'AUFSD', 'BAHNE', 'BAHNS', 'BBBNR', 'BBSNR', 'BEGRU', 'BRSCH', 'BUBKZ', 'DATLT', 'ERDAT', 'ERNAM', 'EXABL', 'FAKSD', 'FISKN', 'KNAZK', 'KNRZA', 'KONZS', 'KTOKD', 'KUKLA', 'LIFNR', 'LIFSD', 'LOCCO', 'LOEVM', 'NAME3', 'NAME4', 'NIELS', 'ORT02', 'PFACH', 'PSTL2', 'COUNC', 'CITYC', 'RPMKR', 'SPERR', 'SPRAS', 'STCD1', 'STCD2', 'STKZA', 'STKZU', 'TELBX', 'TELF2', 'TELTX', 'TELX1', 'LZONE', 'XZEMP', 'VBUND', 'STCEG', 'DEAR1', 'DEAR2', 'DEAR3', 'DEAR4', 'DEAR5', 'GFORM', 'BRAN1', 'BRAN2', 'BRAN3', 'BRAN4', 'BRAN5', 'EKONT', 'UMSAT', 'UMJAH', 'UWAER', 'JMZAH', 'JMJAH', 'KATR1', 'KATR2', 'KATR3', 'KATR4', 'KATR5', 'KATR6', 'KATR7', 'KATR8', 'KATR9', 'KATR10', 'STKZN', 'UMSA1', 'TXJCD', 'PERIV', 'ABRVW', 'INSPBYDEBI', 'INSPATDEBI', 'KTOCD', 'PFORT', 'WERKS', 'DTAMS', 'DTAWS', 'DUEFL', 'HZUOR', 'SPERZ', 'ETIKG', 'CIVVE', 'MILVE', 'KDKG1', 'KDKG2', 'KDKG3', 'KDKG4', 'KDKG5', 'XKNZA', 'FITYP', 'STCDT', 'STCD3', 'STCD4', 'XICMS', 'XXIPI', 'XSUBT', 'CFOPC', 'TXLW1', 'TXLW2', 'CCC01', 'CCC02', 'CCC03', 'CCC04', 'CASSD', 'KNURL', 'DEAR6']
+
+kna1_columns = ['MANDT','KUNNR','STCD5', 'J_1KFREPRE', 'J_1KFTBUS', 'J_1KFTIND', 'CONFS', 'UPDAT', 'UPTIM', 'NODEL', 'CVP_XBLCK', 'SUFRAMA', 'RG', 'EXP', 'UF', 'RGDATE', 'RIC', 'RNE', 'RNEDATE', 'CNAE', 'LEGALNAT', 'CRTN', 'ICMSTAXPAY', 'INDTYP', 'TDT', 'COMSIZE', 'DECREGPC', '/VSO/R_PALHGT', '/VSO/R_PAL_UL', '/VSO/R_PK_MAT', '/VSO/R_MATPAL', '/VSO/R_I_NO_LYR', '/VSO/R_ONE_MAT', '/VSO/R_ONE_SORT', '/VSO/R_ULD_SIDE', '/VSO/R_LOAD_PREF', '/VSO/R_DPOINT', 'ALC', 'PMT_OFFICE', 'FEE_SCHEDULE', 'DUNS', 'DUNS4', 'PSOFG', 'PSOIS', 'PSON1', 'PSON2', 'PSON3', 'PSOVN', 'PSOTL', 'PSOHS', 'PSOST', 'PSOO1', 'PSOO2', 'PSOO3', 'PSOO4', 'PSOO5', 'CALIMENTOS', 'TMBEBIDAS', 'TMALIMENTOS', 'TMOTROS', 'PEQUIP']
+
+# COMMAND ----------
+
 new_columns =[
     ["MANDT","mandante"],
     ["KUNNR","client_code"],
@@ -250,16 +256,18 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
-
-    def extractFile(self, table_name):
+    
+    def extractTables(self, kna1_table, client_table):
         try:
-            df_spark = spark.read.table(table_name).select(*[i[0] for i in new_columns])
-            print("registros ---> ",df_spark.count())
-            self.dataframe = df_spark
+            df_kna1 = spark.read.table(kna1_table).select(kna1_columns)
+            df_client = spark.read.table(client_table).select(client_columns)
+            df_spark = df_client.join(df_kna1, on="KUNNR", how="left_outer").select(*[i[0] for i in new_columns])
+            print("registros ---> ",df_spark.count(), "Columnas -> ", len(df_spark.columns))
             
+            self.dataframe = df_spark
         except Exception as e:
             self.globallog.error(
-                f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())        
+                f'Error al obtener informacion de las tablas {kna1_table} - {client_table}', optExcInfo=sys.exc_info())
     
     def processData(self):
         print("inicio de processData")
@@ -326,7 +334,8 @@ def transformData():
 
     dl_connection_data = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
 
-    table_name = os.environ.get('APEX_SAP_TABLE_NAME')
+    client_table = os.environ.get('CLIENT_TABLE_RAW')
+    kna1_table = os.environ.get('APEX_SAP_TABLE_NAME')
     path_data = os.environ.get('BLOB_BASE_DIM_CLIENTES_BELIV')
     path = os.environ.get('BLOB_BASE_CLIENTES_USA_BELIV')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
@@ -342,8 +351,9 @@ def transformData():
     clean_process = CleanProcess(path_data, path, dl_connection_data, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Procesamiento clientes sap', ignore=False)
+    print(path_file)
     clean_process.extractFileSharepoint(path_file)
-    clean_process.extractFile(table_name)
+    clean_process.extractTables(kna1_table, client_table)
     clean_process.processData()
     log.info('Fin de Procesamiento clientes sap', ignore=False)
 
