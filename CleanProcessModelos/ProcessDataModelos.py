@@ -26,48 +26,59 @@ from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
 from pandas_methods import rename_dataframe_columns
 from azureconnection import AzureConnection
-from pyspark.sql.functions import col,when,row_number
+from pyspark.sql.functions import col, when, row_number
 from pyspark.sql import Window
 
 # COMMAND ----------
 
-# List of columns to read from the Excel file
+# Columnas a seleccionar del Excel
 selected_columns = [
-    'IDMODELO', 'SOC_BELIV', 'Soc_GL_VENTA', 'Soc_GL_COSTO', 'CTA_VOL', 
-    'CTA_VOL8', 'CTA_VENTA', 'CTA_COSTO', 'REGRESA', 'TIPOPRODUCTO', 
-    'MODELO', 'M. Operativo', 'M. Negocio', 'Kit?', 'IDBPC', 'Días Piso', 
-    '% Costo', '% Precio', 'Código por cobrar', 'Código por pagar', 
-    'Código Sap', 'SKU', 'Cobro Model', 'Sourcing'
+    "IDMODELO",
+    "SOC_BELIV",
+    "Soc_GL_VENTA",
+    "Soc_GL_COSTO",
+    "CTA_VOL",
+    "CTA_VOL8",
+    "CTA_VENTA",
+    "CTA_COSTO",
+    "REGRESA",
+    "M. Copacker",
+    "M. Operativo",
+    "M. Negocio",
+    "Tipo de Kit",
+    "IDBPC",
+    "Código por cobrar",
+    "Código por pagar",
+    "Código Sap",
+    "SKU",
+    "Cobro Model",
+    "Sourcing",
 ]
 
 # COMMAND ----------
 
 # Dictionary to rename the columns
 columns_to_rename = {
-    'IDMODELO': ['id_model',str],
-    'SOC_BELIV': ['soc_beliv', str],
-    'Soc_GL_VENTA': ['soc_gl_sale',str],
-    'Soc_GL_COSTO': ['soc_gl_cost',str],
-    'CTA_VOL': ['acc_vol_cjf',str],
-    'CTA_VOL8': ['acc_vol_8onz',str],
-    'CTA_VENTA': ['acc_sale',str],
-    'CTA_COSTO': ['acc_cost', str],
-    'REGRESA': ['return',str],
-    'TIPOPRODUCTO': ['sku_type',str],
-    'MODELO': ['model',str],
-    'M. Operativo': ['operating_model',str],
-    'M. Negocio': ['business_model',str],
-    'Kit?': ['is_kit', str],
-    'IDBPC': ['id_bpc',str],
-    'Días Piso': ['stock_days', str],
-    '% Costo': ['percentage_cost', str],
-    '% Precio': ['percentage_price', str],
-    'Código por cobrar': ['unique_code_financial',str],
-    'Código por pagar': ['vendor_code', str],
-    'Código Sap': ['client_code_custom',str],
-    'SKU': ['sku_code', str],
-    'Cobro Model': ['payment_model', str],
-    'Sourcing': ['sourcing',str]
+    "IDMODELO": ["id_model", str],
+    "SOC_BELIV": ["soc_beliv", str],
+    "Soc_GL_VENTA": ["soc_gl_sale", str],
+    "Soc_GL_COSTO": ["soc_gl_cost", str],
+    "CTA_VOL": ["acc_vol_cjf", str],
+    "CTA_VOL8": ["acc_vol_8onz", str],
+    "CTA_VENTA": ["acc_sale", str],
+    "CTA_COSTO": ["acc_cost", str],
+    "REGRESA": ["return", str],
+    "M. Copacker": ["model", str],
+    "M. Operativo": ["operating_model", str],
+    "M. Negocio": ["business_model", str],
+    "Tipo de Kit": ["is_kit", str],
+    "IDBPC": ["id_bpc", str],
+    "Código por cobrar": ["unique_code_financial", int],
+    "Código por pagar": ["vendor_code", int],
+    "Código Sap": ["client_code_custom", int],
+    "SKU": ["sku_code", str],
+    "Cobro Model": ["payment_model", str],
+    "Sourcing": ["sourcing", str],
 }
 
 # COMMAND ----------
@@ -85,7 +96,7 @@ class CleanProcess():
     def extractFileSharepoint(self, path_file):
         try:
             path_file = path_file.replace((self.in_container + '/'), '')
-            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=self.in_container,  blob_name=path_file)
+            blob_client = BlobClient.from_connection_string(conn_str=self.dl_connection, container_name=self.in_container, blob_name=path_file)
             blob_data = blob_client.download_blob()
             bytes_data = io.BytesIO()
             blob_data.download_to_stream(bytes_data)
@@ -97,14 +108,25 @@ class CleanProcess():
     def processData(self):
         try:
             azureConnect = AzureConnection(self.dl_connection)
+            azureConnect.connect()
             # Read the Excel file and select only the specified columns
-            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols=selected_columns, engine='openpyxl')
+            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols=selected_columns, engine="openpyxl")
 
-            # Rename and cast the columns in the DataFrame
-            df = rename_dataframe_columns(df, columns_to_rename)
+            df.rename(columns={col: columns_to_rename[col][0] for col in df.columns if (col in columns_to_rename)}, inplace=True)
+            df = df.astype({columns_to_rename[col][0]: columns_to_rename[col][1] for col in df.columns if (col in columns_to_rename)}, errors="ignore")
 
-            full_path = f'{self.path}{self.actual_date}/MODELOS'            
-            azureConnect.upload_dataframe(df, self.out_container, full_path)            
+            # # Rename and cast the columns in the DataFrame
+            # df = rename_dataframe_columns(df, columns_to_rename)
+            full_path = f'{self.path}{self.actual_date}/MODELOS'
+            df = df.astype(str)
+            blob = BlobServiceClient.from_connection_string(self.dl_connection)
+            path = f"{full_path}.parquet"
+            df.to_parquet("temp.parquet", index=False)
+            with open("temp.parquet", "rb") as f:
+                output = f.read()
+            blob_client = blob.get_blob_client(container=self.out_container, blob=path)
+            blob_client.upload_blob(output, overwrite=True, connection_timeout=18_000)
+            os.remove("temp.parquet")
         except Exception as e:
             print(sys.exc_info())
             self.globallog.error(
@@ -123,7 +145,7 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = '{dt.year}/{dt.month}/{dt.day}'.format(dt = datetime.now())    
+    actual_date = '{dt.year}/{dt.month}/{dt.day}'.format(dt=datetime.now())    
     path_file = in_container + '/' + path_data + actual_date + '/MODELOS.xlsx'
     log = GlobalLog('MODELOS.xlsx', 'Modelos Finanzas', dl_connection, log_container, log_file, out_container, in_container)
 
