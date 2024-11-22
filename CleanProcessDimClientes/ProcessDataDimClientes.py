@@ -344,7 +344,7 @@ def transformData():
     log_file = os.environ.get('LOG_FILE')
 
     actual_date = datetime.today().strftime('%Y/%m/%d')
-    path_file = in_container + '/' + path + str(date.today().year) + "/" + str(date.today().month) + '/2/ClientesUSA.xlsx'
+    path_file = in_container + '/' + path + str(date.today().year) + "/" + str(date.today().month) + '/1/ClientesUSA.xlsx'
 
     log = GlobalLog(f'{in_container}/{path_data}', 'clientes SAP', dl_connection_data, log_container, log_file, out_container, f'{in_container}/{path_data}')
 
