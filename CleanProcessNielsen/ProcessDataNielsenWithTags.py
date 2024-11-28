@@ -221,7 +221,7 @@ def cleaData(df_joinedData_period,base_path):
     df_joinedData_period["period"] = pd.to_datetime(df_joinedData_period["period"])
     df_joinedData_period["year_month"] = df_joinedData_period["period"].dt.strftime("%Y_%m")
 
-    # Crear columnas que no vengan, dependiendo de las bases 
+    # Crear columnas que no vengan, dependiendo de las bases
 
     if base_path == "beliv_centro_america/aguas":
         df_joinedData_period['sub_brand'] = "MARCA"
