@@ -73,7 +73,7 @@ global_log = GlobalLog(
     origen="zona-crudos",
 )
 
-global_log.info('Inicio de procesamiento de Nielsen Migracion', ignore=True)
+global_log.info('Inicio de procesamiento de Nielsen Migracion', ignore=False)
 
 # COMMAND ----------
 
@@ -222,7 +222,6 @@ def read_dfs(files,date):
     # Renombrar las columnas del df_joinedData con el diccionario de renombres
     df_joinedData.columns = df_joinedData.columns.to_series().map(lambda key:df_fact.set_index("fact_column")["fact_description"].to_dict().get(key, key))
 
-
     del df_char
     del df_fact
     gc.collect()
@@ -343,4 +342,4 @@ for base in bases:
 
 # COMMAND ----------
 
-global_log.info('Fin de procesamiento de Nielsen Migracion', ignore=True)
+global_log.info('Fin de procesamiento de Nielsen Migracion', ignore=False)

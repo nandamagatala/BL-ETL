@@ -60,14 +60,16 @@ settings = Settings()
 
 # Instancia del GlobalLog para los logs del procedimiento
 global_log = GlobalLog(
-    filename="Copia de archivos Nielsen Migracion",
-    fuente="Nielsen Migracion",
+    filename="Copia Nielsen Migracion",
+    fuente="Copia Nielsen Migracion",
     dl_connection=settings.DLBELIVDATA_CONNECTION,
     log_container=settings.LOG_CONTAINER,
     log_file=settings.LOG_FILE,
     zona="zona-procesados",
     origen="zona-crudos",
 )
+
+global_log.info('Inicio de copia de archivos de Nielsen Migracion', ignore=False)
 
 # COMMAND ----------
 
@@ -174,3 +176,7 @@ for blob_name in files_txt:
     blob_client = azConnectionBeliv.get_blob_client(container=settings.SHARE_CONTAINER_NAME, blob=blob_name)
     # Eliminar la información cruda con BlobServiceClient
     blob_client.delete_blob()
+
+# COMMAND ----------
+
+global_log.info('Fin de copia de archivos de Nielsen Migracion', ignore=False)

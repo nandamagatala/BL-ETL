@@ -78,7 +78,7 @@ def cleanXlsxFile(df):
         "Pos":"position_code",
         "Material":"sku_code",
         "Cantidad":"quantity",
-        "UMB":"umb"
+        "UMB":"base_unit_measure"
     }
     
     df = df.rename(columns=columns)
@@ -98,7 +98,7 @@ column_names = [
     'position_code', 
     'sku_code', 
     'quantity', 
-    'umb'
+    'base_unit_measure'
 ]
 
 def cleanHtmlFile(lecture):
@@ -145,7 +145,7 @@ def cleanHtmlFile(lecture):
 
 # COMMAND ----------
 
-Dias=15
+Dias=7
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.sap_fbl3n_path,extension='xlsx')
 for file in lista:
     print('_________   ' + file+ '   __________')
@@ -155,7 +155,7 @@ for file in lista:
 
 # COMMAND ----------
 
-Dias=15
+Dias=7
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.sap_fbl3n_path,extension='htm')
 for file in lista:
     print('_________   ' + file+ '   __________')
