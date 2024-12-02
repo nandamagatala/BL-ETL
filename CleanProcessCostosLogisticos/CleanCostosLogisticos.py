@@ -25,20 +25,20 @@ from librarytools import GlobalLog
 
 columns_name ={
     "Año":"year",
-    "Mes": "mes",
+    "Mes": "month",
     "Area":"area",
-    "CODIGO PROVEEDOR":"codigo_proveedor",
-    "Sourcing":"sourcing",
-    "Cliente":"cliente",
-    "Descripción":"descripcion",
-    "Costo Logistico":"costo_logistico",
-    "Volumen":"volumen",
+    "CODIGO PROVEEDOR":"source_code",
+    "Sourcing":"source_description",
+    "Cliente":"client_code",
+    "Descripción":"client_description",
+    "Costo Logistico":"logistic_cost",
+    "Volumen":"volume",
     "Meta":"meta",
     "Aplica":"aplica",
-    "Costo AOP":"costo_aop",
-    "Costo F1":"costo_f1",
-    "Origen":"origen",
-    "Destino":"destino"
+    "Costo AOP":"aop_cost",
+    "Costo F1":"f1_cost",
+    "Origen":"origin",
+    "Destino":"destination"
 }
 
 # COMMAND ----------
