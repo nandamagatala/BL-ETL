@@ -62,7 +62,7 @@ GLOBALLOG = GlobalLog(filename="Carga de Nielsen One Shot Gt",
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de procesamiento de Nielsen One Shot Gt', ignore=True)
+GLOBALLOG.info('Inicio de procesamiento de Nielsen One Shot Gt', ignore=False)
 
 # COMMAND ----------
 
@@ -127,4 +127,4 @@ for file in lista:
 
 # COMMAND ----------
 
-df
+GLOBALLOG.info('Fin de procesamiento de Nielsen One Shot Gt', ignore=False)
