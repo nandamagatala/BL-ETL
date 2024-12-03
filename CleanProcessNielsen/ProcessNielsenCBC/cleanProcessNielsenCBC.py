@@ -73,7 +73,7 @@ global_log = GlobalLog(
     origen="zona-crudos",
 )
 
-global_log.info('Inicio de procesamiento de Nielsen CBC', ignore=True)
+global_log.info('Inicio de procesamiento de Nielsen CBC', ignore=False)
 
 # COMMAND ----------
 
@@ -394,4 +394,4 @@ for date_base_country_code in dates_bases_countries_codes:
 # COMMAND ----------
 
 # Log del inicio del procesamiento de la data de Dichter
-global_log.info('Fin de procesamiento de Nielsen CBC', ignore=True)
+global_log.info('Fin de procesamiento de Nielsen CBC', ignore=False)

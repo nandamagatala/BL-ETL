@@ -54,15 +54,15 @@ class Settings():
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-GLOBALLOG = GlobalLog(filename="Carga de Nielsen One Shot Gt",
-                      fuente='Carga de Nielsen One Shot Gt',
+GLOBALLOG = GlobalLog(filename="Carga de Nielsen One Shot PE",
+                      fuente='Carga de Nielsen One Shot PE',
                       dl_connection=settings.DLBELIVDATA_CONNECTION,
                       log_container=settings.LOG_CONTAINER,
                       log_file=settings.LOG_FILE,
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de procesamiento de Nielsen One Shot Gt', ignore=True)
+GLOBALLOG.info('Inicio de procesamiento de Nielsen One Shot PE', ignore=False)
 
 # COMMAND ----------
 
@@ -133,3 +133,7 @@ for file in lista:
     path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info('Fin de procesamiento de Nielsen One Shot PE', ignore=False)

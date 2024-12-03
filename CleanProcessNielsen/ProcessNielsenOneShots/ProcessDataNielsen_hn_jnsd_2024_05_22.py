@@ -54,15 +54,15 @@ class Settings():
 settings = Settings()
 actual_date=datetime.today().strftime('%Y/%m/%d').replace('/0','/')
 
-GLOBALLOG = GlobalLog(filename="Carga de Nielsen One Shot Gt",
-                      fuente='Carga de Nielsen One Shot Gt',
+GLOBALLOG = GlobalLog(filename="Carga de Nielsen One Shot HN",
+                      fuente='Carga de Nielsen One Shot HN',
                       dl_connection=settings.DLBELIVDATA_CONNECTION,
                       log_container=settings.LOG_CONTAINER,
                       log_file=settings.LOG_FILE,
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de procesamiento de Nielsen One Shot Gt', ignore=True)
+GLOBALLOG.info('Inicio de procesamiento de Nielsen One Shot HN', ignore=False)
 
 # COMMAND ----------
 
@@ -171,4 +171,4 @@ for file in lista:
 
 # COMMAND ----------
 
-df
+GLOBALLOG.info('Fin de procesamiento de Nielsen One Shot HN', ignore=False)

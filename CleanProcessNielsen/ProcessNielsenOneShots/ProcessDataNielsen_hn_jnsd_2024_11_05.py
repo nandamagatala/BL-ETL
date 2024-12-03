@@ -62,7 +62,7 @@ GLOBALLOG = GlobalLog(filename="Carga de Nielsen One Shot HN",
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de procesamiento de Nielsen One Shot HN', ignore=True)
+GLOBALLOG.info('Inicio de procesamiento de Nielsen One Shot HN', ignore=False)
 
 # COMMAND ----------
 
@@ -122,3 +122,7 @@ for file in lista:
     path_file = str(file.split('.')[0]).replace(' ','')
     print(path_file)
     azConnection.upload_dataframe(df,path_file,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info('Fin de procesamiento de Nielsen One Shot HN', ignore=False)
