@@ -112,7 +112,7 @@ def cleaner(source,df_input):
 
 # COMMAND ----------
 
-Dias=20
+Dias=5
 
 # COMMAND ----------
 
