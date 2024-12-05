@@ -23,6 +23,7 @@ import calendar
 import time
 import io
 import os
+import re
 # Variables
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
@@ -41,6 +42,7 @@ class Settings():
         env_mode = dbutils.widgets.get('ENV_MODE')
     except:
         env_mode = "kvBelivDataProd"
+
     # STORAGE CLOUD
     DLBELIVDATA_NAME           = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-NAME')
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
@@ -61,6 +63,7 @@ class Settings():
     feduro              =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
     iberia              =f"{DIRECCION_ALMACENAMIENTO}/iberia/"
     kasim               =f"{DIRECCION_ALMACENAMIENTO_INV}/kasim/"
+    corripio            =f"{DIRECCION_ALMACENAMIENTO_INV}/corripio/"
 
 settings = Settings()
 
@@ -197,6 +200,19 @@ diccionario_kasim_historico={
     'year'                  :['year',int],                     # year                       # New
 }
 
+diccionario_corripio={
+    'report_date'    :['report_date','date'],           # report_date        # New
+    'distributor'    :['distributor',str],              # distributor        # New
+    'company'        :['company',str],                  # company            # New
+    'warehouse'      :['warehouse',str],                # warehouse          # Exist
+    'ITEM'           :['external_sku',str],             # sku                # Exist
+    'DESCRIPCION'    :['external_sku_description',str], # sku_description    # Exist
+    'Cantidad'       :['cases',float],                  # inventory_cases    # Exist
+    'inventory_date' :['inventory_date','date'],        # inventory_date     # Exist
+    'level'          :['level',str],                    # level              # Exist
+    'year'           :['year',int],                     # year               # New
+}
+
 # COMMAND ----------
 
 # MAGIC %md
@@ -320,6 +336,49 @@ def limpieza_impadoel(df_impadoel,filename,path_date):
     df_impadoel["inventory_date"] = df_impadoel["DIA"].astype(str) +"/" + df_impadoel["MES"].astype(str) + "/" + df_impadoel["ANIO"].astype(str) 
     df_impadoel["inventory_date"] = pd.to_datetime(df_impadoel["inventory_date"], format="%d/%m/%Y")
     return df_impadoel
+
+def limpieza_corripio(df_corripio, filename):
+    # Extraer fecha
+    match = re.search(r"(\d{1,2})\s([a-zA-Z]+)\s(\d{4})", filename)
+    
+    if match:
+        day = int(match.group(1))
+        month_str = match.group(2).upper()
+        year = int(match.group(3))
+        
+        months = {
+            "ENERO": 1, "FEBRERO": 2, "MARZO": 3, "ABRIL": 4,
+            "MAYO": 5, "JUNIO": 6, "JULIO": 7, "AGOSTO": 8,
+            "SEPTIEMBRE": 9, "OCTUBRE": 10, "NOVIEMBRE": 11, "DICIEMBRE": 12
+        }
+        
+        month = months.get(month_str)
+        path_date = datetime(year, month, day)
+
+    df_filtered = df_corripio.drop(columns=['Unnamed: 0', 'Unnamed: 1'])
+    df_filtered = df_filtered[~df_filtered.apply(lambda row: row.astype(str).str.contains('Total', case=False).any(), axis=1)]
+    df_cleaned = df_filtered.drop([0, 1])
+    df_cleaned.columns = ['ITEM', 'DESCRIPCION', 'Inventario Disponible', 'Aduanas+ Transito',
+                        'Almacen externo DPW', 'Almacen externo NODO', 'Pedido pendiente']
+
+    columns_to_pivot = ['Inventario Disponible', 'Aduanas+ Transito', 'Almacen externo DPW', 'Almacen externo NODO', 'Pedido pendiente']
+    df_pivoted = pd.melt(df_cleaned, id_vars=['ITEM', 'DESCRIPCION'], value_vars=columns_to_pivot,
+                        var_name='warehouse', value_name='Cantidad')
+    df_pivoted['level'] = df_pivoted['warehouse'].apply(lambda x: 'Total' if x == 'Inventario Disponible' else 'Warehouse')
+    
+    try:
+        fecha=path_date.strftime('%Y-%m-%d')
+    except:
+        fecha=datetime.now().strftime('%Y-%m-%d')
+    df_pivoted["report_date"]=fecha
+    df_pivoted["report_date"]=pd.to_datetime(df_pivoted["report_date"], errors='coerce')
+    df_pivoted["inventory_date"] = fecha
+    df_pivoted["year"]=df_pivoted["report_date"].dt.year
+
+    df_corripio = df_pivoted.dropna(subset=['ITEM'], how='any')
+
+    return df_corripio
+
 
 def limpieza_transmundi(df_transmundi,filename):
     fecha=filename[29:-5]
@@ -516,6 +575,10 @@ class No_CBC:
                     file=limpieza_impadoel(file,filename,pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','IMPA DOEL')
                     file=self.agregar_columnas_especifico(file,'company','IMPA DOEL')
+                if nombre_fuente=="corripio":
+                    file=limpieza_corripio(file,filename)
+                    file=self.agregar_columnas_especifico(file,'company','CORRIPIO')
+                    file=self.agregar_columnas_especifico(file,'distributor','CORRIPIO')
                 if nombre_fuente=='grupo_merica':
                     file["fecha_reporte"]=pd.to_datetime(file["fecha_reporte"],format="%d-%m-%Y")
                     file["distribuidor"]='GRUPO MERICA'
@@ -583,6 +646,7 @@ def metadata_path(str_path):
 
 def main(filename,df_entrada,fechaPath=None):
     sourceOrigin,file_name=metadata_path(filename)
+    print("----------",sourceOrigin, file_name)
     try:
         print('Entrada shape: '+ str(df_entrada.shape))
     except:
@@ -592,6 +656,8 @@ def main(filename,df_entrada,fechaPath=None):
         diccionario=diccionario_feduro
     elif sourceOrigin == 'iberia':
         diccionario=diccionario_iberia
+    elif sourceOrigin == 'corripio':
+        diccionario=diccionario_corripio
     elif sourceOrigin == 'impadoel':
         diccionario=diccionario_impadoel
     elif sourceOrigin == 'transmundi':
@@ -647,6 +713,20 @@ for file in lista:
         df_nocbc = main(file,lecture,fechaPath)
         file=str(file.replace("Inv.","Inv").split('.')[0]).replace(' ','').replace('reporte_de_ventas/','reporte_de_inventarios/')
         azureConnection.upload_dataframe(df_nocbc,file,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Corripio
+
+# COMMAND ----------
+
+lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.corripio,extension='xlsx')
+for file in lista:
+    print('________   ' + file+'   ________')
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name="INV")
+    df_nocbc = main(file,lecture)
+    azureConnection.upload_dataframe(df_nocbc,file[:-5],settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
