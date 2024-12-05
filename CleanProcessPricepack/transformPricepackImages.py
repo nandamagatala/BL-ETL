@@ -77,11 +77,15 @@ lista = lista_png + lista_jpg + lista_jpeg
 
 # COMMAND ----------
 
+def newSizes(widht_height):
+    return [int(60*(widht_height[0]/widht_height[1])),60]
+
 # Función que lee la imagen la redimensiona y la convierte a base64
-def rezise_image(file_memory,width,height):
+def rezise_image(file_memory):
     buffer = io.BytesIO()
     img = Image.open(io.BytesIO(file_memory))
-    newImg = img.resize((width, height), Image.ANTIALIAS)
+    img_width, img_height = img.size
+    newImg = img.resize(newSizes([img_width,img_height]), Image.ANTIALIAS)
     newImg.save(buffer, format="PNG")
     img_b64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
     return img_b64
@@ -90,7 +94,7 @@ def get_img_base64(file,file_memory):
     name = (file.split("/")[-1]).split(".")[0]
 
     # Load imagen to rezise
-    image_20_60 = rezise_image(file_memory,20,60)
+    image_20_60 = rezise_image(file_memory)
 
     image_base64 = base64.b64encode(file_memory).decode('utf-8')
 
