@@ -43,8 +43,8 @@ selected_columns = [
     "CTA_COSTO",
     "REGRESA",
     "M. Copacker",
-    "M. Operativo",
     "M. Negocio",
+    "M. Distribuidor",
     "Tipo de Kit",
     "IDBPC",
     "Código por cobrar",
@@ -69,7 +69,7 @@ columns_to_rename = {
     "CTA_COSTO": ["acc_cost", str],
     "REGRESA": ["return", str],
     "M. Copacker": ["model", str],
-    "M. Operativo": ["operating_model", str],
+    "M. Distribuidor": ["operating_model", str],
     "M. Negocio": ["business_model", str],
     "Tipo de Kit": ["is_kit", str],
     "IDBPC": ["id_bpc", str],
@@ -145,7 +145,7 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = '{dt.year}/{dt.month}/{dt.day}'.format(dt=datetime.now())    
+    actual_date = '{dt.year}/{dt.month}/{dt.day}'.format(dt=datetime.now())
     path_file = in_container + '/' + path_data + actual_date + '/MODELOS.xlsx'
     log = GlobalLog('MODELOS.xlsx', 'Modelos Finanzas', dl_connection, log_container, log_file, out_container, in_container)
 

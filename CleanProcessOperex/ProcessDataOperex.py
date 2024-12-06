@@ -46,7 +46,6 @@ new_column_names = [
     'line_1',
     'line_2',
     'line_3',
-    'administrator',
     'region',
     'country',
     'client_sap_code',
@@ -59,6 +58,7 @@ new_column_names = [
     'so_gl',
     'account_number',
     'account_name',
+    'administrator',
     'id_taxes',
     'code_to_pay',
     'id_model'
@@ -72,7 +72,6 @@ schema = StructType([
     StructField('Línea_1', StringType(), True),
     StructField('Línea_2', StringType(), True),
     StructField('Línea_3', StringType(), True),
-    StructField('Administrador', StringType(), True),
     StructField('Región', StringType(), True),
     StructField('País', StringType(), True),
     StructField('Código_Sap', StringType(), True),
@@ -85,9 +84,6 @@ schema = StructType([
     StructField('So.GL', StringType(), True),
     StructField('Cuenta_Número', StringType(), True),
     StructField('Cuenta_Nombre', StringType(), True),
-    StructField('ID Impuestos', StringType(), True),
-    StructField('Código por pagar', StringType(), True),
-    StructField('ID MODELO', StringType(), True)
 ])
 
 # COMMAND ----------
@@ -97,9 +93,9 @@ def transformData():
         env_mode = dbutils.widgets.get('ENV_MODE')
     except:
         env_mode = "kvBelivDataProd"
+    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     
     path = os.environ.get('BLOB_BASE_OPEREX_BELIV')
-    dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
@@ -120,6 +116,12 @@ def transformData():
         'header': True,
         'dataAddress': "'DATA'!A1"
     })
+
+    df = df.withColumn("Administrador", lit("#N/A"))
+    df = df.withColumn("ID Impuestos", lit(None).cast("string"))
+    df = df.withColumn("Código por pagar", lit(None).cast("string"))
+    df = df.withColumn("ID MODELO", lit(None).cast("string"))
+
     # Se cambian los nombres de todas las columnas
     df = clean_process.dfChangeColumnNames(df, new_column_names)
 
