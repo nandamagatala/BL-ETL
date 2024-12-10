@@ -192,6 +192,7 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     file_internal_classification_url = os.environ.get('ClASSIFICATION_URL_SHAREPOINT_SUPPLY')
+    file_internal_classification_url = file_internal_classification_url.replace('%20',' ')
     mara_table = os.environ.get('MARA_TABLE')
     t023t_table = os.environ.get('T023T_TABLE')
     zmm_skus_table=os.environ.get('ZMM_SKUS_TABLE')
