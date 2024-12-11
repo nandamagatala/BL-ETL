@@ -34,7 +34,7 @@ columns_name ={
     "Costo Logistico":"logistic_cost",
     "Volumen":"volume",
     "Meta":"meta",
-    "Aplica":"aplica",
+    "Aplica":"apply",
     "Costo AOP":"aop_cost",
     "Costo F1":"f1_cost",
     "Origen":"origin",
@@ -73,11 +73,12 @@ class CleanProcess():
         df = df.rename(columns=columns_name)
         df.drop(df.columns[df.columns.str.contains('unnamed', case=False)], axis=1, inplace=True)
         df = trim_all_columns(df)
-        df["mes"] = pd.to_datetime(df['mes'], format="%Y-%m-%d")
-        df["costo_logistico"] = df["costo_logistico"].str.replace("-","0").str.replace("","0").astype(float)
-        df["volumen"] = df["volumen"].str.replace("-","0").str.replace("","0").astype(float)
-        df["costo_aop"] = df["costo_aop"].str.replace("-","0").str.replace("","0").astype(float)
-        df["costo_f1"] = df["costo_f1"].str.replace("-","0").str.replace("","0").astype(float)
+        df["month"] = pd.to_datetime(df['month'], format="%Y-%m-%d")
+        df["logistic_cost"] = df["logistic_cost"].str.replace("-","0").str.replace("","0").astype(float)
+        df["volume"] = df["volume"].str.replace("-","0").str.replace("","0").astype(float)
+        df["aop_cost"] = df["aop_cost"].str.replace("-","0").str.replace("","0").astype(float)
+        df["f1_cost"] = df["f1_cost"].str.replace("-","0").str.replace("","0").astype(float)
+        df['source_description'] = df['source_description'].str.upper()
 
         print(df.shape)
         print(df.head(5))
