@@ -32,7 +32,6 @@ class Settings():
     # STORAGE CLOUD
     DLBELIVDATA_CONNECTION    = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTENEDORES
-    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
     SHARE_CONTAINER_NAME  = "share"#os.environ.get('SHARE_CONTAINER_NAME')
     # INSTANCIA DE DESARROLLO
     CATALOG = dbutils.secrets.get(scope=env_mode, key='CATALOG-DB')
