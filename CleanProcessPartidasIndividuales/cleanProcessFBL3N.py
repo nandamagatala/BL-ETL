@@ -4,6 +4,7 @@ repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install azure-storage-blob
+%pip install beautifulsoup4
 %pip install openpyxl
 %pip install pandas
 %pip install fsspec
