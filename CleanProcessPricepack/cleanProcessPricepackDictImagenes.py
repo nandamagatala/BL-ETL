@@ -86,3 +86,7 @@ df_dict_img = df_dict_img[["ID SKU","NOMBRE IMAGEN"]]
 df_dict_img = rename_dataframe_columns(df_dict_img, diccionario_imagenes)
 # Cargar el diccionario limpio
 azConnection.upload_dataframe(df_dict_img,settings.dic_images_path+"dict_images",settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info(msg='Fin de procesamiento de Diccionario Imágenes Pricepack',ignore=False)
