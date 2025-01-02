@@ -99,6 +99,7 @@ def cleaner(source,df_input):
         df_input['growthRate']=df_input['growthRate'].astype('float')
         df_input.dropna(subset=['year'],inplace=True)
         df_input['date']=pd.to_datetime(df_input['year'],format='%Y')
+        df_input['date']=df_input['date'].dt.date
         return df_input
     if source=='world_population':
         df_input['growthRate'].replace("[$&+:;=?@#|'<>^*()%!]","",regex=True,inplace=True)
@@ -108,6 +109,7 @@ def cleaner(source,df_input):
         df_input['growthRate']=df_input['growthRate'].astype('float')
         df_input.dropna(subset=['year'],inplace=True)
         df_input['date']=pd.to_datetime(df_input['year'],format='%Y')
+        df_input['date']=df_input['date'].dt.date
         return df_input
 
 # COMMAND ----------

@@ -56,15 +56,15 @@ class Settings():
 
 settings = Settings()
 
-GLOBALLOG = GlobalLog(filename="Euromonitor",
-                      fuente='Euromonitor',
+GLOBALLOG = GlobalLog(filename="RPA EUROMONITOR",
+                      fuente='RPA EUROMONITOR',
                       dl_connection=settings.DLBELIVDATA_CONNECTION,
                       log_container=settings.LOG_CONTAINER,
                       log_file=settings.LOG_FILE,
                       zona='zona-procesados',
                       origen='zona-crudos')
 
-GLOBALLOG.info('Inicio de procesamiento Euromonitor', ignore=False)
+GLOBALLOG.info('Inicio de procesamiento RPA EUROMONITOR', ignore=False)
 
 # COMMAND ----------
 
@@ -234,4 +234,4 @@ for file in lista:
 
 # COMMAND ----------
 
-GLOBALLOG.info('Fin de procesamiento Euromonitor', ignore=False)
+GLOBALLOG.info('Fin de procesamiento RPA EUROMONITOR', ignore=False)
