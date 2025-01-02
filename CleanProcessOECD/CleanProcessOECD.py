@@ -78,10 +78,10 @@ def metadata_path(str_path):
 def main(df_entrada):
 	df_entrada=df_entrada[df_entrada['INDICATOR']=='CCI']
 	df_entrada.rename(columns={'INDICATOR':'indicator',
-							'SUBJECT':'subject',
-							'FREQUENCY':'frequency',
-							'OBS_VALUE':'value',
-							'COUNTRY':'country'},inplace=True)
+     							'SUBJECT':'subject',
+	     						'FREQUENCY':'frequency',
+		     					'OBS_VALUE':'value',
+			     				'COUNTRY':'country'},inplace=True)
 	df_entrada['date']=df_entrada['TIME_PERIOD'].astype(str)+"-01"
 	df_entrada['date']=pd.to_datetime(df_entrada['date'],format='%Y-%m-%d').dt.date
 	df_entrada["year"]=pd.to_datetime(df_entrada['TIME_PERIOD'],format='%Y-%m').dt.year

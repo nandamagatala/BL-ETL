@@ -114,3 +114,7 @@ for file in lista:
 # COMMAND ----------
 
 azConnection.upload_dataframe(img_df,settings.images_path+"images_base_64",settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+GLOBALLOG.info(msg='Fin de procesamiento de Imágenes Pricepack',ignore=False)

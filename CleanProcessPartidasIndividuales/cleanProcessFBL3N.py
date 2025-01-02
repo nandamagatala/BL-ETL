@@ -168,6 +168,7 @@ for file in lista:
 # COMMAND ----------
 
 Dias=5
+
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.sap_fbl3n_path,extension='htm')
 for file in lista:
     print('_________   ' + file+ '   __________')
