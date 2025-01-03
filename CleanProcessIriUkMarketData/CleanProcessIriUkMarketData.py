@@ -212,7 +212,7 @@ def add_dataframe_columns(df):
     df["avg_price_pounds"] = np.where(df["sales_000_units"] == 0, 0, df["sales_000_pounds"] / df["sales_000_units"])
 
     # Fecha de creación del reporte y de ingestión de la data
-    df["report_date"] = pd.to_datetime(datetime.strptime(report_date, '%Y/%m/%d'), format="%y/%m/%d")
+    df["report_date"] = pd.to_datetime(report_date, format='%Y/%m/%d')
     df["ingest_date"] = pd.to_datetime(datetime.today().strftime("%y/%m/%d"), format="%y/%m/%d")
 
     # Retorno del dataframe con las transformaciones finalizadas
