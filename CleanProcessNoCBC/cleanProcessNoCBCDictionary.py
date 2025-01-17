@@ -15,11 +15,13 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 import pandas as pd
 import numpy as np
+import warnings
 import os
 # Variables
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
 pd.set_option('display.max_columns', None)
+warnings.simplefilter("ignore")
 
 # COMMAND ----------
 
@@ -171,6 +173,7 @@ diccionario_ventas['internal_ml_per_unit'] = diccionario_ventas['internal_ml_per
 diccionario_ventas["internal_ml_per_unit"] = diccionario_ventas["internal_ml_per_unit"].astype("Int64")
 diccionario_ventas["relation"].fillna(1,inplace=True)
 diccionario_ventas['relation'] = diccionario_ventas['relation'].astype(float)
+diccionario_ventas = diccionario_ventas.loc[:, ~diccionario_ventas.columns.str.contains('^Unnamed')]
 azureConnection.upload_dataframe(diccionario_ventas,path_almacenamiento,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
