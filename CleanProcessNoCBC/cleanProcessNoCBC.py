@@ -780,6 +780,7 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'company','TRANSMUNDI')
                     file['REFERENCIA'] = file['REFERENCIA'].astype(str)
                     file['REFERENCIA'] = file['REFERENCIA'].str.replace('.0', '')
+                    file["FECHAFACTURA"] = pd.to_datetime(file["FECHAFACTURA"], format="%Y-%m-%d").dt.strftime("%Y-%d-%m")
                 if nombre_fuente=='corripio':
                     file=self.agregar_columnas_especifico(file,'Fecha_reporte',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','CORRIPIO')
@@ -1100,7 +1101,7 @@ def incremental_kasim(kasimToDate,newKasim):
     return newKasim
 
 # Calcular los dias de diferencia desde el primer dia del año hasta la fecha actual
-firstDay = datetime.now().replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+firstDay = datetime.now().replace(year=2024,month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
 DiasKasim=((datetime.now()-(firstDay)).days)+5
 
 lista_xlsx = azureConnection.blobs_from(dias=DiasKasim,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kasim,extension='xlsx')
