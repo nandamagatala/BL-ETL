@@ -49,7 +49,7 @@ columns_to_rename = {
     'M. Negocio': ['business_model',str],
     'Estrategia': ['strategy',str],
     'IDBPC': ['id_bpc',str],
-    'Tipo de Kit': ['is_kit', str],
+    'Tipo de Kit': ['kit', str],
     'Código por cobrar': ['unique_code_financial',str],
     'Código por pagar': ['vendor_code', str],
     'Cobro Model': ['payment_model', str],
