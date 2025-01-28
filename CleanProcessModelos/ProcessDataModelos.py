@@ -85,9 +85,6 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
-            
-    def delete_nan_values(self, df):
-        delete_strings = lambda x: x.strip() if isinstance(x, str) else x
 
     def processData(self):
         try:
