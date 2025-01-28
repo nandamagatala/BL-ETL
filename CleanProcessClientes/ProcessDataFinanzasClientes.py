@@ -105,14 +105,6 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
 
-
-    path = "creado_interno/base_clientes_beliv/"
-    in_container = "zona-crudos"
-    out_container = "zona-procesados"
-    log_container = "logs"
-    log_file = "log_"
-
-
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     actual_date = date.today().strftime('%Y/%m/%d')
     path_file = in_container + '/' + path + actual_date + '/CLIENTES.xlsx'
