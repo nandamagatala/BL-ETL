@@ -59,15 +59,7 @@ columns_to_rename = {
     'Innova': ['innova', str],
     'Activo': ['active', str],
     'ID_Nielsen': ['id_nielsen', str],
-    'Celula': ['celula', str],
-    'Tipo': ['tipo', str],
-    'Frente': ['front', str],
-    'Categoría': ['category', str],
-    'Sub-Categoría': ['sub_category', str],
-    'Marca': ['brand', str],
-    'Descripción': ['description', str],
-    'Empaque': ['packing', str],
-    'Flavor': ['flavor', str]
+    'Celula': ['celula', str]    
 }
 
 # COMMAND ----------
@@ -106,6 +98,12 @@ class CleanProcess():
             df = df.astype({columns_to_rename[col][0]: columns_to_rename[col][1] for col in df.columns if (col in columns_to_rename)}, errors="ignore")
             
             df = df.map(lambda x: '' if  pd.isna(x) else x)
+            df["copacker_model"] = df["copacker_model"].astype(str).apply(lambda x: x.upper())
+            df["distributor_model"] = df["distributor_model"].astype(str).apply(lambda x: x.upper())
+            df["business_model"] = df["business_model"].astype(str).apply(lambda x: x.upper())
+            df["strategy"] = df["strategy"].astype(str).apply(lambda x: x.upper())
+            df["payment_model"] = df["payment_model"].astype(str).apply(lambda x: x.upper())
+            df["sourcing"] = df["sourcing"].astype(str).apply(lambda x: x.upper())
 
             full_path = f'{self.path}{self.actual_date}/MODELOS'
             df = df.astype(str)
