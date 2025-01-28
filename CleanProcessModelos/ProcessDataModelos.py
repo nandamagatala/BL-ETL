@@ -31,54 +31,35 @@ from pyspark.sql import Window
 
 # COMMAND ----------
 
-# Columnas a seleccionar del Excel
-selected_columns = [
-    "IDMODELO",
-    "SOC_BELIV",
-    "Soc_GL_VENTA",
-    "Soc_GL_COSTO",
-    "CTA_VOL",
-    "CTA_VOL8",
-    "CTA_VENTA",
-    "CTA_COSTO",
-    "REGRESA",
-    "M. Copacker",
-    "M. Negocio",
-    "M. Distribuidor",
-    "Tipo de Kit",
-    "IDBPC",
-    "Código por cobrar",
-    "Código por pagar",
-    "Código Sap",
-    "SKU",
-    "Cobro Model",
-    "Sourcing",
-]
-
-# COMMAND ----------
-
 # Dictionary to rename the columns
 columns_to_rename = {
-    "IDMODELO": ["id_model", str],
-    "SOC_BELIV": ["soc_beliv", str],
-    "Soc_GL_VENTA": ["soc_gl_sale", str],
-    "Soc_GL_COSTO": ["soc_gl_cost", str],
-    "CTA_VOL": ["acc_vol_cjf", str],
-    "CTA_VOL8": ["acc_vol_8onz", str],
-    "CTA_VENTA": ["acc_sale", str],
-    "CTA_COSTO": ["acc_cost", str],
-    "REGRESA": ["return", str],
-    "M. Copacker": ["model", str],
-    "M. Distribuidor": ["operating_model", str],
-    "M. Negocio": ["business_model", str],
-    "Tipo de Kit": ["is_kit", str],
-    "IDBPC": ["id_bpc", str],
-    "Código por cobrar": ["unique_code_financial", int],
-    "Código por pagar": ["vendor_code", int],
-    "Código Sap": ["client_code_custom", int],
-    "SKU": ["sku_code", str],
-    "Cobro Model": ["payment_model", str],
-    "Sourcing": ["sourcing", str],
+    'IDMODELO': ['id_model',str],
+    'Código Sap': ['client_code_custom',str],
+    'SKU': ['sku_code', str],
+    'SOC_BELIV': ['soc_beliv', str],
+    'Soc_GL_VENTA': ['soc_gl_sale',str],
+    'Soc_GL_COSTO': ['soc_gl_cost',str],
+    'CTA_VOL': ['acc_vol',str],
+    'CTA_VOL8': ['acc_vol_8onz',str],
+    'CTA_VENTA': ['acc_sale',str],
+    'CTA_COSTO': ['acc_cost', str],
+    'REGRESA': ['return',str],
+    'M. Copacker': ['copacker_model',str],
+    'M. Distribuidor': ['distributor_model',str],
+    'M. Negocio': ['business_model',str],
+    'Estrategia': ['strategy',str],
+    'IDBPC': ['id_bpc',str],
+    'Tipo de Kit': ['kit', str],
+    'Código por cobrar': ['unique_code_financial',str],
+    'Código por pagar': ['vendor_code', str],
+    'Cobro Model': ['payment_model', str],
+    'Sourcing': ['sourcing',str],
+    'Flavor Group': ['flavor_group', str],
+    'ID_Bottler': ['id_bottler', str],
+    'Innova': ['innova', str],
+    'Activo': ['active', str],
+    'ID_Nielsen': ['id_nielsen', str],
+    'Celula': ['celula', str]    
 }
 
 # COMMAND ----------
@@ -107,21 +88,27 @@ class CleanProcess():
 
     def processData(self):
         try:
-            azureConnect = AzureConnection(self.dl_connection)
-            azureConnect.connect()
             # Read the Excel file and select only the specified columns
-            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols=selected_columns, engine="openpyxl")
+            df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols=columns_to_rename.keys(), engine='openpyxl')
 
             df.rename(columns={col: columns_to_rename[col][0] for col in df.columns if (col in columns_to_rename)}, inplace=True)
             df = df.astype({columns_to_rename[col][0]: columns_to_rename[col][1] for col in df.columns if (col in columns_to_rename)}, errors="ignore")
+            
+            df = df.map(lambda x: '' if  pd.isna(x) else x)
+            df["copacker_model"] = df["copacker_model"].astype(str).apply(lambda x: x.upper())
+            df["distributor_model"] = df["distributor_model"].astype(str).apply(lambda x: x.upper())
+            df["business_model"] = df["business_model"].astype(str).apply(lambda x: x.upper())
+            df["strategy"] = df["strategy"].astype(str).apply(lambda x: x.upper())
+            df["payment_model"] = df["payment_model"].astype(str).apply(lambda x: x.upper())
+            df["sourcing"] = df["sourcing"].astype(str).apply(lambda x: x.upper())
 
-            # # Rename and cast the columns in the DataFrame
-            # df = rename_dataframe_columns(df, columns_to_rename)
             full_path = f'{self.path}{self.actual_date}/MODELOS'
             df = df.astype(str)
             blob = BlobServiceClient.from_connection_string(self.dl_connection)
+
             path = f"{full_path}.parquet"
             df.to_parquet("temp.parquet", index=False)
+            
             with open("temp.parquet", "rb") as f:
                 output = f.read()
             blob_client = blob.get_blob_client(container=self.out_container, blob=path)
@@ -139,17 +126,21 @@ def transformData():
         env_mode = dbutils.widgets.get('ENV_MODE')
     except:
         env_mode = "kvBelivDataProd"
-    path_data = os.environ.get('BLOB_BASE_MODELOS_BELIV')
+    
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+
+    path_data = os.environ.get('BLOB_BASE_MODELOS_BELIV')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = '{dt.year}/{dt.month}/{dt.day}'.format(dt=datetime.now())
+
+    actual_date = '{dt.year}/{dt.month}/{dt.day}'.format(dt = datetime.now())    
     path_file = in_container + '/' + path_data + actual_date + '/MODELOS.xlsx'
+    actual_date = datetime.today().strftime('%Y/%m/%d')
     log = GlobalLog('MODELOS.xlsx', 'Modelos Finanzas', dl_connection, log_container, log_file, out_container, in_container)
 
-    clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
+    clean_process = CleanProcess(path_data,dl_connection, in_container, out_container, actual_date, log)
 
     log.info('Inicio de Modelos Finanzas', ignore=False)
     clean_process.extractFileSharepoint(path_file)
