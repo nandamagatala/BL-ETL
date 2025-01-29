@@ -85,6 +85,13 @@ class CleanProcess():
         except Exception as e:
             self.globallog.error(
                 f'Error al obtener el documento del container zona-crudos', optExcInfo=sys.exc_info())
+    
+    def conver_data_type(self, df, columns_type):
+        columns = df.columns.tolist()
+        for column in columns:
+            df[column] = df[column].astype(columns_type[column])
+            df[column] = df[column].apply(lambda x: '' if x == 'nan' else x )
+        return df
 
     def processData(self):
         try:
@@ -92,16 +99,10 @@ class CleanProcess():
             df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols=columns_to_rename.keys(), engine='openpyxl')
 
             df.rename(columns={col: columns_to_rename[col][0] for col in df.columns if (col in columns_to_rename)}, inplace=True)
-            df = df.astype({columns_to_rename[col][0]: columns_to_rename[col][1] for col in df.columns if (col in columns_to_rename)}, errors="ignore")
+            columns_type = columns_type = {columns_to_rename[obj][0] : columns_to_rename[obj][1] for obj in columns_to_rename.keys()}
             
-            df = df.map(lambda x: '' if  pd.isna(x) else x)
-            df["copacker_model"] = df["copacker_model"].astype(str).apply(lambda x: x.upper())
-            df["distributor_model"] = df["distributor_model"].astype(str).apply(lambda x: x.upper())
-            df["business_model"] = df["business_model"].astype(str).apply(lambda x: x.upper())
-            df["strategy"] = df["strategy"].astype(str).apply(lambda x: x.upper())
-            df["payment_model"] = df["payment_model"].astype(str).apply(lambda x: x.upper())
-            df["sourcing"] = df["sourcing"].astype(str).apply(lambda x: x.upper())
-
+            df = self.conver_data_type(df, columns_type)
+            
             full_path = f'{self.path}{self.actual_date}/MODELOS'
             df = df.astype(str)
             blob = BlobServiceClient.from_connection_string(self.dl_connection)
