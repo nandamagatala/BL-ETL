@@ -125,10 +125,10 @@ try:
     path_file = f"{path}/{actual_date}/{file_name}"
     print(path_file)
     
-    log.info('Inicio de Procesamiento Sharepoint Inventarios OM', ignore=True)
+    log.info('Inicio de Procesamiento Sharepoint Inventarios OM', ignore=False)
     clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
     clean_process.extractFileSharepoint(path_file)
     clean_process.processData(path)
-    log.info('Fin de Procesamiento Sharepoint Inventarios OM', ignore=True)
+    log.info('Fin de Procesamiento Sharepoint Inventarios OM', ignore=False)
 except Exception as e:
     log.error(f'Error en el Procesamiento Sharepoint Inventarios OM', ignore=False)
