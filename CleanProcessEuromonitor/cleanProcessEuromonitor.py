@@ -12,19 +12,13 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 # COMMAND ----------
 
-from azure.storage.blob import BlobServiceClient
-from datetime import datetime,timedelta
-from datetime import time as dtime
 import pandas as pd
-import numpy as np
 import warnings
-import logging
-import time
-import io
-import os
 # Variables
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
+from pandas_methods import rename_dataframe_columns
+# not limits of columns
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
@@ -162,7 +156,7 @@ diccionarioEuromoitor = {"CategoryData": str,
                          "CurrencyConversion": str,
                          "CurrentConstant": str,
                          "year": int,
-                         "Date": "date",
+                         "Date": "datetime64",
                          "Value": float}
 
 # COMMAND ----------
@@ -190,28 +184,19 @@ def main(df_entrada):
     for i in range(len(columnNames)):
         name=tabla_pivote.columns[i]
         tabla_pivote.rename(columns={name:columnNames[i]},inplace=True)
-    tabla_pivote.rename(columns={'Geography':'Country'},inplace=True)
-    tabla_pivote.rename(columns={'Category':'Indicator'},inplace=True)
-    tabla_pivote.rename(columns={'nombre':'year'},inplace=True)
-    tabla_pivote.rename(columns={'valor':'Value'},inplace=True)
-    tabla_pivote.rename(columns={'Data Type':'DataType'},inplace=True)
-    tabla_pivote.rename(columns={'Currency Conversion':'CurrencyConversion'},inplace=True)
-    tabla_pivote.rename(columns={'Current Constant':'CurrentConstant'},inplace=True)
-    if "CurrencyConversion" not in tabla_pivote.columns:
-        tabla_pivote.insert(currentConstantColumn,'CurrencyConversion',pd.NA)
+
+    tabla_pivote = rename_dataframe_columns(tabla_pivote, diccionarioEuromoitor)
+    # convertir year a int
+    tabla_pivote["year"] = tabla_pivote["year"].astype(int)
+
+    if "currencyconversion" not in tabla_pivote.columns:
+        tabla_pivote.insert(currentConstantColumn,'currencyconversion',pd.NA)
     for i in tabla_pivote.columns:
-        tabla_pivote[i]=tabla_pivote[i].astype(str)
-        tabla_pivote[i].replace('-',pd.NA,inplace=True)
-        tabla_pivote[i].fillna(pd.NA,inplace=True)
-    tabla_pivote['Value'].fillna(0,inplace=True)
-    # Recorrer fila a fila y convertirlo a datetime
-    for column in tabla_pivote.columns:
-        if column in diccionarioEuromoitor:
-            if column != 'Date':
-                if diccionarioEuromoitor[column]== int:
-                    tabla_pivote[column]=tabla_pivote[column].astype(float)
-                tabla_pivote[column]=tabla_pivote[column].astype(diccionarioEuromoitor[column])
-    tabla_pivote["Date"]=pd.to_datetime(tabla_pivote["year"], format='%Y')
+        if tabla_pivote[i].dtype==object:
+            tabla_pivote[i].replace('-',pd.NA,inplace=True)
+            tabla_pivote[i].fillna(pd.NA,inplace=True)
+    tabla_pivote['value'].fillna(0,inplace=True)
+    tabla_pivote["date"]=pd.to_datetime(tabla_pivote["year"], format='%Y')
     return tabla_pivote
 
 # COMMAND ----------
@@ -221,7 +206,7 @@ def main(df_entrada):
 
 # COMMAND ----------
 
-Dias=15
+Dias=7
 lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.euromonitor,extension='xls')
 
 # COMMAND ----------
