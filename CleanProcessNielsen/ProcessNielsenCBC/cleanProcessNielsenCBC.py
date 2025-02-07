@@ -312,7 +312,7 @@ def cleaData(df_joinedData_period,base_path):
 
 # COMMAND ----------
 
-Dias = 150
+Dias = 2
 
 # COMMAND ----------
 
@@ -329,9 +329,6 @@ dates_bases_countries_codes = get_files_by_code(files_base_gz)
 
 # Los archivos vienen agrupados por codigos y son 8 archivos por cada código, descomprimir y unir los archivos
 for date_base_country_code in dates_bases_countries_codes:
-    if "PE" not in date_base_country_code[2]:
-        continue
-
     print("**"*50)
     print("|-> Codigo: ",date_base_country_code[3])
     print("|-> fecha:  ",date_base_country_code[0])
