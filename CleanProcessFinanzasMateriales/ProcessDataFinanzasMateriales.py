@@ -63,7 +63,7 @@ class CleanProcess():
                 "Abr. Categoría":"abr_category",
                 "Sub-Categoría":"sub_category",
                 "SKU_SCAT":"sku_scat",
-                "Frentes":"fronts",
+                "Category Cell":"fronts",
                 "Marca":"brand",
                 "Sabor":"flavor",
                 "Material BPC":"sku_bpc",
@@ -77,6 +77,7 @@ class CleanProcess():
                 "Planta":"manufactures",
                 "Segmento":"segment",
                 "TIPO":"type",
+                "Global Category":"global_category",
             }
             df = pd.read_excel(self.file, sheet_name="DATA", keep_default_na=False, usecols=list(columns.keys()), engine='openpyxl')       
                         
@@ -105,6 +106,7 @@ class CleanProcess():
             df["manufactures"] = df["manufactures"].astype(str).apply(lambda x: x.upper())
             df["segment"] = df["segment"].astype(str).apply(lambda x: x.upper())
             df["type"] = df["type"].astype(str).apply(lambda x: x.upper())
+            df["global_category"] = df["global_category"].astype(str).apply(lambda x: x.upper())
             
             # remove empty rows
             df_empty_rows = df[(df['sku_code'] == '') | (df['sku_description'] == '')].copy()
