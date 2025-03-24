@@ -63,7 +63,7 @@ class CleanProcess():
                 "Abr. Categoría":"abr_category",
                 "Sub-Categoría":"sub_category",
                 "SKU_SCAT":"sku_scat",
-                "Category Cell":"fronts",
+                "Category Cell":"category_cell",
                 "Marca":"brand",
                 "Sabor":"flavor",
                 "Material BPC":"sku_bpc",
@@ -92,7 +92,7 @@ class CleanProcess():
             df["abr_category"] = df["abr_category"].astype(str).apply(lambda x: x.upper())
             df["sub_category"] = df["sub_category"].astype(str).apply(lambda x: x.upper())
             df["sku_scat"] = df["sku_scat"].astype(str).apply(lambda x: x.upper())
-            df["fronts"] = df["fronts"].astype(str).apply(lambda x: x.upper())
+            df["category_cell"] = df["category_cell"].astype(str).apply(lambda x: x.upper())
             df["brand"] = df["brand"].astype(str).apply(lambda x: x.upper())
             df["flavor"] = df["flavor"].astype(str).apply(lambda x: x.upper())
             df["sku_bpc"] = df["sku_bpc"].astype(str)
@@ -140,10 +140,9 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
 
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+    actual_date = datetime.today().strftime('%Y/%m/%d')
     path_file = f'{in_container}/{path_data}{actual_date}/SKU.xlsx'
     print(path_file)
-    actual_date = datetime.today().strftime('%Y/%m/%d')
     log = GlobalLog('SKU.xlsx', 'SKU Finanzas', dl_connection, log_container, log_file, 'zona-procesados', 'zona-crudos')
 
     clean_process = CleanProcess(path_data, dl_connection, in_container, out_container, actual_date, log)
