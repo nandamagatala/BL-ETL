@@ -75,8 +75,6 @@ def transformData():
         'header': True
     })
 
-    df = df.filter((df._corrupt_record.isNull()) & (df.Date.isNotNull())) 
-
     # Se elimina la columna '_corrupt_record'
     df = df.drop('Sales Sheet Description', '_corrupt_record')
 
