@@ -67,7 +67,9 @@ class CleanProcess():
                 "País":"country",
                 "Abr. País":"abr_country",
                 "País WEB":"web_country",
-                "Orden":"orden"
+                "REGION":"region_comercial",
+                "Orden":"orden",
+                "Sub Región":"sub_region_comercial",
             }
             df = pd.read_excel(self.file, sheet_name="DATA", usecols=list(columns.keys()))
 
@@ -81,10 +83,9 @@ class CleanProcess():
             df["unique_code_p"]=df["unique_code_p"].astype(str)
             df["orden"]=df["orden"].astype(float)
 
-            
             azureConnect = AzureConnection(self.dl_connection)
             azureConnect.connect()
-            full_path = f'{self.path}{self.actual_date}/CLIENTES'            
+            full_path = f'{self.path}{self.actual_date}/CLIENTES'
             azureConnect.upload_dataframe(df, full_path, self.out_container)
             
         except Exception as e:
