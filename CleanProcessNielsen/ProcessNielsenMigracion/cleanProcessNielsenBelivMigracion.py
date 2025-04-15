@@ -97,10 +97,11 @@ dict_nielsen_migracion={
             # variantes de la columna "container"
             "envase":["container",str],
             "envase-1":["container",str],
+            "empaque/envase":["container",str],
             # variantes de la columna "container 2"
             "envases 2":["container_2",str],
             # variantes de la columna "flavor"
-
+            "sabor":["flavor",str], # versión para, beliv_ecuador/aguas
             # variantes de la columna "hier_level_num"
             "hierarchy_level":["hier_level_num",int],
             # variantes de la columna "hier_level_tag"
@@ -117,7 +118,7 @@ dict_nielsen_migracion={
             # variantes de la columna "consumption_occasion"
 
             # variantes de la columna "ocassion_dict"
-
+            "personal/familiar.":['occasion',str], # versión para, beliv_ecuador/aguas
             # variantes de la columna "cume_end_dt"
             "cume_end_dt":["cume_end_dt",str],
             # variantes de la columna "producer"
@@ -136,9 +137,11 @@ dict_nielsen_migracion={
             # variantes de la columna "segment"
             "segmento-6":["segment",str],
             "segmento-4":["segment",str],
+            "aguas":["segment",str], # versión para, beliv_ecuador/aguas
             # variantes de la columna "size"
             "tamanos":["size",str],
             "tamano-29":["size",str],
+            "peso":["size",str], # versión para, beliv_ecuador/aguas
             # variantes de la columna "sub_brand"
             "submarca":["sub_brand",str],
             # kpi
@@ -261,6 +264,10 @@ def cleaData(df_joinedData_period,base_path):
         df_joinedData_period.drop(columns=["JUGOS NECTARES BEB. REFRESC."], errors='ignore', inplace=True)
         df_joinedData_period['geographical_base'] = "beliv_centro_america"
         df_joinedData_period['base'] = "jugos_nectares"
+    
+    if base_path == "EC/AGUAS/":
+        df_joinedData_period['geographical_base'] = "beliv_ecuador"
+        df_joinedData_period['base'] = "aguas"
 
     return df_joinedData_period
 
