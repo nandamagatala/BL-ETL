@@ -118,7 +118,7 @@ dict_nielsen_migracion={
             # variantes de la columna "consumption_occasion"
 
             # variantes de la columna "ocassion_dict"
-            "personal/familiar.":['occasion',str], # versión para, beliv_ecuador/aguas
+            "personal/familiar":['occasion',str], # versión para, beliv_ecuador/aguas
             # variantes de la columna "cume_end_dt"
             "cume_end_dt":["cume_end_dt",str],
             # variantes de la columna "producer"
@@ -265,7 +265,7 @@ def cleaData(df_joinedData_period,base_path):
         df_joinedData_period['geographical_base'] = "beliv_centro_america"
         df_joinedData_period['base'] = "jugos_nectares"
     
-    if base_path == "EC/AGUAS/":
+    if base_path == "EC/AGUA/":
         df_joinedData_period['geographical_base'] = "beliv_ecuador"
         df_joinedData_period['base'] = "aguas"
 
