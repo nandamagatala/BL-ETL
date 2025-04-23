@@ -16,7 +16,6 @@ import pandas as pd
 import fsspec
 import io
 import os
-
 from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
@@ -24,11 +23,8 @@ from librarytools import GlobalLog
 # COMMAND ----------
 
 columns_name ={
-    "Concatenado Cliente & SKU":"unnamed_1",
     "No. CUSTOMER": "client_code_custom",
-    "CUSTOMER":"unnamed_2",
     "SKU":"sku_code_custom",
-    "DESCRIPTION":"unnamed_3",
     "in Transit + almacenaje":"in_transit_storage",
     "ON ORDER wk 1":"on_order_wk1",
     "ON ORDER wk 2":"on_order_wk2",
@@ -36,6 +32,18 @@ columns_name ={
     "ON ORDER wk 4":"on_order_wk4",
     "ON ORDER wk 5":"on_order_wk5"
 }
+
+# COMMAND ----------
+
+# Fechas
+meses = {
+    1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril", 5: "Mayo", 6: "Junio",
+    7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
+}
+mes_actual = 3 #datetime.now().month
+MONTH = meses[mes_actual]
+actual_date = datetime.today().strftime('%Y/%m/%d')
+current_year_month = "202503" #datetime.today().strftime('%Y%m')
 
 # COMMAND ----------
 
@@ -61,8 +69,10 @@ class CleanProcess():
     def processData(self, path_file: str):
         # Leer el archivo Excel
         df = pd.read_excel(self.file, sheet_name="Sheet1", dtype=str)
+        # Renombrar columnas
         df = df.rename(columns=columns_name)
-        df.drop(df.columns[df.columns.str.contains('unnamed', case=False)], axis=1, inplace=True)
+        # Filtrar solo las columnas que están en el mapping
+        df = df[list(columns_name.values())]
 
         # Convertir las columnas numéricas
         numeric_columns = [
@@ -77,7 +87,6 @@ class CleanProcess():
             df[col] = pd.to_numeric(df[col], errors='coerce')
 
         # Agregar la columna id_month
-        current_year_month = datetime.now().strftime("%Y%m")
         df['month_of_order'] = int(current_year_month)
 
         display(df)
@@ -98,16 +107,13 @@ class CleanProcess():
 # COMMAND ----------
 
 try:
-    meses = {
-        1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril", 5: "Mayo", 6: "Junio",
-        7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
-    }
-    mes_actual = datetime.now().month
-    MONTH = meses[mes_actual]
+
     try:
         env_mode = dbutils.widgets.get('ENV_MODE')
     except:
         env_mode = "kvBelivDataProd"
+
+
     path = os.environ.get('BLOB_BASE_INVENTARIOS_OM')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -115,10 +121,9 @@ try:
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     
+    
     file_name = first_file_name+MONTH+".xlsx"
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
-    
-    actual_date = datetime.today().strftime('%Y/%m/%d')
 
     log = GlobalLog(f'{file_name}', 'Inventarios OM', dl_connection, log_container, log_file, out_container, f'{in_container}/{path}')
 
