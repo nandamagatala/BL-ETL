@@ -40,10 +40,10 @@ meses = {
     1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril", 5: "Mayo", 6: "Junio",
     7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
 }
-mes_actual = 3 #datetime.now().month
+mes_actual = datetime.now().month
 MONTH = meses[mes_actual]
 actual_date = datetime.today().strftime('%Y/%m/%d')
-current_year_month = "202503" #datetime.today().strftime('%Y%m')
+current_year_month = datetime.today().strftime('%Y%m')
 
 # COMMAND ----------
 
