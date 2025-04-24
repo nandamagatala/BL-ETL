@@ -138,6 +138,8 @@ dict_nielsen_migracion={
             "segmento-6":["segment",str],
             "segmento-4":["segment",str],
             "aguas":["segment",str], # versión para, beliv_ecuador/aguas
+            "bebidas energeticas":["segment",str], #versión para, beliv_ecuador/energia
+            "segmento":["segment",str], # versión para, beliv_ecuador/gaseosas
             # variantes de la columna "size"
             "tamanos":["size",str],
             "tamano-29":["size",str],
