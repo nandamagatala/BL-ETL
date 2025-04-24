@@ -268,6 +268,14 @@ def cleaData(df_joinedData_period,base_path):
     if base_path == "EC/AGUA/":
         df_joinedData_period['geographical_base'] = "beliv_ecuador"
         df_joinedData_period['base'] = "aguas"
+    
+    if base_path == "EC/ENERGIA/":
+        df_joinedData_period['geographical_base'] = "beliv_ecuador"
+        df_joinedData_period['base'] = "energizantes"
+
+    if base_path == "EC/GASEOSAS/":
+        df_joinedData_period['geographical_base'] = "beliv_ecuador"
+        df_joinedData_period['base'] = "csd"
 
     return df_joinedData_period
 
