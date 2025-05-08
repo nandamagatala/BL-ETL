@@ -16,6 +16,7 @@ import pandas as pd
 import fsspec
 import io
 import os
+import re
 from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
@@ -30,7 +31,8 @@ columns_name ={
     "ON ORDER wk 2":"on_order_wk2",
     "ON ORDER wk 3":"on_order_wk3",
     "ON ORDER wk 4":"on_order_wk4",
-    "ON ORDER wk 5":"on_order_wk5"
+    "ON ORDER wk 5":"on_order_wk5",
+    "EOM delivered quantity": "eom_delivered_quantity"
 }
 
 # COMMAND ----------
@@ -40,10 +42,7 @@ meses = {
     1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril", 5: "Mayo", 6: "Junio",
     7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
 }
-mes_actual = datetime.now().month
-MONTH = meses[mes_actual]
 actual_date = datetime.today().strftime('%Y/%m/%d')
-current_year_month = datetime.today().strftime('%Y%m')
 
 # COMMAND ----------
 
@@ -66,7 +65,7 @@ class CleanProcess():
         blob_data.download_to_stream(bytes_data)
         self.file = bytes_data
 
-    def processData(self, path_file: str):
+    def processData(self, path_file: str, name: str):
         # Leer el archivo Excel
         df = pd.read_excel(self.file, sheet_name="Sheet1", dtype=str)
         # Renombrar columnas
@@ -81,21 +80,24 @@ class CleanProcess():
             "on_order_wk2",
             "on_order_wk3",
             "on_order_wk4",
-            "on_order_wk5"
+            "on_order_wk5",
+            "eom_delivered_quantity"
         ]
         for col in numeric_columns:
             df[col] = pd.to_numeric(df[col], errors='coerce')
 
-        # Agregar la columna id_month
+        # Obtener mes de tránsitos y volverlo numérico
+        mes = re.search(r'Transitos_(\w+)\.xlsx', name).group(1)
+        current_year_month = f"{datetime.now().year}{str([k for k, v in meses.items() if v.lower() == mes.lower()][0]).zfill(2)}"
         df['month_of_order'] = int(current_year_month)
 
         display(df)
 
-        # Subir el DataFrame a Azure Blob Storage en formato Parquet
+        # Cargar info de para el blob
         blob_service_client = BlobServiceClient.from_connection_string(self.dl_connection)
         blob_client = blob_service_client.get_blob_client(
             container=self.out_container,
-            blob=f"{path_file}/{self.actual_date}/transitos.parquet"
+            blob=f"{path_file}/transitos_{current_year_month}.parquet"
         )
 
         # Guardar el DataFrame en Parquet y subirlo al blob
@@ -122,18 +124,28 @@ try:
     log_file = os.environ.get('LOG_FILE')
     
     
-    file_name = first_file_name+MONTH+".xlsx"
+    file_name = first_file_name
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
 
     log = GlobalLog(f'{file_name}', 'Inventarios OM', dl_connection, log_container, log_file, out_container, f'{in_container}/{path}')
 
-    path_file = f"{path}/{actual_date}/{file_name}"
-    print(path_file)
-    
+    path_file = f"{path}/{actual_date}/"
+
     log.info('Inicio de Procesamiento Sharepoint Inventarios OM', ignore=False)
-    clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
-    clean_process.extractFileSharepoint(path_file)
-    clean_process.processData(path)
+
+    blob_service_client=BlobServiceClient.from_connection_string(dl_connection)
+    container_client=blob_service_client.get_container_client(in_container)
+    blob_list = container_client.list_blobs(name_starts_with=path_file)
+    
+    for blob in blob_list:
+        print(blob.name)
+        if not ".xlsx" in blob.name:
+            continue
+        clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
+        clean_process.extractFileSharepoint(blob.name)
+        clean_process.processData(path_file, blob.name)
+
+
     log.info('Fin de Procesamiento Sharepoint Inventarios OM', ignore=False)
 except Exception as e:
     log.error(f'Error en el Procesamiento Sharepoint Inventarios OM', ignore=False)
