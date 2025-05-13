@@ -26,13 +26,19 @@ from librarytools import GlobalLog
 columns_name ={
     "No. CUSTOMER": "client_code_custom",
     "SKU":"sku_code_custom",
+    "Copacker": "copacker",
     "in Transit + almacenaje":"in_transit_storage",
-    "ON ORDER wk 1":"on_order_wk1",
-    "ON ORDER wk 2":"on_order_wk2",
-    "ON ORDER wk 3":"on_order_wk3",
-    "ON ORDER wk 4":"on_order_wk4",
-    "ON ORDER wk 5":"on_order_wk5",
-    "EOM delivered quantity": "eom_delivered_quantity"
+    "ON ORDER W1":"on_order_wk1",
+    "ON ORDER W2":"on_order_wk2",
+    "ON ORDER W3":"on_order_wk3",
+    "ON ORDER W4":"on_order_wk4",
+    "ON ORDER W5":"on_order_wk5",
+    "Proyeccion W1":"projection_wk1",
+    "Proyeccion W2":"projection_wk2",
+    "Proyeccion W3":"projection_wk3",
+    "Proyeccion W4":"projection_wk4",
+    "Proyeccion W5": "projection_wk5",
+    "Cierre Mensual": "monthly_closing"
 }
 
 # COMMAND ----------
@@ -81,7 +87,12 @@ class CleanProcess():
             "on_order_wk3",
             "on_order_wk4",
             "on_order_wk5",
-            "eom_delivered_quantity"
+            "projection_wk1",
+            "projection_wk2",
+            "projection_wk3",
+            "projection_wk4",
+            "projection_wk5",
+            "monthly_closing"
         ]
         for col in numeric_columns:
             df[col] = pd.to_numeric(df[col], errors='coerce')
@@ -90,6 +101,7 @@ class CleanProcess():
         mes = re.search(r'Transitos_(\w+)\.xlsx', name).group(1)
         current_year_month = f"{datetime.now().year}{str([k for k, v in meses.items() if v.lower() == mes.lower()][0]).zfill(2)}"
         df['month_of_order'] = int(current_year_month)
+        df["copacker"] = df["copacker"].astype("string")
 
         display(df)
 
@@ -105,6 +117,7 @@ class CleanProcess():
         with fsspec.open("memory://temp.parquet", 'rb') as file:
             df_parquet = file.read()
             blob_client.upload_blob(df_parquet, overwrite=True)
+            print(f"Archivo {path_file}/transitos_{current_year_month}.parquet cargado en {self.out_container}")
 
 # COMMAND ----------
 
@@ -116,12 +129,19 @@ try:
         env_mode = "kvBelivDataProd"
 
 
-    path = os.environ.get('BLOB_BASE_INVENTARIOS_OM')
-    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    first_file_name = os.environ.get('INVENTARIOS_OM_FILE_NAME')
-    log_container = os.environ.get('LOG_CONTAINER')
-    log_file = os.environ.get('LOG_FILE')
+    # path = os.environ.get('BLOB_BASE_INVENTARIOS_OM')
+    # in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    # out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    # first_file_name = os.environ.get('INVENTARIOS_OM_FILE_NAME')
+    # log_container = os.environ.get('LOG_CONTAINER')
+    # log_file = os.environ.get('LOG_FILE')
+
+    path = "creado_interno/inventarios_om"
+    in_container = "zona-crudos"
+    out_container = "zona-procesados"
+    first_file_name = "Transitos_"
+    log_container = "logs"
+    log_file = "log_"
     
     
     file_name = first_file_name
@@ -136,10 +156,11 @@ try:
     blob_service_client=BlobServiceClient.from_connection_string(dl_connection)
     container_client=blob_service_client.get_container_client(in_container)
     blob_list = container_client.list_blobs(name_starts_with=path_file)
-    
+    print(path_file)
     for blob in blob_list:
         print(blob.name)
         if not ".xlsx" in blob.name:
+            print("error")
             continue
         clean_process = CleanProcess(dl_connection, in_container, out_container, actual_date, log)
         clean_process.extractFileSharepoint(blob.name)
