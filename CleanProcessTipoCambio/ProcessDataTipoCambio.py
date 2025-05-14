@@ -45,7 +45,7 @@ class CleanProcess():
             
             columns = {
                 "escenario_cd":"scenery", # 
-                "divisa_destino_cd":"currency", #
+                "divisa_destino_cd":"to_currency", #
                 "tasa_cambio_divisa_val":"factor", #
                 "periodo_mes_dt":"period", #
                 "anio_cd":"year",
@@ -54,7 +54,6 @@ class CleanProcess():
             
             df = df.rename(columns=columns)
             df['year'] = df['year'].astype(str)
-            #df['fisc_per'] = df['period'].dt.year.astype(str) + '0' + df['period'].dt.month.astype(str).str.zfill(2)
             df['fisc_per'] = df['year']+ "0"+ df['mes_cd'].apply(lambda x: f"{x:02d}")
             
             df = df.drop(columns=['divisa_fuente_cd']) 
@@ -82,13 +81,15 @@ def transformData():
     except:
         env_mode = "kvBelivDataProd"
 
-    path_data = os.environ.get('BLOB_BASE_TIPO_CAMBIO_BELIV')
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
+
+    path_data = os.environ.get('BLOB_BASE_TIPO_CAMBIO_BELIV')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
     table_divisas = os.environ.get('TABLE_DIVISAS')
+
     actual_date = datetime.today().strftime('%Y/%m/%d')
     log = GlobalLog('TIPO_CAMBIO.parquet', 'Tipo cambio SAP', dl_connection, log_container, log_file, out_container, in_container)
 
