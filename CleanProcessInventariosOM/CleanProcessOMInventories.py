@@ -129,19 +129,12 @@ try:
         env_mode = "kvBelivDataProd"
 
 
-    # path = os.environ.get('BLOB_BASE_INVENTARIOS_OM')
-    # in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
-    # out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
-    # first_file_name = os.environ.get('INVENTARIOS_OM_FILE_NAME')
-    # log_container = os.environ.get('LOG_CONTAINER')
-    # log_file = os.environ.get('LOG_FILE')
-
-    path = "creado_interno/inventarios_om"
-    in_container = "zona-crudos"
-    out_container = "zona-procesados"
-    first_file_name = "Transitos_"
-    log_container = "logs"
-    log_file = "log_"
+    path = os.environ.get('BLOB_BASE_INVENTARIOS_OM')
+    in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
+    out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    first_file_name = os.environ.get('INVENTARIOS_OM_FILE_NAME')
+    log_container = os.environ.get('LOG_CONTAINER')
+    log_file = os.environ.get('LOG_FILE')
     
     
     file_name = first_file_name
