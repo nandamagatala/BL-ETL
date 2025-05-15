@@ -1,6 +1,6 @@
 # Databricks notebook source
 # Modo de ejecución del notebook
-ENV_MODE = dbutils.widgets.get("ENV_MODE")
+ENV_MODE = "kvBelivDataProd" # dbutils.widgets.get("ENV_MODE")
 
 # COMMAND ----------
 
@@ -89,8 +89,33 @@ except Exception as e:
 
 # COMMAND ----------
 
+def extract_year(value):
+    if (pd.isnull(value)):
+        return None
+    value_str = str(value)
+    if ("." in value_str):
+        return value_str.split(".")[1]
+    return value_str
+
+def extract_period(value):
+    if (pd.isnull(value)):
+        return None
+    value_str = str(value)
+    if ("." in value_str):
+        return value_str.split(".")[0].lstrip("0")
+    return value_str
+
+# COMMAND ----------
+
 # Función que limpia los archivos de Excel que entran con información de partidas
 def cleanXlsxFile(df):
+
+    if ("Ejercicio/Período" in df.columns):
+        print(df.info())
+        df["Year"] = df["Ejercicio/Período"].apply(extract_year)
+        df["Period"] = df["Ejercicio/Período"].apply(extract_period)
+        df = df.drop(columns=["Ejercicio/Período"])
+        print(df.info())
 
     # Diccionario con las columnas a renombrar
     columns = {
@@ -118,6 +143,18 @@ def cleanXlsxFile(df):
         "Material": "sku_code",
         "Quantity": "quantity",
         "BUn": "base_unit_measure",
+
+        # Nombres de las columnas de S4HANA
+        "Año": "year",
+        "Período": "month",
+        "Sociedad": "organization_code",
+        "Cuenta de mayor": "account",
+        "Nº documento": "document_code",
+        "Cta.contrapartida": "cta_cp",
+        "Posición": "position_code",
+        "Material": "sku_code",
+        "Cantidad": "quantity",
+        "Unidad medida": "base_unit_measure",
     }
 
     # Proceso para renombrar las columnas
@@ -255,12 +292,29 @@ wait_counter = 0
 
 # COMMAND ----------
 
-# Espera de la sociedad A001, que llega al final
-while (all(not file.endswith("A001.xlsx") for file in excel_files) and (wait_counter < 10)):
-    time.sleep(300)
-    excel_files = azureConnection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="xlsx")
-    print("excel_files", excel_files)
-    wait_counter += 1
+excel_files = azureConnection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="xlsx")
+print("excel_files", excel_files)
+
+# COMMAND ----------
+
+EXCEL_files = azureConnection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="XLSX")
+print("EXCEL_files", EXCEL_files)
+
+# COMMAND ----------
+
+for file in EXCEL_files:
+    df = azureConnection.download_file_to_dataframe(container=in_container, path=file)
+    df = cleanXlsxFile(df)
+    print(df.info())
+
+# COMMAND ----------
+
+# # Espera de la sociedad A001, que llega al final
+# while (all(not file.endswith("A001.xlsx") for file in excel_files) and (wait_counter < 10)):
+#     time.sleep(300)
+#     excel_files = azureConnection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="xlsx")
+#     print("excel_files", excel_files)
+#     wait_counter += 1
 
 # COMMAND ----------
 
@@ -269,7 +323,7 @@ for file in excel_files:
     print(f"_________   {file}   __________")
     lecture = azureConnection.download_file_to_dataframe(container=in_container, path=file)
     df = cleanXlsxFile(lecture)
-    azureConnection.upload_dataframe(df, file.split(".")[0], out_container)
+    # azureConnection.upload_dataframe(df, file.split(".")[0], out_container)
 
 # COMMAND ----------
 
@@ -283,7 +337,7 @@ for file in files:
     print(f"_________   {file}   __________")
     lecture = azureConnection.download_in_memory(container=in_container, path=file)
     df = cleanHtmlFile(lecture)
-    azureConnection.upload_dataframe(df,file.split(".")[0], out_container)
+    # azureConnection.upload_dataframe(df, file.split(".")[0], out_container)
 
 # COMMAND ----------
 
