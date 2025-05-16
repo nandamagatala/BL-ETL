@@ -1,6 +1,6 @@
 # Databricks notebook source
 # Modo de ejecución del notebook
-ENV_MODE = "kvBelivDataProd" # dbutils.widgets.get("ENV_MODE")
+ENV_MODE = dbutils.widgets.get("ENV_MODE")
 
 # COMMAND ----------
 
@@ -82,13 +82,14 @@ log.info("Inicio de procesamiento de Partidas Individuales", ignore=False)
 
 # Conexión a procesados para cargar a procesados
 try:
-	azureConnection = AzureConnection(dl_connection)
-	azureConnection.connect()
+	azure_connection = AzureConnection(dl_connection)
+	azure_connection.connect()
 except Exception as e:
 	log.error(msg=f"Error trying to connect to azure: {e}", optExcInfo=True)
 
 # COMMAND ----------
 
+# Función para extraer el año de la columna Ejercicio/Período
 def extract_year(value):
     if (pd.isnull(value)):
         return None
@@ -97,6 +98,9 @@ def extract_year(value):
         return value_str.split(".")[1]
     return value_str
 
+# COMMAND ----------
+
+# Función para extraer el período de la columna Ejercicio/Período
 def extract_period(value):
     if (pd.isnull(value)):
         return None
@@ -110,12 +114,11 @@ def extract_period(value):
 # Función que limpia los archivos de Excel que entran con información de partidas
 def cleanXlsxFile(df):
 
+    # Conversión de la columna Ejercicio/Período a año y período para encajar con el esquema
     if ("Ejercicio/Período" in df.columns):
-        print(df.info())
         df["Year"] = df["Ejercicio/Período"].apply(extract_year)
         df["Period"] = df["Ejercicio/Período"].apply(extract_period)
         df = df.drop(columns=["Ejercicio/Período"])
-        print(df.info())
 
     # Diccionario con las columnas a renombrar
     columns = {
@@ -292,52 +295,48 @@ wait_counter = 0
 
 # COMMAND ----------
 
-excel_files = azureConnection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="xlsx")
-print("excel_files", excel_files)
+# Archivos de Excel provenientes de SAP S4HANA
+excel_s4hana_files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="XLSX")
 
 # COMMAND ----------
 
-EXCEL_files = azureConnection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="XLSX")
-print("EXCEL_files", EXCEL_files)
+# Espera de la sociedad A001, que llega al final
+while (all(not file.endswith("A001.xlsx") for file in excel_files) and (wait_counter < 10)):
+    time.sleep(300)
+    excel_files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="xlsx")
+    wait_counter += 1
 
 # COMMAND ----------
 
-for file in EXCEL_files:
-    df = azureConnection.download_file_to_dataframe(container=in_container, path=file)
+# Procesamiento de los archivos de Excel de SAP S4HANA
+for file in excel_s4hana_files:
+    print(f"_________   {file}   __________")
+    df = azure_connection.download_file_to_dataframe(container=in_container, path=file)
     df = cleanXlsxFile(df)
-    print(df.info())
+    azure_connection.upload_dataframe(df, file.split(".")[0], out_container)
 
 # COMMAND ----------
 
-# # Espera de la sociedad A001, que llega al final
-# while (all(not file.endswith("A001.xlsx") for file in excel_files) and (wait_counter < 10)):
-#     time.sleep(300)
-#     excel_files = azureConnection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="xlsx")
-#     print("excel_files", excel_files)
-#     wait_counter += 1
-
-# COMMAND ----------
-
-# Procesamiento de los archivos de Excel
+# Procesamiento de los archivos de Excel de SAP ECC
 for file in excel_files:
     print(f"_________   {file}   __________")
-    lecture = azureConnection.download_file_to_dataframe(container=in_container, path=file)
+    lecture = azure_connection.download_file_to_dataframe(container=in_container, path=file)
     df = cleanXlsxFile(lecture)
-    # azureConnection.upload_dataframe(df, file.split(".")[0], out_container)
+    azure_connection.upload_dataframe(df, file.split(".")[0], out_container)
 
 # COMMAND ----------
 
 # Lista de archivos HTML que entran con información de partidas
-files = azureConnection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="htm")
+files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="htm")
 
 # COMMAND ----------
 
 # Procesamiento de los archivos de HTML
 for file in files:
     print(f"_________   {file}   __________")
-    lecture = azureConnection.download_in_memory(container=in_container, path=file)
+    lecture = azure_connection.download_in_memory(container=in_container, path=file)
     df = cleanHtmlFile(lecture)
-    # azureConnection.upload_dataframe(df, file.split(".")[0], out_container)
+    azure_connection.upload_dataframe(df, file.split(".")[0], out_container)
 
 # COMMAND ----------
 
