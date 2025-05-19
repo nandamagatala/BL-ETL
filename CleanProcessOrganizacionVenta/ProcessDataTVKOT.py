@@ -21,7 +21,7 @@ import time
 import logging
 import fsspec
 
-from datetime import date
+from datetime import date, datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
 
@@ -99,7 +99,7 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
+    actual_date = datetime.today().strftime("%Y/%m/%d")
     path_file_apex = in_container + '/' + path_apex + 'bf_tvkot.parquet'
     log = GlobalLog('bf_tvkot.parquet', 'organizaciones ventas texto', dl_connection_data, log_container, log_file, 'zona-procesados', 'organizaciones ventas texto')
 

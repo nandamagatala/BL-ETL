@@ -277,6 +277,10 @@ diccionario_impadoel={
     'MES'             :['month',str],                   # New
     'DIA'             :['day',str],                     # New
     'SEMANA'          :['week',str],                    # New
+    'RUTA'            :['route', str],
+    'DESCRIPCION'     :['route_description', str],
+    'RUTA DTT'        :['route_dtt', str],
+    'DESCRIPCION.1'   :['route_dtt_description', str],
     'RUC'             :['ruc',str],                     # New
     'UPC'             :['upc',str],                     # New
     'EAN'             :['ean',str],                     # New
@@ -710,7 +714,7 @@ def limpieza_iberia(df_iberia):
 # COMMAND ----------
 
 class No_CBC:
-    def limpieza_personalizada(self,columna,nombre_columna):
+    def limpieza_personalizada(self,columna,nombre_columna, source=None):
         try:
             columna=columna.astype(str).str.strip()
             if nombre_columna=='ml_per_unit':
@@ -727,18 +731,29 @@ class No_CBC:
             if nombre_columna=="sku_description":
                 columna=columna.str.replace('"','')
             if nombre_columna=="sales":
-                columna=columna.str.replace(",",".")
+                print("Se hizo reemplazo en", nombre_columna)
+                if (source == "impadoel"):
+                    columna = columna.str.replace(",", "")
+                else:
+                    columna=columna.str.replace(",",".")
             if nombre_columna=="venta_real_d":
+                print("Se hizo reemplazo en", nombre_columna)
                 columna=columna.str.replace(",",".")
             if nombre_columna=="venta_neta_d":
-                columna=columna.str.replace(",",".")
+                print("Se hizo reemplazo en", nombre_columna)
+                columna=columna.str.replace(",","")
             if nombre_columna=="descto_prove_u":
-                columna=columna.str.replace(",",".")
+                print("Se hizo reemplazo en", nombre_columna)
+                columna=columna.str.replace(",","")
             if nombre_columna=="descto_prove_p":
-                columna=columna.str.replace(",",".")
+                print("Se hizo reemplazo en", nombre_columna)
+                columna=columna.str.replace(",","")
             if nombre_columna=="internal_units_per_box":
+                print("Se hizo reemplazo en", nombre_columna)
                 columna=columna.replace('', np.nan)
                 columna=columna.fillna(0)
+            if (nombre_columna == "sales_units"):
+                columna = columna.str.replace(",","")
             return columna
         except Exception as e:
             print('error',e)
@@ -837,6 +852,8 @@ class No_CBC:
                 elif nombre_fuente == 'gepp':
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                     file=self.agregar_columnas_especifico(file,'company','GEPP')
+
+
                 # Una vez realizada la funcion especifica de cada uno
                 # Se renombran las columnas declaradas en el diccionario
                 # Tambien se convierten a los tipos de datos
@@ -844,7 +861,7 @@ class No_CBC:
                     try:
                         new_name=diccionario_columnas[j][0]
                         file.rename(columns={j:new_name},inplace=True)
-                        file[new_name]=self.limpieza_personalizada(file[new_name],new_name)
+                        file[new_name]=self.limpieza_personalizada(file[new_name],new_name, nombre_fuente)
                         if diccionario_columnas[j][1]=='date':
                             if nombre_fuente=='corripio' and new_name=='sales_date':
                                 try:
@@ -860,12 +877,17 @@ class No_CBC:
                         #print(file)
                         print(f"Error en limpieza de columna {j}")
                         print(f"Error {e}")
+
+                if (nombre_fuente == "impadoel"):
+                    print("Sumatoria sales_units", file["sales_units"].sum())
+
                 # Al terminar de converitr las columnas se pasan a mayusculas las siguientes columnas:
                 if 'external_sku_description' in file.columns.to_list():
                     file['external_sku_description']=file['external_sku_description'].str.upper()
                 if 'distributor' in file.columns.to_list():
                     file['company']=file['company'].str.upper()
                     file['distributor']=file['distributor'].str.upper()
+
                 # Tambien se aplica un strip a las columnas strings
                 for j in file.columns.to_list():
                     if file[j].dtype=='object':
@@ -966,7 +988,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=5
+Dias=1
 
 # COMMAND ----------
 
@@ -1024,8 +1046,9 @@ for file in lista:
         fechaPath=pd.to_datetime(file.replace(settings.impadoel,'')[:10])
         print('________   ' + file+ '   ________')
         lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,encoding="latin1")
+        lecture = lecture.where(pd.notnull(lecture), None)
         df_nocbc = main(file,lecture,fechaPath)
-        print(df_nocbc["seller"].unique())
+        print(df_nocbc["sales"].sum())
         azureConnection.upload_dataframe(df_nocbc,str(file.split('.')[0]).replace(' ',''),settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------

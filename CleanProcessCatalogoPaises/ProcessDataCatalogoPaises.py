@@ -93,7 +93,7 @@ def transformData():
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    t005t_table = os.environ.get('T005T_TABLE')
+    t005t_table = os.environ.get('T005T_TABLE_NAME')
     actual_date = datetime.today().strftime('%Y/%m/%d')
     log = GlobalLog('CATALOGO_PAISES.parquet', 'Catálogo de países', dl_connection, log_container, log_file, out_container, in_container)
 
