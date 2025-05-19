@@ -14,11 +14,13 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 import pandas as pd
 import warnings
+import os
 # Variables
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
 from pandas_methods import rename_dataframe_columns
 # not limits of columns
+pd.set_option('display.max_columns', None)
 warnings.simplefilter("ignore")
 
 # COMMAND ----------
@@ -39,8 +41,8 @@ class Settings():
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
+    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
     # LOG
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
@@ -148,16 +150,16 @@ def convertirATabla(df,encabezados,ListaAgregar,dfTabla):
     dfTerminado.reset_index(drop=True,inplace=True)
     return dfTerminado
 
-diccionarioEuromoitor = {"CategoryData": str,
-                         "Geography": str,
-                         "Indicator": str,
-                         "DataType": str,
-                         "Unit": str,
-                         "CurrencyConversion": str,
-                         "CurrentConstant": str,
-                         "year": int,
-                         "Date": "datetime64",
-                         "Value": float}
+diccionarioEuromoitor = {"CategoryData":["CategoryData", str],
+                         "Geography":["Geography", str],
+                         "Category":["Indicator", str],
+                         "Data Type":["DataType", str],
+                         "Unit":["Unit", str],
+                         "Currency Conversion":["CurrencyConversion", str],
+                         "Current Constant":["CurrentConstant", str],
+                         "nombre":["year", int],
+                         "Date": ["Data","datetime64"],
+                         "valor": ["value",float]}
 
 # COMMAND ----------
 
@@ -187,6 +189,7 @@ def main(df_entrada):
 
     tabla_pivote = rename_dataframe_columns(tabla_pivote, diccionarioEuromoitor)
     # convertir year a int
+    tabla_pivote["year"] = tabla_pivote["year"].astype(float)
     tabla_pivote["year"] = tabla_pivote["year"].astype(int)
 
     if "currencyconversion" not in tabla_pivote.columns:

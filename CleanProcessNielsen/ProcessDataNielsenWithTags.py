@@ -260,7 +260,7 @@ base_name_file = {
     "beliv_ecuador/gaseosas": "ec_gaseosas"
 }
 
-Dias = 1
+Dias = 2
 
 # COMMAND ----------
 
