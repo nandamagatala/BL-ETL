@@ -99,6 +99,7 @@ class CleanProcess():
     def processFile(self, file_path):
         format = self.info["format"]
         read_options = self.info["read_options"] if "read_options" in self.info.keys() else None
+        new_columns = self.info["new_columns"] if "new_columns" in self.info.keys() else None    
         
         if format == "csv":
             dataframe = self.readCSV(file_path, read_options)
@@ -116,6 +117,14 @@ class CleanProcess():
 
         dataframe = dataframe.rename(columns=columns_rename)
         dataframe = dataframe[select_columns]
+
+        if new_columns:
+            for col_name, value in new_columns:
+                if value in ("", "null", None):
+                    dataframe[col_name] = None
+                else:
+                    dataframe[col_name] = value
+
 
         if self.info.get('historical'):
             if "historical_date" in self.info.keys() and self.info["historical_date"] != "":
