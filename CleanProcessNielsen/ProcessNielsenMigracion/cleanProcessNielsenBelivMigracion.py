@@ -92,8 +92,10 @@ dict_nielsen_migracion={
             "base":["base",str],
             # variantes de la columna "brand"
             "marca":["brand",str],
+            "marcas":["brand",str],
             # variantes de la columna "calorie_rating"
             "light/regular":["calorie_rating",str],
+            "regular/light":["calorie_rating",str],
             # variantes de la columna "container"
             "envase":["container",str],
             "envase-1":["container",str],
@@ -129,7 +131,7 @@ dict_nielsen_migracion={
             "file_code":["file_code",int],
 
             # variantes de la columna "returnability"
-
+            "ret/no ret":["returnability",str],
             # variantes de la columna "package"
 
             # variantes de la columna "holding"
@@ -137,9 +139,9 @@ dict_nielsen_migracion={
             # variantes de la columna "segment"
             "segmento-6":["segment",str],
             "segmento-4":["segment",str],
+            "segmento":["segment",str], # versión para, beliv_ecuador/gaseosas
             "aguas":["segment",str], # versión para, beliv_ecuador/aguas
             "bebidas energeticas":["segment",str], #versión para, beliv_ecuador/energia
-            "segmento":["segment",str], # versión para, beliv_ecuador/gaseosas
             # variantes de la columna "size"
             "tamanos":["size",str],
             "tamano-29":["size",str],
