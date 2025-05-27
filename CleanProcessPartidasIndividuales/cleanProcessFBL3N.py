@@ -50,10 +50,10 @@ dl_connection = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-CONNECTION"
 # COMMAND ----------
 
 # Variables de entorno de contenedores de Azure
-in_container = os.environ.get("CRUDOS_CONTAINER_NAME")
-out_container = os.environ.get("PROCESADOS_CONTAINER_NAME")
-log_container = os.environ.get("LOG_CONTAINER")
-log_file = os.environ.get("LOG_FILE")
+in_container  = dbutils.secrets.get(scope=ENV_MODE, key='CRUDOS-CONTAINER-NAME')
+out_container = dbutils.secrets.get(scope=ENV_MODE, key='PROCESADOS-CONTAINER-NAME')
+log_container = dbutils.secrets.get(scope=ENV_MODE, key='LOG-CONTAINER')
+log_file      = dbutils.secrets.get(scope=ENV_MODE, key='LOG-FILE')
 
 # COMMAND ----------
 
@@ -100,6 +100,22 @@ def extract_year(value):
 
 # COMMAND ----------
 
+# Función que transforma un solo valor
+def convert_cell(value):
+    try:
+        # Intenta convertir a float
+        float_val = float(value)
+        # Intenta convertir a int (maneja posibles overflows si es necesario)
+        int_val = int(float_val)
+        return int_val
+    except (ValueError, TypeError):
+        # Si no es numérico, retorna el string o None
+        if pd.isnull(value):
+            return None
+        return str(value)
+
+# COMMAND ----------
+
 # Función para extraer el período de la columna Ejercicio/Período
 def extract_period(value):
     if (pd.isnull(value)):
@@ -113,6 +129,9 @@ def extract_period(value):
 
 # Función que limpia los archivos de Excel que entran con información de partidas
 def cleanXlsxFile(df):
+
+    # convertir todo el dataframe a string
+    df = df.astype(str)
 
     # Conversión de la columna Ejercicio/Período a año y período para encajar con el esquema
     if ("Ejercicio/Período" in df.columns):
@@ -164,6 +183,7 @@ def cleanXlsxFile(df):
     df = df.rename(columns=columns)
 
     # Casteo de la columna cta_cp a string
+    df['cta_cp'] = df['cta_cp'].apply(convert_cell)
     df["cta_cp"] = df["cta_cp"].astype(str)
 
     # Eliminar duplicados
@@ -296,24 +316,16 @@ wait_counter = 0
 # COMMAND ----------
 
 # Archivos de Excel provenientes de SAP S4HANA
+excel_files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="xlsx")
 excel_s4hana_files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="XLSX")
 
 # COMMAND ----------
 
 # Espera de la sociedad A001, que llega al final
-while (all(not file.endswith("A001.xlsx") for file in excel_files) and (wait_counter < 10)):
+while (all(not file.endswith("A001.XLSX") for file in excel_s4hana_files) and (wait_counter < 10)):
     time.sleep(300)
-    excel_files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="xlsx")
+    excel_s4hana_files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="XLSX")
     wait_counter += 1
-
-# COMMAND ----------
-
-# Procesamiento de los archivos de Excel de SAP S4HANA
-for file in excel_s4hana_files:
-    print(f"_________   {file}   __________")
-    df = azure_connection.download_file_to_dataframe(container=in_container, path=file)
-    df = cleanXlsxFile(df)
-    azure_connection.upload_dataframe(df, file.split(".")[0], out_container)
 
 # COMMAND ----------
 
@@ -326,16 +338,11 @@ for file in excel_files:
 
 # COMMAND ----------
 
-# Lista de archivos HTML que entran con información de partidas
-files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="htm")
-
-# COMMAND ----------
-
-# Procesamiento de los archivos de HTML
-for file in files:
+# Procesamiento de los archivos de Excel de SAP S4HANA
+for file in excel_s4hana_files:
     print(f"_________   {file}   __________")
-    lecture = azure_connection.download_in_memory(container=in_container, path=file)
-    df = cleanHtmlFile(lecture)
+    df = azure_connection.download_file_to_dataframe(container=in_container, path=file)
+    df = cleanXlsxFile(df)
     azure_connection.upload_dataframe(df, file.split(".")[0], out_container)
 
 # COMMAND ----------
