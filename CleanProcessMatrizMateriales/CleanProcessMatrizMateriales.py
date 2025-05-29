@@ -44,7 +44,7 @@ class Settings():
     LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
     LOG_FILE     =  os.environ.get('LOG_FILE')
     # PATH
-    materiales ="/matriz/materiales/"
+    materiales ="creado_interno/matriz/materiales/"
 
 settings = Settings()
 
