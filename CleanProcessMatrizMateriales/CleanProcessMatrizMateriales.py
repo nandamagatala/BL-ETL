@@ -72,21 +72,34 @@ connection_process_url = f"abfss://{settings.PROCESADOS_CONTAINER_NAME}@{setting
 # COMMAND ----------
 
 def main(lecture):
-    lecture = lecture.rename(columns={'Código de Cliente':'client_code_custom',
-                                      'SKU - Principal':'sku_code_custom_principal',
-                                      'Versión alternativa':'sku_code_custom_alternative',
-                                      'Orden de visualización':'order',
-                                      'Razón de alternativa':'alternative_reason',
-                                      'Fecha Fin':'end_date',
-                                      'Área':'area'})
+
+    expected_columns = {
+        'Código de Cliente': 'client_code_custom',
+        'SKU - Principal': 'sku_code_custom_principal',
+        'Versión alternativa': 'sku_code_custom_alternative',
+        'Área': 'area',
+        'cliente': 'client',
+        'Descripción': 'description'
+    }
+
+    # Filtrar solo columnas requeridas
+    lecture = lecture[list(expected_columns.keys())]
+
+    # Renombrar columnas
+    lecture = lecture.rename(columns=expected_columns)
+
+    # Transformaciones
     lecture['sku_code_custom_principal'] = lecture['sku_code_custom_principal'].str.upper()
     lecture['sku_code_custom_alternative'] = lecture['sku_code_custom_alternative'].str.upper()
-    lecture['end_date'] = lecture['end_date'].astype(str)
+
+    # Limpiar strings
     for col in lecture.columns:
         if lecture[col].dtype == 'object':
             lecture[col] = lecture[col].str.strip()
-    lecture['end_date']=pd.to_datetime(lecture['end_date'], format='%Y-%m-%d')
-    lecture=lecture.fillna(pd.NaT)
+
+    # Convertir todos los NaT/NaN a None
+    lecture = lecture.where(pd.notnull(lecture), None)
+
     return lecture
 
 # COMMAND ----------
