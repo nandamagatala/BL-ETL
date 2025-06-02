@@ -13,6 +13,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import pandas as pd
+import numpy as np
 import warnings
 import os
 # Variables
@@ -41,11 +42,11 @@ class Settings():
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     = dbutils.secrets.get(scope=env_mode, key='CRUDOS-CONTAINER-NAME')
+    PROCESADOS_CONTAINER_NAME = dbutils.secrets.get(scope=env_mode, key='PROCESADOS-CONTAINER-NAME')
     # LOG
-    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
-    LOG_FILE     =  os.environ.get('LOG_FILE')
+    LOG_CONTAINER = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
+    LOG_FILE      = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
     # EUROMONITOR KEYS
     euromonitor="euromonitor/rpa/"
     euromonitor_output="macroeconomics/euromonitor/rpa/"
@@ -150,16 +151,16 @@ def convertirATabla(df,encabezados,ListaAgregar,dfTabla):
     dfTerminado.reset_index(drop=True,inplace=True)
     return dfTerminado
 
-diccionarioEuromoitor = {"CategoryData":["CategoryData", str],
-                         "Geography":["Geography", str],
-                         "Category":["Indicator", str],
-                         "Data Type":["DataType", str],
-                         "Unit":["Unit", str],
-                         "Currency Conversion":["CurrencyConversion", str],
-                         "Current Constant":["CurrentConstant", str],
+diccionarioEuromoitor = {"categorydata":["CategoryData", str],
+                         "geography":["Country", str],
+                         "category":["Indicator", str],
+                         "data type":["DataType", str],
+                         "unit":["Unit", str],
+                         "currency conversion":["CurrencyConversion", str],
+                         "current constant":["CurrentConstant", str],
                          "nombre":["year", int],
-                         "Date": ["Data","datetime64"],
-                         "valor": ["value",float]}
+                         "date": ["Date","datetime64"],
+                         "valor": ["Value",float]}
 
 # COMMAND ----------
 
@@ -186,20 +187,19 @@ def main(df_entrada):
     for i in range(len(columnNames)):
         name=tabla_pivote.columns[i]
         tabla_pivote.rename(columns={name:columnNames[i]},inplace=True)
-
     tabla_pivote = rename_dataframe_columns(tabla_pivote, diccionarioEuromoitor)
     # convertir year a int
     tabla_pivote["year"] = tabla_pivote["year"].astype(float)
     tabla_pivote["year"] = tabla_pivote["year"].astype(int)
-
-    if "currencyconversion" not in tabla_pivote.columns:
-        tabla_pivote.insert(currentConstantColumn,'currencyconversion',pd.NA)
+    if "CurrencyConversion" not in tabla_pivote.columns:
+        tabla_pivote.insert(currentConstantColumn,'CurrencyConversion',np.nan)
+        tabla_pivote["CurrencyConversion"]=tabla_pivote["CurrencyConversion"].astype(str)
     for i in tabla_pivote.columns:
         if tabla_pivote[i].dtype==object:
             tabla_pivote[i].replace('-',pd.NA,inplace=True)
             tabla_pivote[i].fillna(pd.NA,inplace=True)
-    tabla_pivote['value'].fillna(0,inplace=True)
-    tabla_pivote["date"]=pd.to_datetime(tabla_pivote["year"], format='%Y')
+    tabla_pivote['Value'].fillna(0,inplace=True)
+    tabla_pivote["Date"]=pd.to_datetime(tabla_pivote["year"], format='%Y')
     return tabla_pivote
 
 # COMMAND ----------

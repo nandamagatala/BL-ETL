@@ -43,12 +43,12 @@ class Settings():
     DLBELIVDATA_NAME           = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-NAME')
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
-    # CONTENEDORES
-    CRUDOS_CONTAINER_NAME     =os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME =os.environ.get('PROCESADOS_CONTAINER_NAME')
+    # CONTAINER
+    CRUDOS_CONTAINER_NAME     = dbutils.secrets.get(scope=env_mode, key='CRUDOS-CONTAINER-NAME')
+    PROCESADOS_CONTAINER_NAME = dbutils.secrets.get(scope=env_mode, key='PROCESADOS-CONTAINER-NAME')
     # LOG
-    LOG_CONTAINER=  os.environ.get('LOG_CONTAINER')
-    LOG_FILE     =  os.environ.get('LOG_FILE')
+    LOG_CONTAINER = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
+    LOG_FILE      = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
     # RUTA CRUDOS
     kantar='kantar/'
     kantar_lista='kantar/lista_eliminar/'
@@ -339,7 +339,7 @@ def estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition):
 
 # COMMAND ----------
 
-def limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,path,lista_eliminar):
+def limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,path):
     sheet_base_o,df_dictionary,sheet_definition=estructurar_dataframes(sheet_base_o,sheet_dictionary,sheet_definition)
 
     if 'respondent_id' in sheet_base_o.columns:
@@ -383,9 +383,6 @@ def limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,path,lista_elim
     respuestas_ordenadas['answer']=respuestas_ordenadas['answer'].astype(int)
     respuestas_ordenadas['broad_answer']=respuestas_ordenadas['broad_answer'].str.strip()
 
-    for i in df_lista["lista_eliminar"]:
-        print("|"+i+"|")
-        respuestas_ordenadas=respuestas_ordenadas.loc[respuestas_ordenadas['broad_answer']!=i,:]
     print(respuestas_ordenadas.loc[(respuestas_ordenadas['question']=='p6_brand13_slice'),:].head(60))
     return respuestas_ordenadas
 
@@ -416,19 +413,6 @@ def metadata_path(str_path):
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ### Lectura de lista de elementos que se van a eliminar
-
-# COMMAND ----------
-
-lista = azureConnection.blobs_from(dias=-1,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.kantar_lista,extension='xlsx')
-file = [x for x in lista if 'lista_eliminar.xlsx' in x][0]
-print('________   ' + file+ '   ________')
-df_lista = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name="Base_Diccionario_Significado")
-df_lista = df_lista.rename(columns={"Texto a eliminar":"lista_eliminar"})
-
-# COMMAND ----------
-
-# MAGIC %md
 # MAGIC ### Función de limpieza
 
 # COMMAND ----------
@@ -443,7 +427,7 @@ for file in lista:
     inputPath,outputPath,sourceOrigin,file_name,ftype,fecha=metadata_path(file)
     sheet_definition,sheet_dictionary,sheet_base_o=azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
 
-    df_ola=limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,file,df_lista)
+    df_ola=limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,file)
     # Si la columna Pais es EUA o USA, cambiar a Estados Unidos
     df_ola['country']=df_ola['country'].apply(lambda t: 'Argentina' if t in ['argentina'] else t)
     df_ola['country']=df_ola['country'].apply(lambda t: 'Estados Unidos' if t in ['eua','usa'] else t)
