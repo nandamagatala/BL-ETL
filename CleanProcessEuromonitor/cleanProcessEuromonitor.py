@@ -159,7 +159,7 @@ diccionarioEuromoitor = {"categorydata":["CategoryData", str],
                          "currency conversion":["CurrencyConversion", str],
                          "current constant":["CurrentConstant", str],
                          "nombre":["year", int],
-                         "date": ["Date","datetime64"],
+                         "date": ["Date","datetime64[ns]"],
                          "valor": ["Value",float]}
 
 # COMMAND ----------
