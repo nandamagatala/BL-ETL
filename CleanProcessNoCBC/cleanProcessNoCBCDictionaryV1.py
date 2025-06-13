@@ -42,7 +42,7 @@ class Settings():
     LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
     LOG_FILE      = os.environ.get('LOG_FILE')
     # RUTAS DISTRIBUIDORES
-    diccionario =os.environ.get('BLOB_BASE_NO_CBC_DICCIONARIOS')
+    diccionario = "creado_interno/no_cbc/diccionario/2025/06/04/" #os.environ.get('BLOB_BASE_NO_CBC_DICCIONARIOS')
 
 settings = Settings()
 

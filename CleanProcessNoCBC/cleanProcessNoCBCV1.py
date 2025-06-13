@@ -964,6 +964,7 @@ def main(filename,df_entrada,fechaPath=None):
 
     # Se realiza una limpieza pocamente diferente para el diccionario
     limpieza=No_CBC()
+    print(df_entrada)
     # Llama a la clase de limpieza
     df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,file_name,fechaPath)
     print('salida shape : '+ str(df_nocbc.shape))
@@ -988,7 +989,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=1
+Dias=25
 
 # COMMAND ----------
 
