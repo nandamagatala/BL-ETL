@@ -25,7 +25,7 @@ import logging
 import re
 import json
 
-from datetime import date
+from datetime import date, datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
 from azureconnection import AzureConnection
@@ -95,9 +95,9 @@ def transformData():
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
 
-    actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-    path_file = in_container + '/' + path + actual_date + '/BIG_EASY.xlsx'
-    log = GlobalLog('BIG_EASY.xlsx', 'Big Easy Categorizacion', dl_connection, log_container, log_file, out_container, in_container)
+    actual_date = datetime.today().strftime('%Y/%m/%d')
+    path_file = in_container + '/' + path + actual_date + '/categorizacion_bigeasy.xlsx'
+    log = GlobalLog('categorizacion_bigeasy.xlsx', 'Big Easy Categorizacion', dl_connection, log_container, log_file, out_container, in_container)
 
     clean_process = CleanProcess(path, dl_connection, in_container, out_container, actual_date, log)
 

@@ -1,6 +1,7 @@
 # Databricks notebook source
 # Modo de ejecución del notebook
 ENV_MODE = dbutils.widgets.get("ENV_MODE")
+ENV_MODE = "kvBelivDataProd"
 
 # COMMAND ----------
 
@@ -301,7 +302,7 @@ def cleanHtmlFile(lecture):
 # COMMAND ----------
 
 # Cantidad de días a buscar en el data lake de Azure
-dias = 5
+dias = 35
 
 # COMMAND ----------
 
@@ -318,14 +319,6 @@ wait_counter = 0
 # Archivos de Excel provenientes de SAP S4HANA
 excel_files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="xlsx")
 excel_s4hana_files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="XLSX")
-
-# COMMAND ----------
-
-# Espera de la sociedad A001, que llega al final
-while (all(not file.endswith("A001.XLSX") for file in excel_s4hana_files) and (wait_counter < 10)):
-    time.sleep(300)
-    excel_s4hana_files = azure_connection.blobs_from(dias=dias, container=in_container, basePath=sap_fbl3n_path, extension="XLSX")
-    wait_counter += 1
 
 # COMMAND ----------
 
