@@ -85,7 +85,6 @@ def convertion_tabla(df, columnas, indicadores, indicadores_comerciales):
         df_copy = df.copy()
         lista_indicador = [col for col in df_copy.columns if indicadores[i] in col]
         lista_indicador = [col.replace(indicadores[i], "") for col in lista_indicador]
-        # renombrando columnas para que quede solo el año
         df_copy.columns = [c.replace(indicadores[i], "") for c in df_copy.columns]
         # quitando columnas que no sol del indicador para hacer el transponse
         lista_columnas = list(set(df_copy.columns) - set(columnas) - set(lista_indicador))
@@ -130,6 +129,8 @@ def transformacionChannelVolume(df_Channel_Volume):
     df_Channel_Volume_transformada['date'] = pd.to_datetime(df_Channel_Volume_transformada['date'])
     # YEAR FROM DATE COLUMN
     df_Channel_Volume_transformada['year'] = df_Channel_Volume_transformada['date'].dt.year
+    # Convertir a date
+    df_Channel_Volume_transformada['date'] = df_Channel_Volume_transformada['date'].dt.date
     return df_Channel_Volume_transformada
 
 
@@ -166,6 +167,8 @@ def transformacionPackingVolume(df_Packing_Volume):
     df_Packing_Volume_transformada['date'] = pd.to_datetime(df_Packing_Volume_transformada['date'])
     # YEAR FROM DATE COLUMN
     df_Packing_Volume_transformada['year'] = df_Packing_Volume_transformada['date'].dt.year
+    # Convertir a date
+    df_Packing_Volume_transformada['date'] = df_Packing_Volume_transformada['date'].dt.date
     return df_Packing_Volume_transformada
 
 
@@ -195,6 +198,8 @@ def transformacionIPC(df_IPC):
     df_IPC_transformada['date'] = pd.to_datetime(df_IPC_transformada['date'])
     # YEAR FROM DATE COLUMN
     df_IPC_transformada['year'] = df_IPC_transformada['date'].dt.year
+    # Convertir a date
+    df_IPC_transformada['date'] = df_IPC_transformada['date'].dt.date
     return df_IPC_transformada
 
 
@@ -224,6 +229,8 @@ def transformacionPopulation(df_Population):
     df_Population_transformada['date'] = pd.to_datetime(df_Population_transformada['date'])
     # YEAR FROM DATE COLUMN
     df_Population_transformada['year'] = df_Population_transformada['date'].dt.year
+    # Convertir a date
+    df_Population_transformada['date'] = df_Population_transformada['date'].dt.date
     return df_Population_transformada
 
 
@@ -264,7 +271,9 @@ def transformacionSoftDrinks(df, indicador, indicador_comercial):
     df_detallado['value'] = df_detallado['value'].astype(float)
     df_detallado['value'] = df_detallado['value'].replace(np.nan, 0)
     df_detallado['value'] = df_detallado['value'].replace(np.inf, 999999999)
+    df_detallado['value'] = df_detallado['value'].astype(str)
     df_detallado["value"] = df_detallado["value"].apply(lambda item: item.split(" ")[0] if (len(item.split(" ")) > 1) else item)
+    # Mostrar los valores unicos de la columna year
     df_detallado = df_detallado.astype(diccionario_soft_drink_detail)
 
     # crear columna de fecha
@@ -272,11 +281,13 @@ def transformacionSoftDrinks(df, indicador, indicador_comercial):
     df_detallado['date'] = pd.to_datetime(df_detallado['date'])
     # YEAR FROM DATE COLUMN
     df_detallado['year'] = df_detallado['date'].dt.year
+    # Convertir a date
+    df_detallado['date'] = df_detallado['date'].dt.date
     return df_detallado
 
 # COMMAND ----------
 
-Dias = 7
+Dias = 60
 lista = azureConnection.blobs_from(
     dias=Dias,
     container=settings.CRUDOS_CONTAINER_NAME,
@@ -289,6 +300,7 @@ lista = azureConnection.blobs_from(
 list_file_Channel_Volume = ["soft_drink_channel_volume_and_value"]
 list_file_Packing_Volume = ["soft_drink_packaging_volume"]
 list_file_SoftDrinks     = ["soft_drink_cagr", "soft_drink_valuedollars", "soft_drink_volume"]
+# list_file_SoftDrinks     = ["soft_drink_valuedollars", "soft_drink_volume"]
 list_file_IPC            = ["data_macroeconomics_ipc"]
 list_file_Population     = ["data_macroeconomics_population_ages"]
 
@@ -321,8 +333,20 @@ for file in lista:
     if any(file_SoftDrinks in str(file).lower() for file_SoftDrinks in list_file_SoftDrinks):
         indicatorName = 'Soft_Drinks/'
         df_SoftDrinks = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME, path=file)
-        indicador = ['~3yr CAGR (%)', '~3yr CAGR M Liters (%)', '~Value M US Dollars', '~Volume M Liters', '~VolumeMLitres']
-        indicador_comercial = ['CAGR', 'CAGR', 'DOLLARS', 'VOLUME', 'VOLUME']
+        indicador = ['~3yr CAGR (%) (Volume M Liters)',
+                    #  '~3yr CAGR (%)',
+                     '~3yr CAGR M Liters (%)',
+                     '~Value M US Dollars',
+                     '~Value M USD',
+                     '~Volume M Liters',
+                     '~VolumeMLitres']
+        indicador_comercial = ['CAGR',
+                            #    'CAGR',
+                               'CAGR',
+                               'DOLLARS',
+                               'DOLLARS',
+                               'VOLUME',
+                               'VOLUME']
         df_SoftDrinks_transformada = transformacionSoftDrinks(df_SoftDrinks, indicador, indicador_comercial)
         change_name = str(file.split('.')[0]).replace(settings.global_data, settings.global_data + indicatorName)
         print('.........   ' + change_name)
