@@ -49,11 +49,11 @@ class Settings():
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     = dbutils.secrets.get(scope=env_mode, key='CRUDOS-CONTAINER-NAME')
+    PROCESADOS_CONTAINER_NAME = dbutils.secrets.get(scope=env_mode, key='PROCESADOS-CONTAINER-NAME')
     # LOG
-    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
-    LOG_FILE      = os.environ.get('LOG_FILE')
+    LOG_CONTAINER = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
+    LOG_FILE      = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
     # SAVE FILES
     CBC_PATH_FILES = "nielsen/compra_cbc/"
 
@@ -99,6 +99,7 @@ dict_nielsen_cbc={
             "regular/light":["calorie_rating",str],
             "reg_light":["calorie_rating",str],
             # variantes de la columna "container"
+            "empaque/envase":["container",str],
             "material del envase":["container",str],
             "total empaque":["container",str],
             # variantes de la columna "flavor"
@@ -312,7 +313,7 @@ def cleaData(df_joinedData_period,base_path):
 
 # COMMAND ----------
 
-Dias = 2
+Dias = 4
 
 # COMMAND ----------
 
