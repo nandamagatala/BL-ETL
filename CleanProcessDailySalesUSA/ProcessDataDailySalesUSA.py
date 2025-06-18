@@ -53,7 +53,7 @@ class CleanProcess():
         try:
             df = pd.read_excel(self.file, sheet_name="Base Data", usecols='A:Q', names=['dates','customer','business_unit','business_segment','brand','product_brand','product_family','pack_group','division','channel','national_group','group_to','cases','draft_posted','shipped_order','upc','gtin'])
             print(df.head())
-            df = df.astype({'dates': 'datetime64'})
+            df['dates'] = pd.to_datetime(df['dates'])
             df.sort_values(by=['dates'])
             df = df[(df['dates'].dt.year == date.today().year) & (df['dates'].dt.month==date.today().month)]
             df = df.astype({'business_segment': 'string'})
@@ -166,8 +166,8 @@ def transformData():
         log_container = os.environ.get('LOG_CONTAINER')
         log_file = os.environ.get('LOG_FILE')
         
-        actual_date = str(date.today().year) + "/" + str(date.today().month) + "/" + str(date.today().day)
-        path_file =   in_container + '/' + path + str(date.today().year) + '/' + str(date.today().month) + '/Product_attributes.xlsm'
+        actual_date = datetime.today().strftime('%Y/%m/%d')
+        path_file =   in_container + '/' + path + '/' + actual_date + '/Product_attributes.xlsm'
         log = GlobalLog('Product_attributes.xlsm', 'Daily Sales USA', dl_connection, log_container, log_file, out_container, in_container)
 
         log.info('Inicio de Procesamiento Daily Sales USA ', ignore=False)   
@@ -185,11 +185,3 @@ def transformData():
 # COMMAND ----------
 
 transformData()
-
-# COMMAND ----------
-
-
-
-# COMMAND ----------
-
-
