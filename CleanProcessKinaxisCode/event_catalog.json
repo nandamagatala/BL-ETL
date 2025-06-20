@@ -1,0 +1,20 @@
+{
+  "ERR_1001": {
+    "event_message": "Reader Error",
+    "info_type": "Error",
+    "error_type": "Extract",
+    "severity": "High"
+  },
+  "ERR_1002": {
+    "event_message": "Transformation Error",
+    "info_type": "Error",
+    "error_type": "Transformation",
+    "severity": "Medium"
+  },
+  "ERR_1003": {
+    "event_message": "Writer Error",
+    "info_type": "Error",
+    "error_type": "Load",
+    "severity": "Medium"
+  }
+}
