@@ -295,3 +295,20 @@ diccionario_gepp ={
     "company"           : ["company",str],
     'report_date'       : ['report_date','datetime64[ns]']
 }
+
+diccionario_concentrados={
+    'report_date'       : ['report_date','datetime64[ns]'],
+    'company'           : ['company',str],                  
+    'distributor'       : ['distributor',str],
+    'client_code'       : ['external_client_code',str],
+    'client_name'       : ['external_client_name',str],
+    'location'          : ['location',str],
+    'channel'           : ['channel',str],
+    'sku_code'          : ['external_sku',str],
+    'sku_description'   : ['external_sku_description',str],
+    'sales_units'       : ['sales_units',float],
+    'sales_cases'       : ['cases_distributor',float],
+    'currency'          : ['currency',float],
+    'invoice value'     : ['sales_local_currency',float],
+    'sales_date'        : ['sales_date', 'datetime64[ns]']
+}
