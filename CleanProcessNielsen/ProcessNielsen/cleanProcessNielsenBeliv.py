@@ -215,7 +215,6 @@ def read_dfs(files,date):
     del df_per
     gc.collect()
 
-    # 
     df_char = unzip_to_dataframe(azConnection, settings.CRUDOS_CONTAINER_NAME, file_char)
     df_char = df_char[df_char["dimension"] != "PRD"]
     # Hacer un listado de columnas char_column basada en la columna char_column del df_char sin indice

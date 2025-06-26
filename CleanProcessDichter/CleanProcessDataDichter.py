@@ -55,10 +55,10 @@ dl_connection = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-CONNECTION"
 # COMMAND ----------
 
 # Variables de entorno necesarias para el notebook
-in_container = os.environ.get("CRUDOS_CONTAINER_NAME")
-out_container = os.environ.get("PROCESADOS_CONTAINER_NAME")
-log_container = os.environ.get("LOG_CONTAINER")
-log_file = os.environ.get("LOG_FILE")
+in_container = dbutils.secrets.get(scope=env_mode, key='CRUDOS-CONTAINER-NAME')
+out_container = dbutils.secrets.get(scope=env_mode, key='PROCESADOS-CONTAINER-NAME')
+log_container = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
+log_file = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
 
 # COMMAND ----------
 
