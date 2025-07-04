@@ -695,7 +695,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=2
+Dias=5
 
 # COMMAND ----------
 

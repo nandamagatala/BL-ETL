@@ -34,11 +34,11 @@ class Settings():
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     = dbutils.secrets.get(scope=env_mode, key='CRUDOS-CONTAINER-NAME')
+    PROCESADOS_CONTAINER_NAME = dbutils.secrets.get(scope=env_mode, key='PROCESADOS-CONTAINER-NAME')
     # LOG
-    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
-    LOG_FILE      = os.environ.get('LOG_FILE')
+    LOG_CONTAINER = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
+    LOG_FILE      = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
     # RUTAS DISTRIBUIDORES
     dictionary_path = "creado_interno/nielsen_dictionary/"
 

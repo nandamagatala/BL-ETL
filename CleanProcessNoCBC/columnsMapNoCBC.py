@@ -5,7 +5,7 @@ diccionario_refresco={
     # código cliente                                            # client_code         # notexist
     'customer number':['external_client_name',str],             # client_name         # exist
     'customer number - location (key)':['external_address_client',str],  # address_client      # exist
-    'tier 2':['channel',str],                                   # channel             # exist
+    'tier 2':['external_channel',str],                                   # channel             # exist
     'material - key':['external_sku',str],                      # sku                 # exist
     'material - text':['external_sku_description',str],         # sku_description     # exist
     'ph2 - category':['category',str],                          # category            # exist
@@ -30,7 +30,7 @@ diccionario_transmundi={
     'codcliente':['external_client_code',float],     # client_code        # exist
     'cliente':['external_client_name',str],          # client_name        # exist
     'origen':['external_address_client',str],                 # address_client     # exist
-    'tarifa':['channel',str],                        # channel            # exist
+    'tarifa':['external_channel',str],                        # channel            # exist
     'referencia':['external_sku',str],               # sku                # exist
     'descripcion':['external_sku_description',str],  # sku_description    # exist
     'categoria':['category',str],                    # category           # new
@@ -80,7 +80,7 @@ diccionario_corripio={
     #'report_date':['report_date','datetime64[ns]'],                # report_date         # new
     'distributor':['distributor',str],                              # distributor         # new
     'company':['company',str],                                      # company             # exist
-    #'canal':['channel',str],                                       # channel             # exist
+    #'canal':['external_channel',str],                                       # channel             # exist
     #'external_sku':['external_sku',str],                           # sku                 # exist
     #'external_sku_description':['external_sku_description',str],   # sku_description     # exist
     'valor':['cases_distributor',float],                            # cases_distributor         # exist
@@ -90,7 +90,7 @@ diccionario_corripio={
 
 diccionario_corripio={
     'fecha':['sales_date','datetime64[ns]'],                        # sales_date          # exist
-    'canal':['channel',str],                                        # sales_date          # exist
+    'channel':['external_channel',str],                                        # sales_date          # exist
     'report_date':['report_date','datetime64[ns]'],                 # report_date         # new         ###
     'sales_date':['sales_date','datetime64[ns]'],                   # report_date         # new         ###
     'vendedor':['vendor_seller',str],                                 # vendor_code         # new         ###
@@ -204,7 +204,7 @@ diccionario_feduro={
     'company':['company',str],                         # company             # exist
     # código cliente                                   # client_code         # notexist
     #'customer number':['external_client_name',str],   # client_name         # exist
-    #'tier 2':['channel',str],                         # channel             # exist
+    #'tier 2':['external_channel',str],                         # channel             # exist
     'codigo producto':['external_sku',str],            # sku                 # exist
     'sku nombre':['external_sku_description',str],     # sku_description     # exist
     #'ph2 - category':['category',str],                # category            # exist
@@ -229,7 +229,7 @@ diccionario_kasim={
     'company':['company',str],                            # company             # exist
     # código cliente                                      # client_code         # notexist
     #'customer number':['external_client_name',str],      # client_name         # exist
-    #'tier 2':['channel',str],                            # channel             # exist
+    #'tier 2':['external_channel',str],                            # channel             # exist
     'sku':['external_sku',str],                           # sku                 # exist
     'sku_description':['external_sku_description',str],   # sku_description     # exist
     #'ph2 - category':['category',str],                   # category            # exist
@@ -303,7 +303,7 @@ diccionario_concentrados={
     'client_code'       : ['external_client_code',str],
     'client_name'       : ['external_client_name',str],
     'location'          : ['location',str],
-    'channel'           : ['channel',str],
+    'channel'           : ['external_channel',str],
     'sku_code'          : ['external_sku',str],
     'sku_description'   : ['external_sku_description',str],
     'sales_units'       : ['sales_units',float],

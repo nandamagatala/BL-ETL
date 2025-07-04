@@ -44,15 +44,14 @@ class Settings():
     except:
         env_mode = "kvBelivDataProd"
     # STORAGE CLOUD
-    DLBELIVDATA_CONNECTION_SFTP = "DefaultEndpointsProtocol=https;AccountName=sftpcontaineraz;AccountKey=YGD8zAiYlxBejAWcoXtZMsu6Asvc7pm9s4JcunmPt4xYOec2OUDk5zGgyIPl4qNMuM+DT/uxjK54+AStB/3GMQ==;EndpointSuffix=core.windows.net"
+    DLBELIVDATA_CONNECTION_SFTP = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION-SFTP')
     DLBELIVDATA_CONNECTION      = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME = os.environ.get('CRUDOS_CONTAINER_NAME')
-    SFTP_CONTAINER_NAME   = "nielsencbc"#os.environ.get('SFTP_CONTAINER_NAME')
-
+    CRUDOS_CONTAINER_NAME = dbutils.secrets.get(scope=env_mode, key='CRUDOS-CONTAINER-NAME')
+    SFTP_CONTAINER_NAME   = dbutils.secrets.get(scope=env_mode, key='SFTP-CONTAINER-NAME')
     # LOG
-    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
-    LOG_FILE      = os.environ.get('LOG_FILE')
+    LOG_CONTAINER = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
+    LOG_FILE      = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
     # CBC PATH FILES
     NIELSEN_CBC_PATH = "/"
     # BELIV PATH FILES
