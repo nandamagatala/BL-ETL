@@ -38,6 +38,11 @@ columns_name ={
     "Proyeccion W3":"projection_wk3",
     "Proyeccion W4":"projection_wk4",
     "Proyeccion W5": "projection_wk5",
+    "ON ORDER COPACKER W1": "on_order_copacker_wk1",
+    "ON ORDER COPACKER W2": "on_order_copacker_wk2",
+    "ON ORDER COPACKER W3": "on_order_copacker_wk3",
+    "ON ORDER COPACKER W4": "on_order_copacker_wk4",
+    "ON ORDER COPACKER W5": "on_order_copacker_wk5",
     "Cierre Mensual": "monthly_closing"
 }
 
@@ -92,6 +97,11 @@ class CleanProcess():
             "projection_wk3",
             "projection_wk4",
             "projection_wk5",
+            "on_order_copacker_wk1",
+            "on_order_copacker_wk2",
+            "on_order_copacker_wk3",
+            "on_order_copacker_wk4",
+            "on_order_copacker_wk5",
             "monthly_closing"
         ]
         for col in numeric_columns:
