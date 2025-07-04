@@ -156,10 +156,17 @@ def transformData():
         env_mode = "kvBelivDataProd"
 
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
-    name_file = os.environ.get("CONFIG_FILE_NAME")
-    work_name = os.environ.get('WORK_NAME')
-    log_container = os.environ.get("LOG_CONTAINER")
-    log_file = os.environ.get("LOG_FILE")
+    log_container = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
+    log_file = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
+    
+    try:
+        name_file = dbutils.widgets.get('CONFIG_FILE_NAME')
+        work_name = dbutils.widgets.get('WORK_NAME')
+    except:
+        name_file = os.environ.get("CONFIG_FILE_NAME")
+        work_name = os.environ.get('WORK_NAME')
+
+    print(name_file)
 
     file = JsonToObject(name_file)
 
