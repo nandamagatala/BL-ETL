@@ -3,12 +3,16 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
+%pip install msal
 %pip install pandas==2.1.0
 %pip install azure-storage-blob
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 %pip install openpyxl
 %pip install pyarrow
 %pip install fastparquet
+%pip install requests
+%pip install Office365-REST-Python-Client
+%pip install azure-identity azure-keyvault-secrets
 
 # COMMAND ----------
 
@@ -58,13 +62,20 @@ actual_date = datetime.today().strftime('%Y/%m/%d')
 
 # COMMAND ----------
 
+try:
+    env_mode = dbutils.widgets.get('ENV_MODE')
+except:
+    env_mode = "kvBelivDataProd"
+
+# COMMAND ----------
+
 # Envío de correo
 send_email = SendAutomatedEmail(
     dbutils.secrets.get(scope=env_mode, key='TENANT-ID-APPLICATION-KV')
     ,dbutils.secrets.get(scope=env_mode, key='CLIENT-ID-APPLICATION-KV')
     ,dbutils.secrets.get(scope=env_mode, key='CLIENT-SECRET-APPLICATION-KV')
     ,"InventariosOM"
-    ,SendAutomatedEmail.Event.WARNINGS.value)
+    ,SendAutomatedEmail.Event.WARNING.value)
 
 # COMMAND ----------
 
@@ -143,13 +154,7 @@ class CleanProcess():
 # COMMAND ----------
 
 try:
-
-    try:
-        env_mode = dbutils.widgets.get('ENV_MODE')
-    except:
-        env_mode = "kvBelivDataProd"
-
-
+    
     path = os.environ.get('BLOB_BASE_INVENTARIOS_OM')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
