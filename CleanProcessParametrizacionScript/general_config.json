@@ -1,0 +1,26 @@
+{
+  "DH Terceros": { 
+    "in_container":"zona-crudos",
+    "in_path":"creado_interno/no_cbc/dh_terceros/",
+    "in_date": true,
+    "in_file_name":"DH Terceros.xlsx",
+    "format":"xlsx",
+    "sheet":"No CBC",
+    "rename_columns":[
+      ["Code","client_code_custom","string"],
+      ["Distributor","distributor","string"],
+      ["Date","report_date","date"],
+      ["Dias Habiles", "business_days", "integer"]
+    ],
+    "select_columns": true,
+    "historical":false,   
+    "out_container":"zona-procesados",
+    "out_path":"creado_interno/no_cbc/dh_terceros/",
+    "out_date":true,
+    "out_name":"dh_terceros.parquet",      
+    "required_columns":true,
+    "table":"beliv_dev.commercial.nocbc_dh_terceros",
+    "primary_columns":"external_customer_description,source_name",
+    "write_mode":"overwrite"      
+  }
+}

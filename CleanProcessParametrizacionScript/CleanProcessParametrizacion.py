@@ -95,6 +95,15 @@ class CleanProcess():
         print(df.columns)
         return df
     
+    def deleteColumns(self, df: pd.DataFrame) -> pd.DataFrame:
+        columns_to_delete = self.info.get("delete_columns", [])
+        if columns_to_delete:
+            # Filtra las columnas que sí están en el DataFrame
+            existing_cols = [col for col in columns_to_delete if col in df.columns]
+            df = df.drop(columns=existing_cols)
+        return df
+
+    
     # Process the file
     def processFile(self, file_path):
         format = self.info["format"]
@@ -107,7 +116,7 @@ class CleanProcess():
             dataframe = self.readParquet(file_path)
         elif format == "xlsx":
             dataframe = self.readXLSC(file_path, self.info["sheet"], read_options)
-        
+
         columns_rename = {}
         select_columns = []
 
@@ -115,8 +124,17 @@ class CleanProcess():
             columns_rename[columns[0]] = columns[1]
             select_columns.append(columns[1])
 
+        # Renombrar las columnas
         dataframe = dataframe.rename(columns=columns_rename)
-        dataframe = dataframe[select_columns]
+
+
+        # Si select_columns es True, selecciona solo las columnas renombradas
+        # Si es False, conserva todas las columnas, solo cambia nombre a las que apliquen
+        if self.info.get("select_columns", True):
+            dataframe = dataframe[select_columns]
+        
+        # Eliminar columnas si existe la clave "delete_columns"
+        dataframe = self.deleteColumns(dataframe)
 
         if new_columns:
             for col_name, value in new_columns:

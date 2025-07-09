@@ -20,6 +20,7 @@ import re
 from datetime import datetime
 from azure.storage.blob import BlobClient, BlobServiceClient
 from librarytools import GlobalLog
+from sendautomatedemail import SendAutomatedEmail
 
 # COMMAND ----------
 
@@ -54,6 +55,16 @@ meses = {
     7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
 }
 actual_date = datetime.today().strftime('%Y/%m/%d')
+
+# COMMAND ----------
+
+# Envío de correo
+send_email = SendAutomatedEmail(
+    dbutils.secrets.get(scope=env_mode, key='TENANT-ID-APPLICATION-KV')
+    ,dbutils.secrets.get(scope=env_mode, key='CLIENT-ID-APPLICATION-KV')
+    ,dbutils.secrets.get(scope=env_mode, key='CLIENT-SECRET-APPLICATION-KV')
+    ,"InventariosOM"
+    ,SendAutomatedEmail.Event.WARNINGS.value)
 
 # COMMAND ----------
 
@@ -172,4 +183,8 @@ try:
 
     log.info('Fin de Procesamiento Sharepoint Inventarios OM', ignore=False)
 except Exception as e:
-    log.error(f'Error en el Procesamiento Sharepoint Inventarios OM', ignore=False)
+    body = f"Error en el Procesamiento Sharepoint Inventarios OM: {e}"
+    send_email.addHTML(SendAutomatedEmail.Section.WARNINGS.value, body)
+    send_email.sendEmail()
+    log.error(f'Error en el Procesamiento Sharepoint Inventarios OM: {e}', ignore=False)
+
