@@ -12,29 +12,12 @@ from typing import Callable, Optional
 from datetime import datetime
 import os
 
-# Ensure dbutils is defined
-if 'dbutils' not in locals():
-    import IPython
-    dbutils = IPython.get_ipython().user_ns["dbutils"]
 
-# COMMAND ----------
+import sys
+sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/shared-utils")
 
-class Settings():
-    def __init__(self):
-        try:
-            self.env_mode = dbutils.widgets.get('ENV_MODE')
-        except:
-            self.env_mode = 'kvBelivDataProd'
+from Execution_Logger import ExecutionLogger
 
-        print(f"ENV MODE: {self.env_mode}")  # Debug here
-
-        self.DLBELIVDATA_CONNECTION = dbutils.secrets.get(scope=self.env_mode, key='DLBELIVDATA-CONNECTION')
-        self.LOG_CONTAINER = dbutils.secrets.get(scope=self.env_mode, key='DLBELIVDATA-LOG-CONTAINER')
-        self.LOG_FILE = 'logfile_' + str(int(time.time())) + '.csv'
-
-        print(f"CONNECTION: {self.DLBELIVDATA_CONNECTION}")  # Debug here
-
-# COMMAND ----------
 
 class ETLPipeline:
     def __init__(
@@ -76,6 +59,8 @@ class ETLPipeline:
         self.workflow_execution_id = None
         self.task_execution_id = None
 
+        self.logger = ExecutionLogger( self.spark)
+
 
     @retry(stop=stop_after_attempt(3), wait=wait_fixed(5))
     def extract(self):
@@ -83,7 +68,7 @@ class ETLPipeline:
             df = self.reader(spark=self.spark, **self.reader_kwargs)
             return df
         except Exception as e:
-            log_data_event(
+            self.logger.log_data_event(
                 event_code="ERR_1001",
                 task_execution_id=self.task_execution_id or "N/A",
                 table_name=self.target_table,
@@ -100,7 +85,7 @@ class ETLPipeline:
             df = self.transformer(df, **self.transformer_kwargs)
             return df
         except Exception as e:
-            log_data_event(
+            self.logger.log_data_event(
                 event_code="ERR_1002",
                 task_execution_id=self.task_execution_id or "N/A",
                 table_name=self.target_table,
@@ -116,7 +101,7 @@ class ETLPipeline:
         try:
             self.writer(df, **self.transformer_kwargs)
         except Exception as e:
-            log_data_event(
+            self.logger.log_data_event(
                 event_code="ERR_1003",
                 task_execution_id=self.task_execution_id or "N/A",
                 table_name=self.target_table,
@@ -135,7 +120,7 @@ class ETLPipeline:
         start_time = datetime.utcnow()
         try:
             if self.is_first_task:
-                self.workflow_execution_id = log_workflow_execution_start(
+                self.workflow_execution_id = self.logger.log_workflow_execution_start(
                     batch_execution_id=self.batch_execution_id,
                     workflow_name=self.workflow_name,
                     start_time=start_time
@@ -143,7 +128,7 @@ class ETLPipeline:
             else:
                 self.workflow_execution_id = self.get_latest_workflow_execution_id()
 
-            self.task_execution_id = log_task_execution_start(
+            self.task_execution_id = self.logger.log_task_execution_start(
                 batch_execution_id=self.batch_execution_id,
                 workflow_execution_id=self.workflow_execution_id,
                 task_name=self.task_name,
@@ -197,7 +182,7 @@ class ETLPipeline:
                 records_updated = 0
 
 
-            log_task_execution_success(
+            self.logger.log_task_execution_success(
                 task_execution_id=self.task_execution_id,
                 records_inserted=records_inserted,
                 records_updated= records_updated,
@@ -205,20 +190,20 @@ class ETLPipeline:
             )
 
             if self.is_last_task and self.workflow_execution_id:
-                log_workflow_execution_success(
+                self.logger.log_workflow_execution_success(
                     workflow_execution_id=self.workflow_execution_id,
                     end_time=datetime.utcnow()
                 )
 
         except Exception as e:
             if self.task_execution_id:
-                log_task_execution_failure(
+                self.logger.log_task_execution_failure(
                     task_execution_id=self.task_execution_id,
                     error_message=str(e),
                     end_time=datetime.utcnow()
                 )
             if self.is_last_task and self.workflow_execution_id:
-                log_workflow_execution_failure(
+                self.logger.log_workflow_execution_failure(
                     workflow_execution_id=self.workflow_execution_id,
                     batch_execution_id=self.batch_execution_id,
                     error_message=str(e),
@@ -226,6 +211,32 @@ class ETLPipeline:
                 )
             raise
 
+
+# ETLPipeline = ETLPipeline(
+#     spark=spark,
+#     batch_execution_id="batch_execution_id",
+#     workflow_name="workflow_name",
+#     task_name="task_name",
+#     target_table="beliv_dev.synexis.gold_site_master_new",
+#     reader="Gold_reader",
+#     transformer="Gold_transformer",
+#     writer="delta_writer",
+#     reader_kwargs={"table_name":"table_name"},
+#     transformer_kwargs={},
+#     writer_kwargs={"target_table": "beliv_dev.synexis.gold_site_master_new", "mode": "overwrite"},
+#     is_first_task="is_first_task",
+#     is_last_task="is_last_task"
+# )
+
+# ETLPipeline.logger.log_data_event(
+#                 event_code="ERR_1001",
+#                 task_execution_id= "20",
+#                 table_name="test",
+#                 column_name="*",
+#                 record_payload={},
+#                 event_time=datetime.utcnow(),
+#                 error_message=str("e")
+#             )
 
 # COMMAND ----------
 
