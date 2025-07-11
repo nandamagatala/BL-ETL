@@ -8,10 +8,35 @@ import logging
 
 
 class ExecutionLogger():
-    def __init__(self, spark):
+    def __init__(self, spark, env_mode, globallog):
         # self.spark = SparkSession.builder.getOrCreate()
         self.spark = spark
+        self.globallog = globallog
         self.VALID_STATUSES = {'Started', 'Running', 'Success', 'Failed', 'Skipped'}
+
+        self.TABLE_CONFIGS = {
+            "kvBelivDataDev": {
+                "batch_execution_log":       "beliv_dev.synexis.batch_execution_log",
+                "workflow_execution_log":    "beliv_dev.synexis.workflow_execution_log",
+                "workflow_task_execution_log": "beliv_dev.synexis.workflow_task_execution_log",
+                "data_event_log":            "beliv_dev.synexis.data_event_log"
+            },
+            "kvBelivDataProd": {
+                "batch_execution_log":       "beliv_prd.synexis.batch_execution_log",
+                "workflow_execution_log":    "beliv_prd.synexis.workflow_execution_log",
+                "workflow_task_execution_log": "beliv_prd.synexis.workflow_task_execution_log",
+                "data_event_log":            "beliv_prd.synexis.data_event_log"
+            }
+        }
+        
+        if env_mode not in self.TABLE_CONFIGS:
+            raise ValueError(f"Invalid environment: {ENV}")
+        self.TABLES = self.TABLE_CONFIGS[env_mode]
+
+        self.batch_execution_log = self.TABLES["batch_execution_log"]
+        self.workflow_execution_log = self.TABLES["workflow_execution_log"]
+        self.workflow_task_execution_log = self.TABLES["workflow_task_execution_log"]
+        self.data_event_log = self.TABLES["data_event_log"]
 
         # Load event catalog
         self.EVENT_CATALOG_PATH = "/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/dev/Nanda/CleanProcessKinaxisCode/event_catalog.json"
@@ -56,7 +81,7 @@ class ExecutionLogger():
         }
 
         self._log_event(
-            table_name="beliv_prd.synexis.data_event_log",
+            table_name=self.data_event_log,
             payload=payload,
             mode="insert",
             match_keys=["event_id"],
@@ -166,7 +191,7 @@ class ExecutionLogger():
 
         try:
             self._log_event(
-                table_name="beliv_prd.synexis.Workflow_Task_Execution_Log",
+                table_name=self.workflow_task_execution_log,
                 payload=payload,
                 mode="insert",
                 match_keys=["task_execution_id", "batch_execution_id", "workflow_execution_id", "task_name"],
@@ -197,7 +222,7 @@ class ExecutionLogger():
         }
 
         self._log_event(
-            table_name="beliv_prd.synexis.Workflow_Task_Execution_Log",
+            table_name=self.workflow_task_execution_log,
             payload=payload,
             mode="update",
             match_keys=["task_execution_id"],
@@ -223,7 +248,7 @@ class ExecutionLogger():
         }
 
         self._log_event(
-            table_name="beliv_prd.synexis.Workflow_Task_Execution_Log",
+            table_name=self.workflow_task_execution_log,
             payload=payload,
             mode="update",
             match_keys=["task_execution_id"],
@@ -250,7 +275,7 @@ class ExecutionLogger():
 
         try:
             self._log_event(
-                table_name="beliv_prd.synexis.Workflow_Execution_Log",
+                table_name=self.workflow_execution_log,
                 payload=payload,
                 mode="insert",
                 match_keys=["batch_execution_id", "workflow_execution_id", "workflow_name"],
@@ -280,7 +305,7 @@ class ExecutionLogger():
         }
 
         self._log_event(
-            table_name="beliv_prd.synexis.Workflow_Execution_Log",
+            table_name=self.workflow_execution_log,
             payload=payload,
             mode="update",
             match_keys=["batch_execution_id", "workflow_execution_id"],
@@ -301,7 +326,7 @@ class ExecutionLogger():
         }
 
         self._log_event(
-            table_name="beliv_prd.synexis.Workflow_Execution_Log",
+            table_name=self.workflow_execution_log,
             payload=payload,
             mode="update",
             match_keys=[ "workflow_execution_id"],
@@ -331,7 +356,7 @@ class ExecutionLogger():
         }
 
         self._log_event(
-            table_name="beliv_prd.synexis.Workflow_Execution_Log",
+            table_name=self.workflow_execution_log,
             payload=payload,
             mode="insert",
             match_keys=["batch_execution_id", "workflow_execution_id"],
@@ -354,7 +379,7 @@ class ExecutionLogger():
         }
 
         self._log_event(
-            table_name="beliv_prd.synexis.Batch_Execution_Log",
+            table_name=self.batch_execution_log,
             payload=payload,
             mode="insert",
             match_keys=["batch_execution_id", "batch_name"],
@@ -379,7 +404,7 @@ class ExecutionLogger():
         }
 
         self._log_event(
-            table_name="beliv_prd.synexis.Batch_Execution_Log",
+            table_name=self.batch_execution_log,
             payload=payload,
             mode="update",
             match_keys=["batch_execution_id"],
@@ -402,14 +427,14 @@ class ExecutionLogger():
         }
 
         self._log_event(
-            table_name="beliv_prd.synexis.Batch_Execution_Log",
+            table_name=self.batch_execution_log,
             payload=payload,
             mode="update",
             match_keys=["batch_execution_id"],
             exclude_columns=["start_time","error_message", "batch_name", "total_workflows","successful_workflows","failed_workflows","skipped_workflows"]
         )
 
-# logger = ExecutionLogger(spark)
+# logger = ExecutionLogger(spark, "kvBelivDataProd", "test" )
 
 # logger.log_data_event(
 #                 event_code="ERR_1001",
