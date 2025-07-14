@@ -186,9 +186,9 @@ class ETLPipeline:
             while attempt < self.max_retries:
                 try:
                     df = self.reader(spark=self.spark, **self.reader_kwargs)
-                    print("reader execution completed")
+                    self.globallog.info("reader execution completed", ignore=False)
                     df = self.transformer(df, **self.transformer_kwargs)
-                    print("transform execution completed")
+                    self.globallog.info("transform execution completed", ignore=False)
                     self.writer(df, **self.writer_kwargs)
                     break  # Success
                 except Exception as e:
@@ -196,7 +196,7 @@ class ETLPipeline:
                     if attempt == self.max_retries:
                         raise
                     else:
-                        print(f"Retrying due to error: {str(e)} (Attempt {attempt})")
+                        self.globallog.info(f"Retrying due to error: {str(e)} (Attempt {attempt})", ignore=False)
 
             target_table = self.target_table
             current_date = datetime.utcnow().date()
