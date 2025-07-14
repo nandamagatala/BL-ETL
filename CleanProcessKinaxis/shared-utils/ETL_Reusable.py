@@ -253,6 +253,8 @@ class ETLPipeline:
 
 # ETLPipeline = ETLPipeline(
 #     spark=spark,
+#     globallog = "globalog",
+#     env_mode = "kvBelivDataProd",
 #     batch_execution_id="batch_execution_id",
 #     workflow_name="workflow_name",
 #     task_name="task_name",
