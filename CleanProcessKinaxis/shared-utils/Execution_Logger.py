@@ -6,10 +6,8 @@ import uuid
 import json
 import logging
 
-
 class ExecutionLogger():
     def __init__(self, spark, env_mode, globallog):
-        # self.spark = SparkSession.builder.getOrCreate()
         self.spark = spark
         self.globallog = globallog
         self.VALID_STATUSES = {'Started', 'Running', 'Success', 'Failed', 'Skipped'}
@@ -28,9 +26,9 @@ class ExecutionLogger():
                 "data_event_log":            "beliv_prd.synexis.data_event_log"
             }
         }
-        
+
         if env_mode not in self.TABLE_CONFIGS:
-            raise ValueError(f"Invalid environment: {ENV}")
+            raise ValueError(f"Invalid environment: {env_mode}")
         self.TABLES = self.TABLE_CONFIGS[env_mode]
 
         self.batch_execution_log = self.TABLES["batch_execution_log"]
@@ -38,145 +36,98 @@ class ExecutionLogger():
         self.workflow_task_execution_log = self.TABLES["workflow_task_execution_log"]
         self.data_event_log = self.TABLES["data_event_log"]
 
-        # Load event catalog
         self.EVENT_CATALOG_PATH = "/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/dev/Nanda/CleanProcessKinaxisCode/event_catalog.json"
         self.ETL_EVENT_CATALOG = self._load_event_catalog(self.EVENT_CATALOG_PATH)
-
 
     def _load_event_catalog(self, path: str) -> Dict:
         try:
             with open(path.replace("file:", ""), "r") as f:
-                return json.load(f)
+                catalog = json.load(f)
+                self.globallog.info(f"Loaded event catalog from {path}", ignore=False)
+                return catalog
         except Exception as e:
+            self.globallog.error(f"Failed to load event catalog from {path}: {str(e)}", ignore=False)
             raise RuntimeError(f"Failed to load event catalog from {path}: {e}")
 
-    def log_data_event(
-        self,
-        event_code: str,
-        task_execution_id: str,
-        table_name: str,
-        column_name: str,
-        record_payload: Dict,
-        event_time: datetime,
-        error_message: str
-    ) -> None:
-        event_meta = self.ETL_EVENT_CATALOG.get(event_code)
-        if not event_meta:
-            raise ValueError(f"Invalid or unknown event_code: {event_code}")
+    def log_data_event(self, event_code, task_execution_id, table_name, column_name, record_payload, event_time, error_message):
+        try:
+            event_meta = self.ETL_EVENT_CATALOG.get(event_code)
+            if not event_meta:
+                raise ValueError(f"Invalid or unknown event_code: {event_code}")
 
-        payload = {
-            "event_id": str(uuid.uuid4()),
-            "event_code": event_code,
-            "event_message": event_meta["event_message"],
-            "info_type": event_meta["info_type"],
-            "error_type": event_meta["error_type"],
-            "severity": event_meta["severity"],
-            "task_execution_id": task_execution_id,
-            "table_name": table_name,
-            "column_name": column_name,
-            "record_payload": json.dumps(record_payload),
-            "error_message": error_message,
-            "event_time": event_time,
-            "last_updated_at": datetime.utcnow()
-        }
-
-        self._log_event(
-            table_name=self.data_event_log,
-            payload=payload,
-            mode="insert",
-            match_keys=["event_id"],
-            exclude_columns=[]
-        )
-
-
-    def _log_event(
-        self,
-        table_name: str,
-        payload: Dict,
-        mode: str = "insert",
-        match_keys: List[str] = None,
-        exclude_columns: List[str] = None
-    ) -> None:
-        """
-        Core logger function to insert or update rows in a log table.
-
-        Parameters:
-        - table_name: str - Fully qualified Delta table name (e.g., "schema.table_name")
-        - payload: dict - Dictionary of column names and their corresponding values to log
-        - mode: str - "insert" or "update"
-        - match_keys: list - (Required for 'update') List of keys to match existing records
-        - exclude_columns: list - (Optional) List of column names to exclude from updates
-        """
-        
-        if not payload:
-            raise ValueError("Payload cannot be empty.")
-
-        # Validate status field
-        if 'status' in payload and payload['status'] not in self.VALID_STATUSES:
-            raise ValueError(f"Invalid status '{payload['status']}'. Must be one of {self.VALID_STATUSES}")
-        
-        # Call to Delta Lake writer or whatever your logic is to insert/update data
-        print(f"Logging to {table_name}: {payload} with mode={mode}")
-        
-        payload_df = self.spark.createDataFrame([payload])
-
-        # print(payload_df.schema)
-        
-        # Cast DataFrame to match target table schema
-        target_schema = self.spark.table(table_name).schema
-        payload_df = payload_df.selectExpr(*[
-            f"cast({field.name} as {field.dataType.simpleString()}) as {field.name}"
-            for field in target_schema
-            if field.name not in exclude_columns
-        ])
-        
-        if mode == "insert":
-            payload_df = payload_df.withColumn("last_updated_at", current_timestamp())
-            payload_df.write.format("delta").mode("append").saveAsTable(table_name)
-
-        elif mode == "update":
-            if not match_keys:
-                raise ValueError("match_keys must be provided for update mode.")
-            
-            from delta.tables import DeltaTable
-            
-            # Create source DataFrame with timestamp
-            source_df = payload_df.withColumn("last_updated_at", current_timestamp())
-
-            delta_table = DeltaTable.forName(self.spark, table_name)
-
-            # Build match condition
-            condition = " AND ".join([f"target.{key} = source.{key}" for key in match_keys])
-            
-            # Prepare update expression, excluding specified columns
-            exclude = set(exclude_columns) if exclude_columns else set()
-            update_expr = {
-                col: f"source.{col}" for col in payload.keys()
-                if col not in exclude
+            payload = {
+                "event_id": str(uuid.uuid4()),
+                "event_code": event_code,
+                "event_message": event_meta["event_message"],
+                "info_type": event_meta["info_type"],
+                "error_type": event_meta["error_type"],
+                "severity": event_meta["severity"],
+                "task_execution_id": task_execution_id,
+                "table_name": table_name,
+                "column_name": column_name,
+                "record_payload": json.dumps(record_payload),
+                "error_message": error_message,
+                "event_time": event_time,
+                "last_updated_at": datetime.utcnow()
             }
 
-            # print(f"condition expr - {condition}")
-            # print(f"exclude expr - {exclude}")
-            # print(f"update expr - {update_expr}")
+            self.globallog.info(f"Logging data event {event_code} for task {task_execution_id}", ignore=False)
+            self._log_event(self.data_event_log, payload, "insert", ["event_id"], [])
 
-            update_expr["last_updated_at"] = "source.last_updated_at"
-            
-            delta_table.alias("target") \
-                .merge(source_df.alias("source"), condition) \
-                .whenMatchedUpdate(set=update_expr) \
-                .execute()
-        
-        else:
-            raise ValueError("Unsupported mode. Use 'insert' or 'update'.")
+        except Exception as e:
+            self.globallog.error(f"Error logging data event {event_code}: {str(e)}", ignore=False)
+            raise
 
+    def _log_event(self, table_name, payload, mode="insert", match_keys=None, exclude_columns=None):
+        try:
+            if not payload:
+                raise ValueError("Payload cannot be empty.")
 
+            if 'status' in payload and payload['status'] not in self.VALID_STATUSES:
+                raise ValueError(f"Invalid status '{payload['status']}'. Must be one of {self.VALID_STATUSES}")
 
-    def log_task_execution_start( self,
-        batch_execution_id: str,
-        workflow_execution_id: str,
-        task_name: str,
-        start_time: datetime
-    ) -> str:
+            self.globallog.info(f"Logging to table {table_name} with mode={mode}", ignore=False)
+
+            payload_df = self.spark.createDataFrame([payload])
+            target_schema = self.spark.table(table_name).schema
+            payload_df = payload_df.selectExpr(*[
+                f"cast({field.name} as {field.dataType.simpleString()}) as {field.name}"
+                for field in target_schema
+                if field.name not in exclude_columns
+            ])
+
+            if mode == "insert":
+                payload_df = payload_df.withColumn("last_updated_at", current_timestamp())
+                payload_df.write.format("delta").mode("append").saveAsTable(table_name)
+
+            elif mode == "update":
+                if not match_keys:
+                    raise ValueError("match_keys must be provided for update mode.")
+
+                from delta.tables import DeltaTable
+                source_df = payload_df.withColumn("last_updated_at", current_timestamp())
+                delta_table = DeltaTable.forName(self.spark, table_name)
+                condition = " AND ".join([f"target.{key} = source.{key}" for key in match_keys])
+                exclude = set(exclude_columns) if exclude_columns else set()
+                update_expr = {
+                    col: f"source.{col}" for col in payload.keys()
+                    if col not in exclude
+                }
+                update_expr["last_updated_at"] = "source.last_updated_at"
+
+                delta_table.alias("target") \
+                    .merge(source_df.alias("source"), condition) \
+                    .whenMatchedUpdate(set=update_expr) \
+                    .execute()
+
+            else:
+                raise ValueError("Unsupported mode. Use 'insert' or 'update'.")
+
+        except Exception as e:
+            self.globallog.error(f"Failed to log event to table {table_name}: {str(e)}", ignore=False)
+            raise
+
+    def log_task_execution_start(self, batch_execution_id, workflow_execution_id, task_name, start_time):
         task_execution_id = str(uuid.uuid4())
 
         payload = {
@@ -190,29 +141,21 @@ class ExecutionLogger():
         }
 
         try:
+            self.globallog.info(f"Logging task execution start for task: {task_name}", ignore=False)
             self._log_event(
-                table_name=self.workflow_task_execution_log,
-                payload=payload,
-                mode="insert",
-                match_keys=["task_execution_id", "batch_execution_id", "workflow_execution_id", "task_name"],
-                exclude_columns=["end_time", "error_message", "records_inserted", "records_updated"]
+                self.workflow_task_execution_log,
+                payload,
+                "insert",
+                ["task_execution_id", "batch_execution_id", "workflow_execution_id", "task_name"],
+                ["end_time", "error_message", "records_inserted", "records_updated"]
             )
         except Exception as e:
-            logging.error(f"Failed to log task execution start: {e}")
-            raise  # Re-raise the exception to alert the calling process
+            self.globallog.error(f"Failed to log task execution start for {task_name}: {str(e)}", ignore=False)
+            raise
 
         return task_execution_id
 
-
-    # COMMAND ----------
-
-
-
-    def log_task_execution_failure(self,
-        task_execution_id: str,
-        error_message: str,
-        end_time: datetime
-    ) -> None:
+    def log_task_execution_failure(self, task_execution_id, error_message, end_time):
         payload = {
             "task_execution_id": task_execution_id,
             "status": "Failed",
@@ -221,15 +164,18 @@ class ExecutionLogger():
             "last_updated_at": datetime.utcnow()
         }
 
-        self._log_event(
-            table_name=self.workflow_task_execution_log,
-            payload=payload,
-            mode="update",
-            match_keys=["task_execution_id"],
-            exclude_columns=["start_time", "records_inserted", "records_updated", "workflow_execution_id", "batch_execution_id", "task_name"]
-        )
-
-
+        try:
+            self.globallog.info(f"Logging task failure for task_execution_id: {task_execution_id}", ignore=False)
+            self._log_event(
+                self.workflow_task_execution_log,
+                payload,
+                "update",
+                ["task_execution_id"],
+                ["start_time", "records_inserted", "records_updated", "workflow_execution_id", "batch_execution_id", "task_name"]
+            )
+        except Exception as e:
+            self.globallog.error(f"Failed to log task execution failure: {str(e)}", ignore=False)
+            raise
 
 
     def log_task_execution_success(self,
@@ -247,17 +193,21 @@ class ExecutionLogger():
             "last_updated_at": datetime.utcnow()
         }
 
-        self._log_event(
-            table_name=self.workflow_task_execution_log,
-            payload=payload,
-            mode="update",
-            match_keys=["task_execution_id"],
-            exclude_columns=["start_time", "error_message", "workflow_execution_id", "batch_execution_id", "task_name"]
-        )
+        try:
+            self.globallog.info(f"Logging task success for task_execution_id: {task_execution_id}", ignore=False)
+            self._log_event(
+                table_name=self.workflow_task_execution_log,
+                payload=payload,
+                mode="update",
+                match_keys=["task_execution_id"],
+                exclude_columns=["start_time", "error_message", "workflow_execution_id", "batch_execution_id", "task_name"]
+            )
+        except Exception as e:
+            self.globallog.error(f"Failed to log task execution success: {str(e)}", ignore=False)
+            raise
 
 
-
-    def log_workflow_execution_start( self,
+    def log_workflow_execution_start(self,
         batch_execution_id: str,
         workflow_name: str,
         start_time: datetime
@@ -274,6 +224,7 @@ class ExecutionLogger():
         }
 
         try:
+            self.globallog.info(f"Logging workflow execution start: {workflow_name}", ignore=False)
             self._log_event(
                 table_name=self.workflow_execution_log,
                 payload=payload,
@@ -282,15 +233,14 @@ class ExecutionLogger():
                 exclude_columns=["end_time", "error_message", "dependency_check_summary", "is_skipped_due_to_staleness"]
             )
         except Exception as e:
-            logging.error(f"Failed to log workflow execution start: {e}")
-            raise  # Optionally re-raise or handle differently depending on context
+            self.globallog.error(f"Failed to log workflow execution start: {str(e)}", ignore=False)
+            raise
 
         return workflow_execution_id
 
 
-
     def log_workflow_execution_failure(self,
-        workflow_execution_id:str,
+        workflow_execution_id: str,
         batch_execution_id: str,
         error_message: str,
         end_time: datetime
@@ -304,18 +254,22 @@ class ExecutionLogger():
             "last_updated_at": datetime.utcnow()
         }
 
-        self._log_event(
-            table_name=self.workflow_execution_log,
-            payload=payload,
-            mode="update",
-            match_keys=["batch_execution_id", "workflow_execution_id"],
-            exclude_columns=["start_time", "workflow_name", "dependency_check_summary", "is_skipped_due_to_staleness"]
-        )
-
+        try:
+            self.globallog.info(f"Logging workflow execution failure: {workflow_execution_id}", ignore=False)
+            self._log_event(
+                table_name=self.workflow_execution_log,
+                payload=payload,
+                mode="update",
+                match_keys=["batch_execution_id", "workflow_execution_id"],
+                exclude_columns=["start_time", "workflow_name", "dependency_check_summary", "is_skipped_due_to_staleness"]
+            )
+        except Exception as e:
+            self.globallog.error(f"Failed to log workflow execution failure: {str(e)}", ignore=False)
+            raise
 
 
     def log_workflow_execution_success(self,
-        workflow_execution_id:str,
+        workflow_execution_id: str,
         end_time: datetime
     ) -> None:
         payload = {
@@ -325,18 +279,20 @@ class ExecutionLogger():
             "last_updated_at": datetime.utcnow()
         }
 
-        self._log_event(
-            table_name=self.workflow_execution_log,
-            payload=payload,
-            mode="update",
-            match_keys=[ "workflow_execution_id"],
-            exclude_columns=["start_time", "batch_execution_id","error_message","workflow_name","dependency_check_summary", "is_skipped_due_to_staleness"]
-        )
+        try:
+            self.globallog.info(f"Logging workflow execution success: {workflow_execution_id}", ignore=False)
+            self._log_event(
+                table_name=self.workflow_execution_log,
+                payload=payload,
+                mode="update",
+                match_keys=["workflow_execution_id"],
+                exclude_columns=["start_time", "batch_execution_id", "error_message", "workflow_name", "dependency_check_summary", "is_skipped_due_to_staleness"]
+            )
+        except Exception as e:
+            self.globallog.error(f"Failed to log workflow execution success: {str(e)}", ignore=False)
+            raise
 
 
-    # COMMAND ----------
-
-    # DBTITLE 1,wrapper - Log Skipped Workflow Execution Details
     def log_workflow_execution_skipped(self,
         batch_execution_id: str,
         workflow_name: str,
@@ -347,25 +303,28 @@ class ExecutionLogger():
             "workflow_execution_id": str(uuid.uuid4()),
             "batch_execution_id": batch_execution_id,
             "workflow_name": workflow_name,
-            "dependency_check_summary" : dependency_check_summary,
-            "is_skipped_due_to_staleness" :is_skipped_due_to_staleness,
+            "dependency_check_summary": dependency_check_summary,
+            "is_skipped_due_to_staleness": is_skipped_due_to_staleness,
             "status": "Skipped",
             "start_time": datetime.utcnow(),
             "end_time": datetime.utcnow(),
             "last_updated_at": datetime.utcnow()
         }
 
-        self._log_event(
-            table_name=self.workflow_execution_log,
-            payload=payload,
-            mode="insert",
-            match_keys=["batch_execution_id", "workflow_execution_id"],
-            exclude_columns=["error_message"]
-        )
+        try:
+            self.globallog.info(f"Logging workflow skipped: {workflow_name}", ignore=False)
+            self._log_event(
+                table_name=self.workflow_execution_log,
+                payload=payload,
+                mode="insert",
+                match_keys=["batch_execution_id", "workflow_execution_id"],
+                exclude_columns=["error_message"]
+            )
+        except Exception as e:
+            self.globallog.error(f"Failed to log workflow execution skipped: {str(e)}", ignore=False)
+            raise
 
-    # COMMAND ----------
 
-    # DBTITLE 1,wrapper - Log Start of Batch Execution in Workflow
     def log_batch_execution_start(self,
         batch_name: str,
         start_time: datetime
@@ -378,17 +337,19 @@ class ExecutionLogger():
             "last_updated_at": datetime.utcnow()
         }
 
-        self._log_event(
-            table_name=self.batch_execution_log,
-            payload=payload,
-            mode="insert",
-            match_keys=["batch_execution_id", "batch_name"],
-            exclude_columns=["end_time","error_message", "total_workflows","successful_workflows","failed_workflows","skipped_workflows"]
-        )
+        try:
+            self.globallog.info(f"Logging batch execution start: {batch_name}", ignore=False)
+            self._log_event(
+                table_name=self.batch_execution_log,
+                payload=payload,
+                mode="insert",
+                match_keys=["batch_execution_id", "batch_name"],
+                exclude_columns=["end_time", "error_message", "total_workflows", "successful_workflows", "failed_workflows", "skipped_workflows"]
+            )
+        except Exception as e:
+            self.globallog.error(f"Failed to log batch execution start: {str(e)}", ignore=False)
+            raise
 
-    # COMMAND ----------
-
-    # DBTITLE 1,wrapper - Log Batch Execution Failure in Synexis System
 
     def log_batch_execution_failure(self,
         batch_execution_id: str,
@@ -403,17 +364,19 @@ class ExecutionLogger():
             "last_updated_at": datetime.utcnow()
         }
 
-        self._log_event(
-            table_name=self.batch_execution_log,
-            payload=payload,
-            mode="update",
-            match_keys=["batch_execution_id"],
-            exclude_columns=["start_time", "batch_name", "total_workflows","successful_workflows","failed_workflows","skipped_workflows"]
-        )
+        try:
+            self.globallog.info(f"Logging batch execution failure: {batch_execution_id}", ignore=False)
+            self._log_event(
+                table_name=self.batch_execution_log,
+                payload=payload,
+                mode="update",
+                match_keys=["batch_execution_id"],
+                exclude_columns=["start_time", "batch_name", "total_workflows", "successful_workflows", "failed_workflows", "skipped_workflows"]
+            )
+        except Exception as e:
+            self.globallog.error(f"Failed to log batch execution failure: {str(e)}", ignore=False)
+            raise
 
-    # COMMAND ----------
-
-    # DBTITLE 1,wrapper - Log Successful Batch Execution
 
     def log_batch_execution_success(self,
         batch_execution_id: str,
@@ -426,13 +389,19 @@ class ExecutionLogger():
             "last_updated_at": datetime.utcnow()
         }
 
-        self._log_event(
-            table_name=self.batch_execution_log,
-            payload=payload,
-            mode="update",
-            match_keys=["batch_execution_id"],
-            exclude_columns=["start_time","error_message", "batch_name", "total_workflows","successful_workflows","failed_workflows","skipped_workflows"]
-        )
+        try:
+            self.globallog.info(f"Logging batch execution success: {batch_execution_id}", ignore=False)
+            self._log_event(
+                table_name=self.batch_execution_log,
+                payload=payload,
+                mode="update",
+                match_keys=["batch_execution_id"],
+                exclude_columns=["start_time", "error_message", "batch_name", "total_workflows", "successful_workflows", "failed_workflows", "skipped_workflows"]
+            )
+        except Exception as e:
+            self.globallog.error(f"Failed to log batch execution success: {str(e)}", ignore=False)
+            raise
+
 
 # logger = ExecutionLogger(spark, "kvBelivDataProd", "test" )
 
