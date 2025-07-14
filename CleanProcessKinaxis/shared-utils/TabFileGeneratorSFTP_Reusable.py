@@ -81,7 +81,7 @@ class SFTPUploader:
             
             if df.count() == 0:
                 self.globallog.info(f'{self.globallog.filename} generate and upload tab rows count : {df.count()}', ignore=False)
-            return df.count()
+                return df.count()
             # Step 2: Apply transformations
             if transformations:
                 for col_name, expr_str in transformations.items():
@@ -136,11 +136,11 @@ class SFTPUploader:
                 container_client.delete_blob(f"{blob_prefix}")
             except Exception as e :
                 pass  # It's okay if it doesn't exist
-
+             #return df.count()
         except Exception as e:
             print(f"Error occurred during tab file generation and upload: {str(e)}")
             self.globallog.error(f'{self.globallog.filename} Error in generate and upload tab file : {str(e)}', ignore=False)
-            ExecutionLogger.log_data_event(
+            ExecutionLogger.log_data_event(self,
                     event_code="ERR_1004",
                     task_execution_id="N/A",
                     table_name="N/A",
@@ -238,15 +238,16 @@ class SFTPUploader:
             self.globallog.info(f'Uploaded extract.done → {extract_done_path}', ignore=False)
 
         except Exception as e:
-            ExecutionLogger.log_data_event(
-                event_code="ERR_1005",
-                task_execution_id="N/A",
-                table_name="N/A",
-                column_name="N/A",
-                record_payload={},
-                event_time=datetime.utcnow(),
-                error_message=str(e)
-            )
+            
+            ExecutionLogger.log_data_event(self,
+                 event_code="ERR_1005",
+                 task_execution_id="N/A",
+                 table_name="N/A",
+                 column_name="N/A",
+                 record_payload={},
+                 event_time=datetime.utcnow(),
+                 error_message=str(e)
+             )
             self.globallog.error(f'SFTP single-file upload failed: {str(e)}', ignore=False)
             raise
         finally:
