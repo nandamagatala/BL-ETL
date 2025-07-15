@@ -154,6 +154,7 @@ class SFTPUploader:
 
     def _generate_remote_path(self) -> str:
         """Generate a daily directory path like BLVD02_DEV01/Extract/Beliv/20250611"""
+        self.globallog.info(f'{self.globallog.filename} _generate_remote_path', ignore=False)
         date_str = datetime.utcnow().strftime("%Y%m%d")
         return f"{self.remote_base_dir_prefix}-{date_str}"
 
@@ -169,6 +170,7 @@ class SFTPUploader:
         self.transport.connect(username=self.sftp_username, password=self.sftp_password)
         self.sftp = paramiko.SFTPClient.from_transport(self.transport)
         print(f"[INFO] Connected to SFTP server: {self.sftp_host}")
+        self.globallog.info(f'{self.globallog.filename} [INFO] Connected to SFTP serverrate_remote_path : {self.sftp_host}', ignore=False)
 
     def _disconnect(self):
         if self.sftp: self.sftp.close()
