@@ -92,9 +92,10 @@ class CleanProcess():
 # COMMAND ----------
 
 def transformData():
+    ENV_MODE = dbutils.widgets.get("ENV_MODE")
     table_name = os.environ.get('TABLE_NAME_TVKO')
     path_data = os.environ.get('BLOB_BASE_ORGANIZACIONES_VENTAS_BELIV')
-    dl_connection_data = os.environ.get('DLBELIVDATA_CONNECTION')
+    dl_connection_data = dbutils.secrets.get(scope=ENV_MODE, key="DLBELIVDATA-CONNECTION")
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
