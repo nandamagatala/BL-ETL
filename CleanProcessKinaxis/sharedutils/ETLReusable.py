@@ -14,7 +14,7 @@ import os
 
 
 import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/shared-utils")
 
 from Execution_Logger import ExecutionLogger
 
