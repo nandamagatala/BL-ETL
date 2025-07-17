@@ -153,11 +153,42 @@ class SFTPUploader:
             raise
 
 
+    # def _generate_remote_path(self) -> str:
+    #     """Generate a daily directory path like BLVD02_DEV01/Extract/Beliv/20250611"""
+    #     self.globallog.info(f'{self.globallog.filename} _generate_remote_path', ignore=False)
+    #     date_str = datetime.utcnow().strftime("%Y%m%d")
+    #     return f"{self.remote_base_dir_prefix}-{date_str}"
+    
+
+
     def _generate_remote_path(self) -> str:
-        """Generate a daily directory path like BLVD02_DEV01/Extract/Beliv/20250611"""
+        """
+        Generate a directory path in the format Beliv.YYYYMMDD.HHMMSS.
+        If a folder starting with today's date exists, reuse it.
+        """
         self.globallog.info(f'{self.globallog.filename} _generate_remote_path', ignore=False)
         date_str = datetime.utcnow().strftime("%Y%m%d")
-        return f"{self.remote_base_dir_prefix}-{date_str}"
+        time_str = datetime.utcnow().strftime("%H%M%S")
+        base_dir = os.path.dirname(self.remote_base_dir_prefix)
+        base_name = os.path.basename(self.remote_base_dir_prefix)
+
+        self._connect()  # Required to initialize self.sftp
+        try:
+            existing_folders = self.sftp.listdir(base_dir or ".")
+            for folder in existing_folders:
+                if folder.startswith(f"{base_name}.{date_str}"):
+                    full_path = os.path.join(base_dir, folder).replace("\\", "/")
+                    self.globallog.info(f"Reusing existing folder: {full_path}", ignore=False)
+                    return full_path
+        except IOError as e:
+            self.globallog.info(f"Could not list directory '{base_dir}': {e}", ignore=False)
+
+        # Create new folder
+        new_folder_name = f"{base_name}.{date_str}.{time_str}"
+        full_new_path = os.path.join(base_dir, new_folder_name).replace("\\", "/")
+        self.globallog.info(f"Creating new folder: {full_new_path}", ignore=False)
+        return full_new_path
+
 
     # def _list_tab_files(self) -> list:
     #     try:
