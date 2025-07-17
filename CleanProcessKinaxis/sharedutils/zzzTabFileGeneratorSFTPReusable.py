@@ -1,5 +1,6 @@
 # Databricks notebook source
-# MAGIC %pip install paramiko 
+# MAGIC
+# %pip install paramiko 
 
 # COMMAND ----------
 
@@ -136,7 +137,7 @@ class SFTPUploader:
                 container_client.delete_blob(f"{blob_prefix}")
             except Exception as e :
                 pass  # It's okay if it doesn't exist
-            return df.count()
+             #return df.count()
         except Exception as e:
             print(f"Error occurred during tab file generation and upload: {str(e)}")
             self.globallog.error(f'{self.globallog.filename} Error in generate and upload tab file : {str(e)}', ignore=False)
