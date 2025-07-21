@@ -1,8 +1,3 @@
-# Databricks notebook source
-# MAGIC %run "/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/shared/Execution Logger"
-
-# COMMAND ----------
-
 from pyspark.sql.types import StructType, StringType, IntegerType
 from datetime import datetime
 from pyspark.sql import DataFrame, SparkSession

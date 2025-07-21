@@ -1,9 +1,3 @@
-# Databricks notebook source
-# MAGIC
-# %pip install paramiko 
-
-# COMMAND ----------
-
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import expr
 from pyspark.sql.functions import *
