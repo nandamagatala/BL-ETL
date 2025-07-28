@@ -81,7 +81,7 @@ class SFTPUploader:
             
             if df.count() == 0:
                 self.globallog.info(f'{self.globallog.filename} generate and upload tab rows count : {df.count()}', ignore=False)
-            return df.count()
+                return df.count()
             # Step 2: Apply transformations
             if transformations:
                 for col_name, expr_str in transformations.items():
@@ -136,11 +136,11 @@ class SFTPUploader:
                 container_client.delete_blob(f"{blob_prefix}")
             except Exception as e :
                 pass  # It's okay if it doesn't exist
-
+             #return df.count()
         except Exception as e:
             print(f"Error occurred during tab file generation and upload: {str(e)}")
             self.globallog.error(f'{self.globallog.filename} Error in generate and upload tab file : {str(e)}', ignore=False)
-            ExecutionLogger.log_data_event(
+            ExecutionLogger.log_data_event(self,
                     event_code="ERR_1004",
                     task_execution_id="N/A",
                     table_name="N/A",
@@ -151,11 +151,41 @@ class SFTPUploader:
                 )
             raise
 
-
+    
     def _generate_remote_path(self) -> str:
-        """Generate a daily directory path like BLVD02_DEV01/Extract/Beliv/20250611"""
+        """
+        Generate a daily directory path like BLVD02_DEV01/Extract/Beliv/20250715.121212.
+        If a folder for today's date already exists, reuse it.
+        """
         date_str = datetime.utcnow().strftime("%Y%m%d")
-        return f"{self.remote_base_dir_prefix}-{date_str}"
+        existing = self._find_existing_folder_with_today_date(date_str)
+        if existing:
+            return existing
+        time_str = datetime.utcnow().strftime("%H%M%S")
+        return f"{self.remote_base_dir_prefix}-{date_str}.{time_str}"
+    
+    def _find_existing_folder_with_today_date(self, date_str: str) -> str:
+        """
+        Scan SFTP for folders that match today's date format (e.g., Beliv.20250715*)
+        and return the first matching folder if it exists.
+        """
+        base_path = "/".join(self.remote_base_dir_prefix.split("/")[:-1])
+        parent_folder = base_path if base_path else "."
+        try:
+            folders = self.sftp.listdir(parent_folder)
+            pattern = re.compile(f"{self.remote_base_dir_prefix.split('/')[-1]}-{date_str}.*")
+            for folder in folders:
+                if pattern.match(folder):
+                    return f"{base_path}/{folder}" if base_path else folder
+        except IOError:
+            pass
+        return None
+
+
+    # def _generate_remote_path(self) -> str:
+    #     """Generate a daily directory path like BLVD02_DEV01/Extract/Beliv/20250611"""
+    #     date_str = datetime.utcnow().strftime("%Y%m%d")
+    #     return f"{self.remote_base_dir_prefix}-{date_str}"
 
     # def _list_tab_files(self) -> list:
     #     try:
@@ -238,15 +268,16 @@ class SFTPUploader:
             self.globallog.info(f'Uploaded extract.done → {extract_done_path}', ignore=False)
 
         except Exception as e:
-            ExecutionLogger.log_data_event(
-                event_code="ERR_1005",
-                task_execution_id="N/A",
-                table_name="N/A",
-                column_name="N/A",
-                record_payload={},
-                event_time=datetime.utcnow(),
-                error_message=str(e)
-            )
+            
+            ExecutionLogger.log_data_event(self,
+                 event_code="ERR_1005",
+                 task_execution_id="N/A",
+                 table_name="N/A",
+                 column_name="N/A",
+                 record_payload={},
+                 event_time=datetime.utcnow(),
+                 error_message=str(e)
+             )
             self.globallog.error(f'SFTP single-file upload failed: {str(e)}', ignore=False)
             raise
         finally:

@@ -1,8 +1,3 @@
-# Databricks notebook source
-# MAGIC %run "/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/shared/Execution Logger"
-
-# COMMAND ----------
-
 from pyspark.sql.types import StructType, StringType, IntegerType
 from datetime import datetime
 from pyspark.sql import DataFrame, SparkSession
@@ -14,7 +9,7 @@ import os
 
 
 import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/shared-utils")
+sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 
 from Execution_Logger import ExecutionLogger
 
@@ -186,9 +181,9 @@ class ETLPipeline:
             while attempt < self.max_retries:
                 try:
                     df = self.reader(spark=self.spark, **self.reader_kwargs)
-                    print("reader execution completed")
+                    self.globallog.info("reader execution completed", ignore=False)
                     df = self.transformer(df, **self.transformer_kwargs)
-                    print("transform execution completed")
+                    self.globallog.info("transform execution completed", ignore=False)
                     self.writer(df, **self.writer_kwargs)
                     break  # Success
                 except Exception as e:
@@ -196,7 +191,7 @@ class ETLPipeline:
                     if attempt == self.max_retries:
                         raise
                     else:
-                        print(f"Retrying due to error: {str(e)} (Attempt {attempt})")
+                        self.globallog.info(f"Retrying due to error: {str(e)} (Attempt {attempt})", ignore=False)
 
             target_table = self.target_table
             current_date = datetime.utcnow().date()
