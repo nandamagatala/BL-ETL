@@ -66,7 +66,7 @@ send_email = SendAutomatedEmail(
      dbutils.secrets.get(scope=settings.env_mode, key='TENANT-ID-APPLICATION-KV')
     ,dbutils.secrets.get(scope=settings.env_mode, key='CLIENT-ID-APPLICATION-KV')
     ,dbutils.secrets.get(scope=settings.env_mode, key='CLIENT-SECRET-APPLICATION-KV')
-    ,"NielsenMigracionDataEntry"
+    ,"NielsenBelivDataEntry"
     ,SendAutomatedEmail.Event.SUCCESS.value)
 
 # COMMAND ----------
