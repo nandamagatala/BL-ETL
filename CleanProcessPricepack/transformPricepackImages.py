@@ -85,8 +85,10 @@ def rezise_image(file_memory):
     buffer = io.BytesIO()
     img = Image.open(io.BytesIO(file_memory))
     img_width, img_height = img.size
-    newImg = img.resize(newSizes([img_width,img_height]), Image.ANTIALIAS)
-    newImg.save(buffer, format="PNG")
+
+    resized_img = img.resize(newSizes([img_width, img_height]), Image.Resampling.LANCZOS)
+    resized_img.save(buffer, format="PNG")
+
     img_b64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
     return img_b64
 
@@ -105,11 +107,14 @@ def get_img_base64(file,file_memory):
 # COMMAND ----------
 
 img_df = pd.DataFrame(columns=["name","base64_original","base64_resized"])
+rows = []
+
 for file in lista:
     file_memory = azConnection.download_in_memory(settings.CRUDOS_CONTAINER_NAME,file)
     file_name,size_original,size_resized = get_img_base64(file,file_memory)
-    # Create dataframe with name, original size and resized size
-    img_df = img_df.append(pd.DataFrame([[file_name,size_original,size_resized]],columns=["name","base64_original","base64_resized"]))
+    rows.append([file_name, size_original, size_resized])
+
+img_df = pd.DataFrame(rows, columns=["name", "base64_original", "base64_resized"])
 
 # COMMAND ----------
 

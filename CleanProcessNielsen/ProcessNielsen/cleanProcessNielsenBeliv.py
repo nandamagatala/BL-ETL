@@ -64,8 +64,8 @@ settings = Settings()
 
 # Instancia del GlobalLog para los logs del procedimiento
 global_log = GlobalLog(
-    filename="Nielsen Migracion",
-    fuente="Nielsen Migracion",
+    filename="Nielsen Beliv",
+    fuente="Nielsen Beliv",
     dl_connection=settings.DLBELIVDATA_CONNECTION,
     log_container=settings.LOG_CONTAINER,
     log_file=settings.LOG_FILE,
@@ -73,7 +73,7 @@ global_log = GlobalLog(
     origen="zona-crudos",
 )
 
-global_log.info('Inicio de procesamiento de Nielsen Migracion', ignore=False)
+global_log.info('Inicio de procesamiento de Nielsen Beliv', ignore=False)
 
 # COMMAND ----------
 
@@ -87,7 +87,7 @@ except Exception as e:
 # COMMAND ----------
 
 # Diccionarios de renombres
-dict_nielsen_migracion={
+dict_nielsen_beliv = {
             # variantes de la columna "base"
             "base":["base",str],
             # variantes de la columna "brand"
@@ -347,7 +347,7 @@ for base in bases:
             load_path=settings.BELIV_PATH_FILES+base+date_code[0]+"/"+base.lower().replace("/","_")+date_code[1]+"_"+df["year_month"].unique()[0]
             df.drop(columns=["year_month"], errors='ignore', inplace=True)
 
-            df = rename_dataframe_columns(df, dict_nielsen_migracion)
+            df = rename_dataframe_columns(df, dict_nielsen_beliv)
 
             print(" |-> Carga de datos a:\n",load_path)
             azConnection.upload_dataframe(df,load_path,settings.PROCESADOS_CONTAINER_NAME)
@@ -360,4 +360,4 @@ for base in bases:
 
 # COMMAND ----------
 
-global_log.info('Fin de procesamiento de Nielsen Migracion', ignore=False)
+global_log.info('Fin de procesamiento de Nielsen Beliv', ignore=False)

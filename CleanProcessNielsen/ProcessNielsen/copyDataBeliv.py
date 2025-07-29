@@ -60,8 +60,8 @@ settings = Settings()
 
 # Instancia del GlobalLog para los logs del procedimiento
 global_log = GlobalLog(
-    filename="Copia Nielsen Migracion",
-    fuente="Copia Nielsen Migracion",
+    filename="Copia Nielsen Beliv",
+    fuente="Copia Nielsen Beliv",
     dl_connection=settings.DLBELIVDATA_CONNECTION,
     log_container=settings.LOG_CONTAINER,
     log_file=settings.LOG_FILE,
@@ -69,7 +69,7 @@ global_log = GlobalLog(
     origen="zona-crudos",
 )
 
-global_log.info('Inicio de copia de archivos de Nielsen Migracion', ignore=False)
+global_log.info('Inicio de copia de archivos de Nielsen Beliv', ignore=False)
 
 # COMMAND ----------
 
@@ -179,4 +179,4 @@ for blob_name in files_txt:
 
 # COMMAND ----------
 
-global_log.info('Fin de copia de archivos de Nielsen Migracion', ignore=False)
+global_log.info('Fin de copia de archivos de Nielsen Beliv', ignore=False)
