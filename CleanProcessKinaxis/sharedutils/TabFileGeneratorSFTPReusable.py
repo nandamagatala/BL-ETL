@@ -215,11 +215,17 @@ class SFTPUploader:
                 self.sftp.mkdir(current_path)
                 print(f"[INFO] Created directory: {current_path}")
 
+
+
     def _convert_df_to_tsv(self, df) -> str:
-        return "\n".join(
-            ["\t".join(df.columns)] +
-            ["\t".join([str(cell) for cell in row]) for row in df.collect()]
-        )
+        def safe_str(cell):
+            if cell is None:
+                return ""
+            return str(cell)
+
+        header = "\t".join(df.columns)
+        rows = ["\t".join([safe_str(cell) for cell in row]) for row in df.collect()]
+        return "\n".join([header] + rows)
 
     def _remote_path_exists(self, path: str) -> bool:
         try:
