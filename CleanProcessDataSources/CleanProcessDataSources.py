@@ -13,6 +13,7 @@ branch = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-BRANCH")
 
 # Instalación de librerías necesarias
 %pip install pandas
+%pip install fsspec
 %pip install openpyxl
 %pip install azure-storage-blob
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
@@ -21,24 +22,23 @@ branch = dbutils.secrets.get(scope=ENV_MODE, key="LIBRARY-TOOLS-BRANCH")
 
 # Librerías necesarias para el procedimiento
 import os
-import warnings
-import openpyxl
-import pandas as pd
-from io import BytesIO
-from openpyxl import load_workbook
+from datetime import datetime, timedelta
+
+# COMMAND ----------
+
+# Librerías de Azure necesarias para el procedimiento
 from azure.storage.blob import BlobServiceClient
+
+# COMMAND ----------
+
+# Funciones de Spark necesarias para el procedimiento
+from pyspark.sql.functions import to_date, lit, upper, col
 
 # COMMAND ----------
 
 # Módulos necesarios para el procedimiento
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
-
-# COMMAND ----------
-
-# Desactivar warnings e impresión de datasets máximos de pandas
-warnings.simplefilter("ignore")
-pd.set_option("display.max_columns", None)
 
 # COMMAND ----------
 
@@ -57,8 +57,8 @@ log_file = os.environ.get("LOG_FILE")
 
 # COMMAND ----------
 
-# Path a la información extraída por la Azure Function
-base_path = "creado_interno/fuentes_de_datos_oficiales/lista_fuentes_oficiales/"
+# Path a la información extraída por la Logic App
+base_path = "creado_interno/fuentes_oficiales/"
 
 # COMMAND ----------
 
@@ -81,16 +81,17 @@ global_log.info("Inicio del procesamiento de Data Sources", ignore=False)
 # COMMAND ----------
 
 # Conexión a procesados para cargar a procesados
-try:
-    azure_connection = AzureConnection(dl_connection)
-    azure_connection.connect()
-except Exception as e:
-    global_log.error(msg=f"Error intentando conectar con Azure: {e}", optExcInfo=True)
+azure_connection = AzureConnection(dl_connection)
+azure_connection.connect()
 
 # COMMAND ----------
 
 # Días y archivos obtenidos de la zona de crudos
 days = 1
+
+# COMMAND ----------
+
+# Archivos a obtener
 files = azure_connection.blobs_from(
     dias=days,
     container=in_container,
@@ -105,74 +106,88 @@ dataset_path = files[-1]
 
 # COMMAND ----------
 
-# Descarga del dataframe desde el blob
-df = azure_connection.download_file_to_dataframe(in_container, dataset_path)
+# Cálculo de la fecha de reporte inicial
+split_dataset_path = dataset_path.split("/")
+report_date_listed = split_dataset_path[-4:-1]
+report_date = "-".join(report_date_listed)
 
 # COMMAND ----------
 
-# Diccionario para renombrar las columnas obtenidas
-column_rename_dict = {
-    "Dueño": "owner",
-    "Proyecto": "project",
-    "Fuente": "source",
-    "Contacto Técnico": "technical_contact",
-    "Dueño Funcional": "functional_owner",
-    "Responsable Visto Bueno": "approval_responsible",
-    "Jerarquía Base de Datos": "database_hierarchy",
-    "Tabla Catalog DB": "catalog_table_db",
-    "Vista": "view",
-    "Periodicidad Actualización": "update_frequency",
-    "Tipo de Carga": "load_type",
-    "Hora Ejecución": "execution_time",
-    "Día Ejecución": "execution_day",
-    "Fecha Disponibilizacion": "availability_date",
-    "Documentación Cierre": "closing_documentation",
-    "Comentario": "comment",
-    "Fuentes Crudas": "raw_sources",
-    "PMO 2022": "pmo_2022",
-    "PMO 2023": "pmo_2023",
-    "PMO 2024": "pmo_2024",
-    "DataHome": "datahome",
-    "Notas": "notes",
-    "Descripción": "description",
+# Resta de un día para obtener la verdadera fecha de reporte
+report_date = datetime.strptime(report_date, "%Y-%m-%d")
+report_date = report_date - timedelta(days=1)
+report_date = report_date.strftime("%Y-%m-%d")
+
+# COMMAND ----------
+
+# Descarga del dataframe desde el blob
+df = azure_connection.download_file_to_dataframe(in_container, dataset_path, sheet_name="TotalBeliv")
+
+# COMMAND ----------
+
+# Instancia del dataframe en Spark para su limpieza y procesamiento
+df = spark.createDataFrame(df)
+
+# COMMAND ----------
+
+# Diccionario de renombramiento
+rename_dict = {
+    "DataArea": "data_area",
+    "Area": "area",
+    "Fuente Funcional": "functional_source",
+    "Fuente Cruda": "raw_source",
+    "TAB Cruda": "raw_tab",
+    "Fuente transformación": "transformation_source",
+    "Flag fuente bruta": "raw_source_flag",
+    "Activa Beliv": "active_beliv",
+    "Inactiva": "inactive",
+    "Dependecia flujo Apex": "apex_flow_dependency",
+    "Obsoleta": "obsolete",
+    "Tipo de Fuente": "source_type",
+    "FLAG GOBERNADO": "governed_flag",
+    "Contacto Tecnico": "technical_contact",
+    "Contacto Funcional": "functional_contact",
+    "Comment": "comment",
+    "URL FLUJO": "url_flow",
+    "Recomendacion": "recommendation",
+    "Dashboard/Modelo": "dashboard_or_model",
 }
 
 # COMMAND ----------
 
-# Renombrado de las columnas
-df = df.rename(columns=column_rename_dict)
+# Renombrar columnas
+for old_name, new_name in rename_dict.items():
+    df = df.withColumnRenamed(old_name, new_name)
 
 # COMMAND ----------
 
-# Lista de columnas a conservar del dataframe original
-columns_to_conserve = [
-    "owner",
-    "project",
-    "source",
+# Columnas a pasar a mayúsculas
+columns_to_upper = [
+    "data_area",
+    "area",
+    "functional_source",
+    "raw_tab",
+    "source_type",
     "technical_contact",
-    "functional_owner",
-    "database_hierarchy",
-    "catalog_table_db",
-    "view",
-    "update_frequency",
-    "load_type",
-    "execution_time",
-    "execution_day",
-    "closing_documentation",
-    "raw_sources",
-    "description"
+    "functional_contact",
+    "recommendation",
 ]
 
 # COMMAND ----------
 
-# Selección de columnas a conservar
-df = df[columns_to_conserve]
+# Ciclo para pasar a mayúsculas
+for column_to_upper in columns_to_upper:
+    df = df.withColumn(column_to_upper, upper(col(column_to_upper)))
 
 # COMMAND ----------
 
-# Limpieza de valores nulos que puedan estar en formato de string
-for null_value in ["nan", "null", "N/A", "None"]:
-    df = df.replace("nan", None)
+# Creación de la columna de fecha de reporte
+df = df.withColumn("report_date", to_date(lit(report_date), "yyyy-MM-dd"))
+
+# COMMAND ----------
+
+# Transformación a pandas para subir el dataframe a zona de procesados
+df = df.toPandas()
 
 # COMMAND ----------
 
