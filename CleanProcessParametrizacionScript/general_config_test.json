@@ -1,0 +1,69 @@
+{
+  "codigos_canjeados_tesalia": {
+      "in_container":"zona-crudos",
+      "in_path":"tesalia/codigo_canjeado/",
+      "in_date": true,
+      "in_file_name":"",
+      "format":"csv",
+      "read_options":{
+        "delimiter":",",
+        "encoding": "UTF-8"
+      },
+      "rename_columns":[
+          ["id_cliente","client_code_external","string"],
+          ["id_cupon","cupon_code","string"],
+          ["id_transaccion","transaction_code","string"],
+          ["id_campania","campaign_code","string"],
+          ["fecha_acreditacion","report_date","date"],
+          ["fecha_redencion","redemption_date","date"],
+          ["hora_redencion","redemption_time","string"],
+          ["monto_codigo","amount_code","double"],
+          ["canal_redencion","redemption_channel","string"],
+          ["producto_redimido","redeemed_product","string"],
+          ["nombres","name","string"],
+          ["apellidos","last_name","string"],
+          ["nro_identificacion_enmascarado","masked_identification_number","string"],
+          ["celular","cellphone","bigint"],
+          ["email","email","string"],
+          ["localizacion","location","string"],
+          ["provincia","province","string"]       
+      ],
+      "new_columns": [
+        ["campaign_description", "Tesalia - Chimborazo"]
+      ],    
+      "select_columns": true,
+      "historical":false,  
+      "out_container":"zona-procesados",
+      "out_path":"tesalia/codigo_canjeado/",
+      "out_date":true,
+      "out_name":"chimborazo.parquet",
+      "required_columns":true,
+      "table":"beliv_prd.commercial.campaign",
+      "primary_columns":"id_transaccion",
+      "write_mode":"append"
+    },
+    "Ajuste_Stockout_CBC": {
+    "in_container":"zona-crudos",
+    "in_path":"creado_interno/stockout_cbc_monthly/",
+    "in_date": true,
+    "in_file_name":"Ajuste_Stockout_CBC.xlsx",
+    "format":"xlsx",
+    "sheet":"Hoja1",
+    "rename_columns":[
+      ["MATERIAL","sku_code","string"],
+      ["CANTIDAD_8_ONZAS","stockout_8onz","double"],
+      ["COD_CLIENTE", "client_code", "string"],
+      ["FECHA","report_date","date"]
+    ],
+    "select_columns": true,
+    "historical":false,  
+    "out_container":"zona-procesados",
+    "out_path":"creado_interno/stockout_cbc_monthly/",
+    "out_date":true,
+    "out_name":"ajuste_stockout_cbc.parquet",
+    "required_columns":true,
+    "table":"beliv_prd.commercial_private.stockout_cbc_monthly",
+    "primary_columns":"sku_code,client_code,report_date",
+    "write_mode":"overwrite"
+  }
+}
