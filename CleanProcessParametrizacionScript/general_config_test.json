@@ -1,29 +1,74 @@
 {
-"Usage_Report": {
-    "in_container":"zona-crudos",
-    "in_path":"creado_interno/usage_report/",
-    "in_date": true,
-    "in_file_name":"USAGE REPORT FABRIC.xlsx",
-    "format":"xlsx",
-    "sheet":"Export",
-    "rename_columns":[
-      ["Items[Item]","items","string"],
-      ["[Dynamic_M1_CU_Preview]","dynamic_m1_cu_preview","string"],
-      ["[Dynamic_M1_Duration_Preview]", "dynamic_m1_duration_preview", "string"],
-      ["[Dynamic_M1_Users_Preview]","dynamic_m1_users_preview","string"],
-      ["[MinBilling_type]","minbilling_type","string"],
-      ["[Dynamic_M1_Perf_Preview]","dynamic_m1_perf_preview","string"]
-    ],
-    "select_columns": true,
-    "historical":false,  
-    "out_container":"zona-procesados",
-    "out_path":"creado_interno/usage_report/",
-    "out_date":true,
-    "out_name":"usage_fabric.parquet",
-    "required_columns":true,
-    "table":"beliv_prd.utilities.usage_fabric",
-    "primary_columns":"items",
-    "write_mode":"append",
-    "pipeline_name": "HighBrewDispatchSales"
-  }
+  "dic_high_brew": {
+        "in_container": "zona-crudos",
+        "in_path": "creado_interno/usa/high_brew/",
+        "in_date": true,
+        "in_file_name": "dic_high_brew.xlsx",
+        "format": "xlsx",
+        "sheet": "client",
+        "rename_columns":[
+            ["client_code_internal", "client_code_internal", "int"],
+            ["client_description_hb", "client_description_hb", "string"],
+            ["client_description_financial", "client_description_financial", "string"]
+        ],
+        "select_columns": true,
+        "historical": false,
+        "out_container": "zona-procesados",
+        "out_path": "creado_interno/usa/high_brew/",
+        "out_date": true,
+        "out_name": "dic_high_brew.parquet",
+        "required_columns": true,
+        "table": "beliv_prd.catalogs_private.client_dic_high_brew",
+        "primary_columns": "sku_code_internal,sku_code_external",
+        "write_mode": "overwrite",
+        "pipeline_name": "ClientDictHighBrew",
+        "sql_scs": [
+            [
+                "Se crearon los siguientes registros: ",
+                "SELECT * FROM beliv_prd.catalogs_private.client_dic_high_brew LIMIT 10;"
+            ]
+        ],
+        "sql_err": [
+            [
+                "Se reporaron las siguientes inconsistencias: ",
+                "SELECT * FROM beliv_prd.catalogs_private.client_dic_high_brew LIMIT 5;"
+            ]
+        ]
+    },
+    "dic_big_easy": {
+        "in_container": "zona-crudos",
+        "in_path": "creado_interno/usa/big_easy/",
+        "in_date": true,
+        "in_file_name": "dic_big_easy.xlsx",
+        "format": "xlsx",
+        "sheet": "sku",
+        "rename_columns":[
+            ["sku_code_internal", "sku_code_internal", "string"],
+            ["sku_code_external", "sku_code_external", "string"],
+            ["sku_description", "sku_description", "string"]
+        ],
+        "select_columns": true,
+        "historical": false,
+        "out_container": "zona-procesados",
+        "out_path": "creado_interno/usa/big_easy/",
+        "out_date": true,
+        "out_name": "dic_big_easy.parquet",
+        "required_columns": true,
+        "table": "beliv_prd.catalogs_private.sku_dic_big_easy",
+        "primary_columns": "sku_code_internal,sku_code_external",
+        "write_mode": "overwrite",
+        "pipeline_name": "SKUDictBigEasy",
+        "sql_scs": [
+            [
+                "Se crearon los siguientes registros: ",
+                "SELECT * FROM beliv_prd.catalogs_private.sku_dic_big_easy LIMIT 10;"
+            ]
+        ],
+        "sql_err": [
+            [
+                "Se reporaron las siguientes inconsistencias: ",
+                "SELECT * FROM beliv_prd.catalogs_private.sku_dic_big_easy LIMIT 5;"
+            ]
+        ]
+    }
 }
