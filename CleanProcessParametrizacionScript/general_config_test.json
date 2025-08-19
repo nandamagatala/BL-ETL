@@ -1,74 +1,402 @@
 {
+  "DH Terceros": {
+    "v1": {
+      "in_container": "zona-crudos",
+      "in_path": "creado_interno/no_cbc/dh_terceros/",
+      "in_date": true,
+      "in_file_name": "DH Terceros.xlsx",
+      "format": "xlsx",
+      "sheet": "No CBC",
+      "rename_columns": [
+        ["Code", "client_code_custom", "string"],
+        ["Distributor", "distributor", "string"],
+        ["Date", "report_date", "date"],
+        ["Dias Habiles", "business_days", "integer"]
+      ],
+      "select_columns": true,
+      "historical": false,
+      "out_container": "zona-procesados",
+      "out_path": "creado_interno/no_cbc/dh_terceros/",
+      "out_date": true,
+      "out_name": "dh_terceros.parquet",
+      "required_columns": true,
+      "table": "beliv_prd.commercial_private.nocbc_dh_terceros",
+      "primary_columns": "external_customer_description,source_name",
+      "write_mode": "overwrite",
+      "pipeline_name": "DHTerceros"
+    }
+  },
+  "dlk-nocbc_mkt_font": {
+    "v1": {
+      "in_container": "zona-crudos",
+      "in_path": "creado_interno/no_cbc/mkt_found/",
+      "in_date": true,
+      "in_file_name": "dlk-nocbc_mkt_font.xlsx",
+      "format": "xlsx",
+      "sheet": "MKT Found",
+      "rename_columns": [
+        ["external_sku", "external_sku_code", "string"],
+        ["channel", "channel", "string"],
+        ["external_sku_description", "external_sku_description", "string"],
+        ["mkt found", "mkt_found", "double"]
+      ],
+      "select_columns": true,
+      "historical": false,
+      "out_container": "zona-procesados",
+      "out_path": "creado_interno/no_cbc/mkt_found/",
+      "out_date": true,
+      "out_name": "mkt_found.parquet",
+      "required_columns": true,
+      "table": "beliv_prd.commercial_private.nocbc_mkt_found",
+      "primary_columns": "external_sku_code",
+      "write_mode": "overwrite",
+      "pipeline_name": "MKTFound"
+    }
+  },
+  "Escenarios mercado NCBC": {
+    "v1": {
+      "in_container": "zona-crudos",
+      "in_path": "creado_interno/no_cbc/mercado/",
+      "in_date": true,
+      "in_file_name": "Escenarios mercado NCBC.xlsx",
+      "format": "xlsx",
+      "sheet": "Mercado",
+      "rename_columns": [
+        ["Sap-Cliente", "client_code_custom", "string"],
+        ["Sap_Code_ Material", "sku_code_custom", "string"],
+        ["Escenario", "scenario", "string"],
+        ["Año", "year", "integer"],
+        ["January", "january", "double"],
+        ["February", "february", "double"],
+        ["March", "march", "double"],
+        ["April", "april", "double"],
+        ["May", "may", "double"],
+        ["June", "june", "double"],
+        ["July", "july", "double"],
+        ["August", "august", "double"],
+        ["September", "september", "double"],
+        ["October", "october", "double"],
+        ["November", "november", "double"],
+        ["December", "december", "double"]
+      ],
+      "select_columns": true,
+      "historical": false,
+      "out_container": "zona-procesados",
+      "out_path": "creado_interno/no_cbc/mercado/",
+      "out_date": true,
+      "out_name": "mercado.parquet",
+      "required_columns": true,
+      "table": "beliv_prd.commercial_private.nocbc_sellout",
+      "primary_columns": "client_code_custom,sku_code_custom,year,scenario,january,february,march,april,may,june,july,august,september,october,november,december",
+      "write_mode": "append",
+      "pipeline_name": "EscenariosMercado"
+    }
+  },
+  "dlk-nocbc_fcst_refresco": {
+    "v1": {
+      "in_container": "zona-crudos",
+      "in_path": "creado_interno/no_cbc/fcst_refresco/",
+      "in_date": true,
+      "in_file_name": "dlk-nocbc_fcst_refresco.xlsx",
+      "format": "xlsx",
+      "sheet": "Data",
+      "rename_columns": [
+        ["SKU", "external_sku_code", "string"],
+        ["Segment", "segment", "string"],
+        ["Channel", "channel", "string"],
+        ["Demantra Account5", "demantra_account", "string"],
+        ["Year", "year", "integer"],
+        ["January", "january", "double"],
+        ["February", "february", "double"],
+        ["March", "march", "double"],
+        ["April", "april", "double"],
+        ["May", "may", "double"],
+        ["June", "june", "double"],
+        ["July", "july", "double"],
+        ["August", "august", "double"],
+        ["September", "september", "double"],
+        ["October", "october", "double"],
+        ["November", "november", "double"],
+        ["December", "december", "double"]
+      ],
+      "select_columns": true,
+      "new_columns": [
+        ["client_code_custom", "66385"],
+        ["scenario", "FCST_66385"]
+      ],
+      "historical": false,
+      "out_container": "zona-procesados",
+      "out_path": "creado_interno/no_cbc/fcst_refresco/",
+      "out_date": true,
+      "out_name": "fcst_refresco.parquet",
+      "required_columns": true,
+      "table": "beliv_prd.commercial_private.nocbc_fcst_refresco",
+      "primary_columns": "external_sku_code,year,segment,channel,demantra_account,january,february,march,april,may,june,july,august,september,october,november,december",
+      "write_mode": "append",
+      "pipeline_name": "FcstRefresco"
+    }
+  },
+  "Ajuste_Stockout_CBC": {
+    "v1": {
+      "in_container": "zona-crudos",
+      "in_path": "creado_interno/stockout_cbc_monthly/",
+      "in_date": true,
+      "in_file_name": "Ajuste_Stockout_CBC.xlsx",
+      "format": "xlsx",
+      "sheet": "Hoja1",
+      "rename_columns": [
+        ["MATERIAL", "sku_code", "string"],
+        ["CANTIDAD_8_ONZAS", "stockout_8onz", "double"],
+        ["COD_CLIENTE", "client_code", "string"],
+        ["FECHA", "report_date", "date"]
+      ],
+      "select_columns": true,
+      "historical": false,
+      "out_container": "zona-procesados",
+      "out_path": "creado_interno/stockout_cbc_monthly/",
+      "out_date": true,
+      "out_name": "ajuste_stockout_cbc.parquet",
+      "required_columns": true,
+      "table": "beliv_prd.commercial_private.stockout_cbc_monthly",
+      "primary_columns": "sku_code,client_code,report_date",
+      "write_mode": "overwrite",
+      "pipeline_name": "AjusteStockoutCBC"
+    }
+  },
+  "codigos_canjeados_tesalia": {
+    "v1": {
+      "in_container": "zona-crudos",
+      "in_path": "tesalia/codigo_canjeado/",
+      "in_date": true,
+      "in_file_name": "",
+      "format": "csv",
+      "read_options": {
+        "delimiter": ",",
+        "encoding": "UTF-8"
+      },
+      "rename_columns": [
+        ["id_cliente", "client_code_external", "string"],
+        ["id_cupon", "cupon_code", "string"],
+        ["id_transaccion", "transaction_code", "string"],
+        ["id_campania", "campaign_code", "string"],
+        ["fecha_acreditacion", "report_date", "date"],
+        ["fecha_redencion", "redemption_date", "date"],
+        ["hora_redencion", "redemption_time", "string"],
+        ["monto_codigo", "amount_code", "double"],
+        ["canal_redencion", "redemption_channel", "string"],
+        ["producto_redimido", "redeemed_product", "string"],
+        ["nombres", "name", "string"],
+        ["apellidos", "last_name", "string"],
+        ["nro_identificacion_enmascarado", "masked_identification_number", "string"],
+        ["celular", "cellphone", "bigint"],
+        ["email", "email", "string"],
+        ["localizacion", "location", "string"],
+        ["provincia", "province", "string"]
+      ],
+      "new_columns": [
+        ["campaign_description", "Tesalia - Chimborazo"]
+      ],
+      "select_columns": true,
+      "historical": false,
+      "out_container": "zona-procesados",
+      "out_path": "tesalia/codigo_canjeado/",
+      "out_date": true,
+      "out_name": "chimborazo.parquet",
+      "required_columns": true,
+      "table": "beliv_prd.commercial.campaign",
+      "primary_columns": "id_transaccion",
+      "write_mode": "append",
+      "pipeline_name": "CommercialTesaliaChimborazo"
+    }
+  },
+  "USAGE REPORT FABRIC": {
+    "v1": {
+      "in_container": "zona-crudos",
+      "in_path": "creado_interno/usage_report/",
+      "in_date": true,
+      "in_file_name": "USAGE REPORT FABRIC.xlsx",
+      "format": "xlsx",
+      "sheet": "Export",
+      "rename_columns": [
+        ["Items[Item]", "items", "string"],
+        ["[Dynamic_M1_CU_Preview]", "dynamic_m1_cu_preview", "string"],
+        ["[Dynamic_M1_Duration_Preview]", "dynamic_m1_duration_preview", "string"],
+        ["[Dynamic_M1_Users_Preview]", "dynamic_m1_users_preview", "string"],
+        ["[MinBilling_type]", "minbilling_type", "string"],
+        ["[Dynamic_M1_Perf_Preview]", "dynamic_m1_perf_preview", "string"]
+      ],
+      "select_columns": true,
+      "historical": false,
+      "out_container": "zona-procesados",
+      "out_path": "creado_interno/usage_report/",
+      "out_date": true,
+      "out_name": "usage_fabric.parquet",
+      "required_columns": true,
+      "table": "beliv_prd.utilities.usage_fabric",
+      "primary_columns": "items",
+      "write_mode": "append",
+      "pipeline_name": "UsageReport"
+    }
+  },
   "dic_high_brew": {
-        "in_container": "zona-crudos",
-        "in_path": "creado_interno/usa/high_brew/",
-        "in_date": true,
-        "in_file_name": "dic_high_brew.xlsx",
-        "format": "xlsx",
-        "sheet": "client",
-        "rename_columns":[
-            ["client_code_internal", "client_code_internal", "int"],
-            ["client_description_hb", "client_description_hb", "string"],
-            ["client_description_financial", "client_description_financial", "string"]
-        ],
-        "select_columns": true,
-        "historical": false,
-        "out_container": "zona-procesados",
-        "out_path": "creado_interno/usa/high_brew/",
-        "out_date": true,
-        "out_name": "dic_high_brew.parquet",
-        "required_columns": true,
-        "table": "beliv_prd.catalogs_private.client_dic_high_brew",
-        "primary_columns": "sku_code_internal,sku_code_external",
-        "write_mode": "overwrite",
-        "pipeline_name": "ClientDictHighBrew",
-        "sql_scs": [
-            [
-                "Se crearon los siguientes registros: ",
-                "SELECT * FROM beliv_prd.catalogs_private.client_dic_high_brew LIMIT 10;"
-            ]
-        ],
-        "sql_err": [
-            [
-                "Se reporaron las siguientes inconsistencias: ",
-                "SELECT * FROM beliv_prd.catalogs_private.client_dic_high_brew LIMIT 5;"
-            ]
+    "v1": {
+      "in_container": "zona-crudos",
+      "in_path": "creado_interno/usa/high_brew/",
+      "in_date": true,
+      "in_file_name": "dic_high_brew.xlsx",
+      "format": "xlsx",
+      "sheet": "client",
+      "rename_columns": [
+        ["client_code_internal", "client_code_internal", "int"],
+        ["client_description_hb", "client_description_hb", "string"],
+        ["client_description_financial", "client_description_financial", "string"]
+      ],
+      "select_columns": true,
+      "historical": false,
+      "out_container": "zona-procesados",
+      "out_path": "creado_interno/usa/high_brew/",
+      "out_date": true,
+      "out_name": "dic_high_brew.parquet",
+      "required_columns": true,
+      "table": "beliv_prd.catalogs_private.client_dic_high_brew",
+      "primary_columns": "sku_code_internal,sku_code_external",
+      "write_mode": "overwrite",
+      "pipeline_name": "ClientDictHighBrew",
+      "sql_scs": [
+        [
+          "Se crearon los siguientes registros: ",
+          "SELECT * FROM beliv_prd.catalogs_private.client_dic_high_brew LIMIT 10;"
         ]
-    },
-    "dic_big_easy": {
-        "in_container": "zona-crudos",
-        "in_path": "creado_interno/usa/big_easy/",
-        "in_date": true,
-        "in_file_name": "dic_big_easy.xlsx",
-        "format": "xlsx",
-        "sheet": "sku",
-        "rename_columns":[
-            ["sku_code_internal", "sku_code_internal", "string"],
-            ["sku_code_external", "sku_code_external", "string"],
-            ["sku_description", "sku_description", "string"]
-        ],
-        "select_columns": true,
-        "historical": false,
-        "out_container": "zona-procesados",
-        "out_path": "creado_interno/usa/big_easy/",
-        "out_date": true,
-        "out_name": "dic_big_easy.parquet",
-        "required_columns": true,
-        "table": "beliv_prd.catalogs_private.sku_dic_big_easy",
-        "primary_columns": "sku_code_internal,sku_code_external",
-        "write_mode": "overwrite",
-        "pipeline_name": "SKUDictBigEasy",
-        "sql_scs": [
-            [
-                "Se crearon los siguientes registros: ",
-                "SELECT * FROM beliv_prd.catalogs_private.sku_dic_big_easy LIMIT 10;"
-            ]
-        ],
-        "sql_err": [
-            [
-                "Se reporaron las siguientes inconsistencias: ",
-                "SELECT * FROM beliv_prd.catalogs_private.sku_dic_big_easy LIMIT 5;"
-            ]
+      ],
+      "sql_err": [
+        [
+          "Se reporaron las siguientes inconsistencias: ",
+          "SELECT * FROM beliv_prd.catalogs_private.client_dic_high_brew LIMIT 5;"
         ]
+      ]
+    }
+  },
+  "dic_big_easy": {
+    "v1": {
+      "in_container": "zona-crudos",
+      "in_path": "creado_interno/usa/big_easy/",
+      "in_date": true,
+      "in_file_name": "dic_big_easy.xlsx",
+      "format": "xlsx",
+      "sheet": "sku",
+      "rename_columns": [
+        ["sku_code_internal", "sku_code_internal", "string"],
+        ["sku_code_external", "sku_code_external", "string"],
+        ["sku_description", "sku_description", "string"]
+      ],
+      "select_columns": true,
+      "historical": false,
+      "out_container": "zona-procesados",
+      "out_path": "creado_interno/usa/big_easy/",
+      "out_date": true,
+      "out_name": "dic_big_easy.parquet",
+      "required_columns": true,
+      "table": "beliv_prd.catalogs_private.sku_dic_big_easy",
+      "primary_columns": "sku_code_internal,sku_code_external",
+      "write_mode": "overwrite",
+      "pipeline_name": "SKUDictBigEasy",
+      "sql_scs": [
+        [
+          "Se crearon los siguientes registros: ",
+          "SELECT * FROM beliv_prd.catalogs_private.sku_dic_big_easy LIMIT 10;"
+        ]
+      ],
+      "sql_err": [
+        [
+          "Se reporaron las siguientes inconsistencias: ",
+          "SELECT * FROM beliv_prd.catalogs_private.sku_dic_big_easy LIMIT 5;"
+        ]
+      ]
+    }
+  },
+    "sku_concentrate": {
+        "sku_concentrate": {
+            "in_container": "zona-crudos",
+            "in_path": "creado_interno/vendor_sku_concentrate/",
+            "in_date": true,
+            "in_file_name": "sku_concentrates.xlsx",
+            "format": "xlsx",
+            "sheet": "Customer-Part",
+            "rename_columns":[
+                ["Name Producing Plant", "name_producing_plant","string"],
+                ["id_producing_plant", "id_producing_plant","string"],
+                ["sku_code", "sku_code","string"],
+                ["sku_description", "sku_description","string"]
+            ],
+            "select_columns": true,
+            "historical": false,
+            "out_container": "zona-procesados",
+            "out_path": "creado_interno/vendor_sku_concentrate/customer_part/",
+            "out_date": true,
+            "out_name": "vendor_sku_concentrate.parquet",
+            "required_columns": true,
+            "table": "beliv_prd.catalogs_private.vendor_sku_concentrate",
+            "primary_columns": "sku_code",
+            "write_mode": "overwrite",
+            "pipeline_name": "VendorSkuConcentrate",
+            "sql_scs": [
+                [
+                    "Se crearon los siguientes registros: ",
+                    "SELECT * FROM beliv_prd.catalogs_private.vendor_sku_concentrate LIMIT 10;"
+                ]
+            ],
+            "sql_err": [
+                [
+                    "Se reporaron las siguientes inconsistencias: ",
+                    "SELECT * FROM beliv_prd.catalogs_private.vendor_sku_concentrate LIMIT 5;"
+                ]
+            ]
+        },
+        "vendor": {
+            "in_container": "zona-crudos",
+            "in_path": "creado_interno/vendor_sku_concentrate/",
+            "in_date": true,
+            "in_file_name": "sku_concentrates.xlsx",
+            "format": "xlsx",
+            "sheet": "Part-Hierarchies",
+            "rename_columns":[
+                ["cliente", "client_code_custom","string"],
+                ["sku", "sku_code_custom","string"],
+                ["Descripción", "sku_description","string"],
+                ["type_value", "type_value","string"],
+                ["unit_of_measure", "unit_of_measure","string"],
+                ["category", "category","string"],
+                ["sub_category", "sub_category","string"],
+                ["brand", "brand","string"],
+                ["size", "size","string"],
+                ["container", "container","string"],
+                ["flavor", "flavor","string"],
+                ["category_cell", "category_cell","string"],
+                ["business_model", "business_model","string"]
+            ],
+            "select_columns": true,
+            "historical": false,
+            "out_container": "zona-procesados",
+            "out_path": "creado_interno/vendor_sku_concentrate/part_hierarchies/",
+            "out_date": true,
+            "out_name": "part_hierarchies.parquet",
+            "required_columns": true,
+            "table": "beliv_prd.catalogs_private.part_hierarchies_missing",
+            "primary_columns": "sku_code",
+            "write_mode": "overwrite",
+            "pipeline_name": "VendorSkuConcentrate",
+            "sql_scs": [
+                [
+                    "Se crearon los siguientes registros: ",
+                    "SELECT * FROM beliv_prd.catalogs_private.part_hierarchies_missing LIMIT 10;"
+                ]
+            ],
+            "sql_err": [
+                [
+                    "Se reporaron las siguientes inconsistencias: ",
+                    "SELECT * FROM beliv_prd.catalogs_private.part_hierarchies_missing LIMIT 5;"
+                ]
+            ]
+        }
     }
 }
