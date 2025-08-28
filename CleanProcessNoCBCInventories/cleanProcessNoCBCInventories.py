@@ -412,6 +412,8 @@ def limpieza_iberia(df_iberia):
     InventoryDate=InventoryDate.split("Days")[1].strip()[:10]
     InventoryDate=InventoryDate.split("/")[1]+"/"+InventoryDate.split("/")[0]+"/"+InventoryDate.split("/")[2]
     fileProduct=df_iberia.iloc[4,0].split(":")[2].split("\\")[0]
+    if ("modifiers" in df_iberia.iloc[6,0].lower()):
+        df_iberia=df_iberia.drop([6])
     InventoryDate=pd.to_datetime(InventoryDate)
     df_iberia=resetNameIndex(df_iberia)
     #####################
