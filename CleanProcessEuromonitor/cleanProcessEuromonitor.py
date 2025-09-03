@@ -16,6 +16,7 @@ import pandas as pd
 import numpy as np
 import warnings
 import os
+import re
 # Variables
 from azureconnection import AzureConnection
 from librarytools import GlobalLog
@@ -48,8 +49,8 @@ class Settings():
     LOG_CONTAINER = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
     LOG_FILE      = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
     # EUROMONITOR KEYS
-    euromonitor="euromonitor/rpa/"
-    euromonitor_output="macroeconomics/euromonitor/rpa/"
+    euromonitor="euromonitor/new/"
+    euromonitor_output="macroeconomics/euromonitor/"
 
 settings = Settings()
 
@@ -93,64 +94,6 @@ except Exception as e:
 
 # COMMAND ----------
 
-def resetNameIndex(df):
-    dfc=df.copy(deep=True)
-    dfc2=pd.DataFrame([])
-    for i in range(dfc.shape[1]):
-        dfc2[i]=dfc.iloc[:,i]
-    dfc2.reset_index(drop=True,inplace=True)
-    dfc2.fillna(pd.NA,inplace=True)
-    return dfc2
-
-def buscarFila(busca,df,columna):
-    for i in range(df.shape[0]):
-        if (str(df[columna][i]).strip()==busca):
-            IY=i
-            break
-        else:
-            IY=-1
-    return IY
-
-def buscarTablaNormal(iX,iY,df):
-    dfc=df.copy(deep=True)
-    for i in range(iY,dfc.shape[0]):
-        if(not pd.isnull(dfc[iX][i])):
-            indiceIY=i
-            break
-    for i in range(indiceIY,dfc.shape[0]):
-        if(pd.isnull(dfc[iX][i])):
-            indiceFY=i-1
-            break
-        else:
-            indiceFY=i
-    for i in range(iX,dfc.shape[1]):
-        if(dfc[i][indiceIY]==0):
-            indiceFX=i
-            break
-        else:
-            indiceFX=i
-    dfTerminado=dfc.loc[indiceIY:indiceFY,iX:indiceFX]
-    dfTerminado.rename(columns=dfTerminado.iloc[0],inplace=True)
-    dfTerminado=dfTerminado[1:]
-    if (0 in dfTerminado.columns):
-        dfTerminado.drop(0,inplace=True,axis=1)
-    dfTerminado.reset_index(drop=True,inplace=True)
-    return dfTerminado
-
-def convertirATabla(df,encabezados,ListaAgregar,dfTabla):
-    dfTerminado = pd.DataFrame()
-    for i in range(len(encabezados)):
-        dfA = pd.DataFrame([])
-        for k in range(dfTabla.shape[1]):
-            dfA['C'+str(k)]=dfTabla[k]
-        dfA['nombre']=encabezados[i]
-        for j in range(ListaAgregar.shape[0]):
-            dfA['e'+str(j)]=ListaAgregar[i][j]
-        dfA['valor']=df[encabezados[i]]
-        dfTerminado = pd.concat([dfTerminado,dfA])
-    dfTerminado.reset_index(drop=True,inplace=True)
-    return dfTerminado
-
 diccionarioEuromoitor = {"categorydata":["CategoryData", str],
                          "geography":["Country", str],
                          "category":["Indicator", str],
@@ -165,60 +108,171 @@ diccionarioEuromoitor = {"categorydata":["CategoryData", str],
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ### Función principal
-
-# COMMAND ----------
-
-def main(df_entrada):
-    df_entrada=resetNameIndex(df_entrada)
-    ################################################################################################################
-    IY=buscarFila('Geography',df_entrada,0)
-    dataType=str(df_entrada.iloc[IY-1,0]).split('|')[1].strip()
-    tableData=buscarTablaNormal(0,IY,df_entrada)
-    tableData.insert(0,'CategoryData',dataType)
-    currentConstantColumn=tableData.columns.get_loc('Current Constant')
-    ################################################################################################################
-    # Transformaciones
-    nombres=tableData.iloc[:,:currentConstantColumn+1]
-    valores=tableData.iloc[:,currentConstantColumn+1:]
-    columnas=list(tableData.iloc[:,currentConstantColumn+1:])
-    tabla_pivote=convertirATabla(valores,columnas,pd.DataFrame([]),resetNameIndex(nombres))
-    columnNames=nombres.columns
-    for i in range(len(columnNames)):
-        name=tabla_pivote.columns[i]
-        tabla_pivote.rename(columns={name:columnNames[i]},inplace=True)
-    tabla_pivote = rename_dataframe_columns(tabla_pivote, diccionarioEuromoitor)
-    # convertir year a int
-    tabla_pivote["year"] = tabla_pivote["year"].astype(float)
-    tabla_pivote["year"] = tabla_pivote["year"].astype(int)
-    if "CurrencyConversion" not in tabla_pivote.columns:
-        tabla_pivote.insert(currentConstantColumn,'CurrencyConversion',np.nan)
-        tabla_pivote["CurrencyConversion"]=tabla_pivote["CurrencyConversion"].astype(str)
-    for i in tabla_pivote.columns:
-        if tabla_pivote[i].dtype==object:
-            tabla_pivote[i].replace('-',pd.NA,inplace=True)
-            tabla_pivote[i].fillna(pd.NA,inplace=True)
-    tabla_pivote['Value'].fillna(0,inplace=True)
-    tabla_pivote["Date"]=pd.to_datetime(tabla_pivote["year"], format='%Y')
-    return tabla_pivote
+# MAGIC ## Función principal
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC # Automatización
+# MAGIC ### Automatización
 
 # COMMAND ----------
 
-Dias=7
-lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.euromonitor,extension='xls')
+# MAGIC %md
+# MAGIC ### Economies
+
+# COMMAND ----------
+
+Dias = 30
+lista_economies = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.euromonitor+"economies/",extension='csv')
+print(lista_economies)
+
+# COMMAND ----------
+
+Dias = 30
+lista_consumers = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.euromonitor+"consumers/",extension='csv')
+print(lista_consumers)
+
+# COMMAND ----------
+
+lista = lista_economies + lista_consumers
+
+# COMMAND ----------
+
+rename_economies = {
+    "subcategory" : ["kpi",str],
+    "category"  : ["subcategory",str],
+    "file_type" : ["category",str],
+    "country" : ["country",str],
+    "unit_of_measure" : ["unit_of_measure",str],
+    "year" : ["year",int],
+    "value" : ["value",float]
+}
+
+columns_economies = ["category","subcategory","kpi","country","unit_of_measure","year","value"]
+
+# COMMAND ----------
+
+def pivoteo_df(df):
+    # Columnas a mantener
+    columns_to_keep = [
+        "region",
+        "country",
+        "industry",
+        "edition",
+        "category",
+        "subcategory",
+        "categoryid",
+        "lowest_level",
+        "hierarchy_level",
+        "data_type",
+        "global_brand_name",
+        "national_brand_owner",
+        "global_brand_owner",
+        "local_brand_name",
+        "current_constant",
+        "currency_conversion_1",
+        "unit_1",
+        "currency_conversion","unit",
+        "currency_conversion_pct",
+        "unit_pct",
+        "historic_period_growth_years",
+        "historic_cagr_pct",
+        "forecast_period_growth_years",
+        "forecast_cagr_pct",
+    ]
+    columns_to_keep = [col for col in columns_to_keep if col in df.columns]
+
+    # Columnas a pivotear son todas las que no están en columns_to_keep
+    all_columns = df.columns.tolist()
+    columns_to_pivot = [col for col in all_columns if col not in columns_to_keep]
+
+    print("___")
+    print(columns_to_pivot)
+    print("________________________________________________________________")
+    print(columns_to_keep)
+    print("___")
+
+    df_melted = df.melt(id_vars=columns_to_keep, value_vars=columns_to_pivot,var_name='metric', value_name='value')
+
+    # crear una columna nombrada como unidad de medida basada en una condición de la columna metric donde si contiene un valor de esta lista ["_pct","unit_1_","rank_"] nombrarla como ["porcentaje", "unidad", "ranking"]
+    df_melted['type'] = df_melted['metric'].apply(
+        lambda x: 'porcentaje' if '_pct' in x else 
+                  'actual' if 'unit_1_' in x else
+                  'ranking' if 'rank_' in x else
+                  'otro'
+    )
+    # Remplazar los valores de la lista ["_pct","unit_1_","rank_"] por texto vacio en la columna metric
+    df_melted['metric'] = df_melted['metric'].str.replace('_pct', '', regex=False)
+    df_melted['metric'] = df_melted['metric'].str.replace('unit_1_', '', regex=False)
+    df_melted['metric'] = df_melted['metric'].str.replace('rank_', '', regex=False)
+    # nombrar la columna metric como year y convertirla a tipo int
+    df_melted['year'] = df_melted['metric'].astype(int)
+
+    ########################################################################################
+    ########################################################################################
+
+    # Crear una columa nombrada como unit_of_measure basada en una condición de la columna type y las columas unit_1 y unit_pct
+    # Si el type es unidad, la columna unit_of_measure será unit_1
+    # Si el type es porcentaje, la columna unit_of_measure será unit_pct
+    # en otro caso dejarla como vacía
+    df_melted['unit_of_measure'] = df_melted.apply(
+        lambda row: row['actual'] if row['type'] == 'actual' else
+                    row['unit_pct'] if row['type'] == 'porcentaje' else
+                    '', axis=1
+    )
+
+    # Si la columna unit existe, dejarla en "unit_of_measure" en caso contrario dejarla vacía
+    if 'unit' in df_melted.columns:
+        df_melted['unit_of_measure'] = df_melted.apply(
+            lambda row: row['unit'] if row['unit'] else row['unit_of_measure'], axis=1
+        )
+
+    # Eliminar las columnas unit_1 y unit_pct
+    df_melted = df_melted.drop(columns=['unit','unit_1', 'unit_pct','metric'], errors='ignore')
+
+    return df_melted
 
 # COMMAND ----------
 
 for file in lista:
+    # if ""
     print('_________   ' + file+ '   __________')
-    lecture = main(azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file))
+    file_type = str(file.split(".")[0]).split(" ")[-1]
+    print(file_type)
+    df = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+    df.columns = df.columns.str.lower().str.replace(' ', '_').str.replace(r'\(\%\)', 'pct').str.replace('/', '_')
+    df.columns = df.columns.str.replace('%', '_pct').str.replace('-', '')
+    df.columns = df.columns.str.replace('__', '_')
+    df.columns = df.columns.str.strip()
+
+    # Eliminar las columnas edition,categoryid,lowest_level,historic_period_growth_years
+    df = df.drop(columns=['edition', 'categoryid', 'lowest_level',
+                          'historic_period_growth_years', 'forecast_period_growth_years'], errors='ignore')
+
+    df_melted = pivoteo_df(df)
+    # renombrar el currency_conversion_1 a currency_conversion si existe
+    if 'currency_conversion_1' in df_melted.columns:
+        df_melted = df_melted.rename(columns={'currency_conversion_1': 'currency_conversion'})
+    # Si la columna "global_brand_name" en minusculas tiene el valor "total", eliminar la fila
+    # df_melted = df_melted[df_melted['global_brand_name'].str.lower() != 'total']
+    # mantener las filas que tengan en la columna type los valores "unit" o "otro"
+    # df_melted = df_melted[df_melted['type'].str.lower().isin(['unit', 'otro'])]
+    # Eliminar las filas si tiene
+    df_melted["file_type"] = str(file_type.split("/")[2]).capitalize()
+
+    df_melted = rename_dataframe_columns(df_melted, rename_economies)
+    # filtar las columnas de columns_economies
+    df_melted = df_melted[columns_economies]
+    # display(df_melted)
+    print(settings.euromonitor)
+    print(file)
+    print(settings.euromonitor_output)
     change_name = str(file.split('.')[0]).replace(settings.euromonitor,settings.euromonitor_output)
-    azureConnection.upload_dataframe(lecture,change_name,settings.PROCESADOS_CONTAINER_NAME)
+    azureConnection.upload_dataframe(df_melted,change_name,settings.PROCESADOS_CONTAINER_NAME)
+
+# COMMAND ----------
+
+display(df_melted)
 
 # COMMAND ----------
 
