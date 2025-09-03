@@ -57,13 +57,8 @@ dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION'
 
 # COMMAND ----------
 
-# path = os.environ.get('BLOB_BASE_INVENTARIOS_OM')
-# file_name = os.environ.get('INVENTARIOS_OM_FILE_NAME')
-
-# COMMAND ----------
-
-path = "creado_interno/inventarios_om"
-file_name = "Transitos_"
+path = os.environ.get('BLOB_BASE_INVENTARIOS_OM')
+file_name = os.environ.get('INVENTARIOS_OM_FILE_NAME')
 
 # COMMAND ----------
 
