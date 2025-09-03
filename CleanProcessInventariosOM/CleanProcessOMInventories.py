@@ -31,6 +31,7 @@ columns_name ={
     "No. CUSTOMER": "client_code_custom",
     "SKU":"sku_code_custom",
     "Copacker": "copacker",
+    "id_producing_plant ": "id_producing_plant",
     "in Transit + almacenaje":"in_transit_storage",
     "ON ORDER W1":"on_order_wk1",
     "ON ORDER W2":"on_order_wk2",
@@ -152,15 +153,13 @@ class CleanProcess():
 
 # COMMAND ----------
 
-try:
-    
+try: 
     path = os.environ.get('BLOB_BASE_INVENTARIOS_OM')
     in_container = os.environ.get('CRUDOS_CONTAINER_NAME')
     out_container = os.environ.get('PROCESADOS_CONTAINER_NAME')
     first_file_name = os.environ.get('INVENTARIOS_OM_FILE_NAME')
     log_container = os.environ.get('LOG_CONTAINER')
     log_file = os.environ.get('LOG_FILE')
-    
     
     file_name = first_file_name
     dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
