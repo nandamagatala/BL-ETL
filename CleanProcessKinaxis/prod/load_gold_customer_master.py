@@ -94,7 +94,7 @@ GLOBALLOG = GlobalLog(filename=target_table,
 
 from pyspark.sql.types import StructType,StructField, StringType, IntegerType
 from pyspark.sql.functions import (
-    col, expr, lit, current_date, current_timestamp, year,
+    col, expr, lit, current_date, current_timestamp, year,trim, upper,
     sha2, concat_ws
 )
 
