@@ -161,8 +161,8 @@ def processData(file, path_file: str, name: str):
             df[col] = pd.to_numeric(df[col], errors='coerce')
 
         # Obtener mes de tránsitos y volverlo numérico
-        mes = re.search(r'Transitos_(\w+)\.xlsx', name).group(1)
-        current_year_month = f"{datetime.now().year}{str([k for k, v in meses.items() if v.lower() == mes.lower()][0]).zfill(2)}"
+        mes, año = re.search(r'Transitos_(\w+)_(\d{4})\.xlsx', name).groups()
+        current_year_month = f"{año}{str([k for k, v in meses.items() if v.lower() == mes.lower()][0]).zfill(2)}"
         df['month_of_order'] = int(current_year_month)
         df["copacker"] = df["copacker"].astype("string")
         df["id_producing_plant"] = df["id_producing_plant"].astype("string")
