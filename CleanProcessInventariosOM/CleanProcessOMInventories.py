@@ -66,7 +66,7 @@ columns_name ={
     "No. CUSTOMER": "client_code_original",
     "SKU":"sku_code_original",
     "Copacker": "copacker",
-    "id_producing_plant ": "id_producing_plant",
+    "id_producing_plant": "id_producing_plant",
     "in Transit + almacenaje":"in_transit_storage",
     "ON ORDER W1":"on_order_wk1",
     "ON ORDER W2":"on_order_wk2",
@@ -225,4 +225,3 @@ except Exception as e:
     send_email.addHTML(SendAutomatedEmail.Section.WARNINGS.value, body)
     send_email.sendEmail()
     log.error(f'Error en el Procesamiento Sharepoint Inventarios OM: {e}', ignore=False)
-
