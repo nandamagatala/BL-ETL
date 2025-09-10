@@ -1,0 +1,213 @@
+Nivel1,Nivel2,Nivel3,Nivel4,Nivel5,Nivel6,Nivel7,Nivel8,Nivel9,level_description,level_num
+Industries,,,,,,,,,Industries,1
+Industries,Drinks,,,,,,,,Drinks,2
+Industries,Drinks,Alcoholic Drinks,,,,,,,Alcoholic Drinks,3
+Industries,Drinks,Alcoholic Drinks,Beer,,,,,,Beer,4
+Industries,Drinks,Alcoholic Drinks,Beer,Dark Beer,,,,,Dark Beer,5
+Industries,Drinks,Alcoholic Drinks,Beer,Dark Beer,Ale,,,,Ale,6
+Industries,Drinks,Alcoholic Drinks,Beer,Dark Beer,Sorghum,,,,Sorghum,6
+Industries,Drinks,Alcoholic Drinks,Beer,Dark Beer,Weissbier/Weizen/Wheat Beer,,,,Weissbier/Weizen/Wheat Beer,6
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,,,,,Lager,5
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Flavoured/Mixed Lager,,,,Flavoured/Mixed Lager,6
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,,,,Standard Lager,6
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,Premium Lager,,,Premium Lager,7
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,Premium Lager,Domestic Premium Lager,,Domestic Premium Lager,8
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,Premium Lager,Imported Premium Lager,,Imported Premium Lager,8
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,Mid-Priced Lager,,,Mid-Priced Lager,7
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,Mid-Priced Lager,Domestic Mid-Priced Lager,,Domestic Mid-Priced Lager,8
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,Mid-Priced Lager,Imported Mid-Priced Lager,,Imported Mid-Priced Lager,8
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,Economy Lager,,,Economy Lager,7
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,Economy Lager,Domestic Economy Lager,,Domestic Economy Lager,8
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager,Economy Lager,Imported Economy Lager,,Imported Economy Lager,8
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager by Origin,,,,Standard Lager by Origin,6
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager by Origin,Domestic Lager,,,Domestic Lager,7
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager by Origin,Domestic Lager,Domestic Premium Lager - No Usado,,Domestic Premium Lager,
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager by Origin,Domestic Lager,Domestic Mid-Priced Lager - No Usado,,Domestic Mid-Priced Lager,
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager by Origin,Domestic Lager,Domestic Economy Lager - No Usado,,Domestic Economy Lager,
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager by Origin,Imported Lager,,,Imported Lager,7
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager by Origin,Imported Lager,Imported Premium Lager - No Usado,,Imported Premium Lager,
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager by Origin,Imported Lager,Imported Mid-Priced Lager - No Usado,,Imported Mid-Priced Lager,
+Industries,Drinks,Alcoholic Drinks,Beer,Lager,Standard Lager by Origin,Imported Lager,Imported Economy Lager - No Usado,,Imported Economy Lager,
+Industries,Drinks,Alcoholic Drinks,Beer,Non/Low Alcohol Beer,,,,,Non/Low Alcohol Beer,5
+Industries,Drinks,Alcoholic Drinks,Beer,Non/Low Alcohol Beer,Low Alcohol Beer,,,,Low Alcohol Beer,6
+Industries,Drinks,Alcoholic Drinks,Beer,Non/Low Alcohol Beer,Non Alcoholic Beer,,,,Non Alcoholic Beer,6
+Industries,Drinks,Alcoholic Drinks,Beer,Stout,,,,,Stout,5
+Industries,Drinks,Alcoholic Drinks,Cider/Perry,,,,,,Cider/Perry,4
+Industries,Drinks,Alcoholic Drinks,Cider/Perry,Regular Cider/Perry,,,,,Regular Cider/Perry,5
+Industries,Drinks,Alcoholic Drinks,Cider/Perry,Non Alcoholic Cider/Perry,,,,,Non Alcoholic Cider/Perry,5
+Industries,Drinks,Alcoholic Drinks,RTDs,,,,,,RTDs,4
+Industries,Drinks,Alcoholic Drinks,RTDs,Malt-based RTDs,,,,,Malt-based RTDs,5
+Industries,Drinks,Alcoholic Drinks,RTDs,Spirit-based RTDs,,,,,Spirit-based RTDs,5
+Industries,Drinks,Alcoholic Drinks,RTDs,Wine-based RTDs,,,,,Wine-based RTDs,5
+Industries,Drinks,Alcoholic Drinks,RTDs,Other RTDs,,,,,Other RTDs,5
+Industries,Drinks,Alcoholic Drinks,RTDs,Non Alcoholic RTDs,,,,,Non Alcoholic RTDs,5
+Industries,Drinks,Alcoholic Drinks,Spirits,,,,,,Spirits,4
+Industries,Drinks,Alcoholic Drinks,Spirits,Brandy and Cognac,,,,,Brandy and Cognac,5
+Industries,Drinks,Alcoholic Drinks,Spirits,Brandy and Cognac,Brandy,,,,Brandy,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Brandy and Cognac,Cognac,,,,Cognac,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Liqueurs,,,,,Liqueurs,5
+Industries,Drinks,Alcoholic Drinks,Spirits,Liqueurs,Bitters,,,,Bitters,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Liqueurs,Cream-based Liqueurs,,,,Cream-based Liqueurs,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Liqueurs,Other Liqueurs,,,,Other Liqueurs,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Non Alcoholic Spirits,,,,,Non Alcoholic Spirits,5
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,,,,,Rum,5
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,Dark Rum,,,,Dark Rum,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,Dark Rum,Prestige Dark Rum,,,Prestige Dark Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,Dark Rum,Ultra Premium Dark Rum,,,Ultra Premium Dark Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,Dark Rum,Super Premium Dark Rum,,,Super Premium Dark Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,Dark Rum,Premium Dark Rum,,,Premium Dark Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,Dark Rum,Standard Dark Rum,,,Standard Dark Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,Dark Rum,Economy Dark Rum,,,Economy Dark Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,White Rum,,,,White Rum,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,White Rum,Prestige White Rum,,,Prestige White Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,White Rum,Ultra Premium White Rum,,,Ultra Premium White Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,White Rum,Super Premium White Rum,,,Super Premium White Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,White Rum,Premium White Rum,,,Premium White Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,White Rum,Standard White Rum,,,Standard White Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Rum,White Rum,Economy White Rum,,,Economy White Rum,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Tequila (and Mezcal),,,,,Tequila (and Mezcal),5
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,,,,,Whiskies,5
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Bourbon/Other US Whiskey,,,,Bourbon/Other US Whiskey,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Canadian Whisky,,,,Canadian Whisky,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Irish Whiskey,,,,Irish Whiskey,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Japanese Whisky,,,,Japanese Whisky,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,,,,Scotch Whisky,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Blended Scotch Whisky,,,Blended Scotch Whisky,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Blended Scotch Whisky,Blended Malt Scotch Whisky,,Blended Malt Scotch Whisky,8
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Blended Scotch Whisky,Other Blended Scotch Whisky,,Other Blended Scotch Whisky,8
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Blended Scotch Whisky,Other Blended Scotch Whisky,Prestige Other Blended Scotch Whisky,Prestige Other Blended Scotch Whisky,9
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Blended Scotch Whisky,Other Blended Scotch Whisky,Ultra Premium Other Blended Scotch Whisky,Ultra Premium Other Blended Scotch Whisky,9
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Blended Scotch Whisky,Other Blended Scotch Whisky,Super Premium Other Blended Scotch Whisky,Super Premium Other Blended Scotch Whisky,9
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Blended Scotch Whisky,Other Blended Scotch Whisky,Premium Other Blended Scotch Whisky,Premium Other Blended Scotch Whisky,9
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Blended Scotch Whisky,Other Blended Scotch Whisky,Standard Other Blended Scotch Whisky,Standard Other Blended Scotch Whisky,9
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Blended Scotch Whisky,Other Blended Scotch Whisky,Economy Other Blended Scotch Whisky,Economy Other Blended Scotch Whisky,9
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Single Grain Scotch Whisky,,,Single Grain Scotch Whisky,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Scotch Whisky,Single Malt Scotch Whisky,,,Single Malt Scotch Whisky,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Whiskies,Other Whiskies,,,,Other Whiskies,6
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,,,,,White Spirits,5
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Gin,,,,Gin,6
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Gin,English Gin,,,English Gin,7
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Gin,English Gin,Prestige English Gin,,Prestige English Gin,8
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Gin,English Gin,Ultra Premium English Gin,,Ultra Premium English Gin,8
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Gin,English Gin,Super Premium English Gin,,Super Premium English Gin,8
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Gin,English Gin,Premium English Gin,,Premium English Gin,8
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Gin,English Gin,Standard English Gin,,Standard English Gin,8
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Gin,English Gin,Economy English Gin,,Economy English Gin,8
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Gin,Dutch Gin,,,Dutch Gin,7
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Vodka,,,,Vodka,6
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Vodka,Prestige Vodka,,,Prestige Vodka,7
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Vodka,Ultra Premium Vodka,,,Ultra Premium Vodka,7
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Vodka,Super Premium Vodka,,,Super Premium Vodka,7
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Vodka,Premium Vodka,,,Premium Vodka,7
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Vodka,Standard Vodka,,,Standard Vodka,7
+Industries,Drinks,Alcoholic Drinks,Spirits,White Spirits,Vodka,Economy Vodka,,,Economy Vodka,7
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,,,,,Other Spirits,5
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Aguardente/Aguardiente,,,,Aguardente/Aguardiente,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Aguardiente De Caña,,,,Aguardiente De Caña,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Aniseed-Flavoured Spirits,,,,Aniseed-Flavoured Spirits,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Cachaça,,,,Cachaça,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Charanda,,,,Charanda,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Destilados De Agave,,,,Destilados De Agave,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Guaro,,,,Guaro,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Pisco,,,,Pisco,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Shochu/Soju,,,,Shochu/Soju,6
+Industries,Drinks,Alcoholic Drinks,Spirits,Other Spirits,Other Distilled Beverages,,,,Other Distilled Beverages,6
+Industries,Drinks,Alcoholic Drinks,Wine,,,,,,Wine,4
+Industries,Drinks,Alcoholic Drinks,Wine,Fortified Wine and Vermouth,,,,,Fortified Wine and Vermouth,5
+Industries,Drinks,Alcoholic Drinks,Wine,Fortified Wine and Vermouth,Port,,,,Port,6
+Industries,Drinks,Alcoholic Drinks,Wine,Fortified Wine and Vermouth,Sherry,,,,Sherry,6
+Industries,Drinks,Alcoholic Drinks,Wine,Fortified Wine and Vermouth,Vermouth,,,,Vermouth,6
+Industries,Drinks,Alcoholic Drinks,Wine,Fortified Wine and Vermouth,Other Fortified Wine,,,,Other Fortified Wine,6
+Industries,Drinks,Alcoholic Drinks,Wine,Non-Grape Wine,,,,,Non-Grape Wine,5
+Industries,Drinks,Alcoholic Drinks,Wine,Non-Grape Wine,Fruit Wine,,,,Fruit Wine,6
+Industries,Drinks,Alcoholic Drinks,Wine,Non-Grape Wine,Sake,,,,Sake,6
+Industries,Drinks,Alcoholic Drinks,Wine,Sparkling Wine,,,,,Sparkling Wine,5
+Industries,Drinks,Alcoholic Drinks,Wine,Sparkling Wine,Champagne,,,,Champagne,6
+Industries,Drinks,Alcoholic Drinks,Wine,Sparkling Wine,Other Sparkling Wine,,,,Other Sparkling Wine,6
+Industries,Drinks,Alcoholic Drinks,Wine,Still Light Grape Wine,,,,,Still Light Grape Wine,5
+Industries,Drinks,Alcoholic Drinks,Wine,Still Light Grape Wine,Still Red Wine,,,,Still Red Wine,6
+Industries,Drinks,Alcoholic Drinks,Wine,Still Light Grape Wine,Still Rose Wine,,,,Still Rose Wine,6
+Industries,Drinks,Alcoholic Drinks,Wine,Still Light Grape Wine,Still White Wine,,,,Still White Wine,6
+Industries,Drinks,Alcoholic Drinks,Wine,Non Alcoholic Wine,,,,,Non Alcoholic Wine,5
+Industries,Drinks,Hot Drinks,,,,,,,Hot Drinks,3
+Industries,Drinks,Hot Drinks,Coffee,,,,,,Coffee,4
+Industries,Drinks,Hot Drinks,Coffee,Fresh Coffee,,,,,Fresh Coffee,5
+Industries,Drinks,Hot Drinks,Coffee,Fresh Coffee,Fresh Coffee Beans,,,,Fresh Coffee Beans,6
+Industries,Drinks,Hot Drinks,Coffee,Fresh Coffee,Fresh Ground Coffee,,,,Fresh Ground Coffee,6
+Industries,Drinks,Hot Drinks,Coffee,Fresh Coffee,Fresh Ground Coffee,Fresh Ground Coffee Pods,,,Fresh Ground Coffee Pods,7
+Industries,Drinks,Hot Drinks,Coffee,Fresh Coffee,Fresh Ground Coffee,Standard Fresh Ground Coffee,,,Standard Fresh Ground Coffee,7
+Industries,Drinks,Hot Drinks,Coffee,Instant Coffee,,,,,Instant Coffee,5
+Industries,Drinks,Hot Drinks,Coffee,Instant Coffee,Instant Standard Coffee,,,,Instant Standard Coffee,6
+Industries,Drinks,Hot Drinks,Coffee,Instant Coffee,Instant Coffee Mixes,,,,Instant Coffee Mixes,6
+Industries,Drinks,Hot Drinks,Tea,,,,,,Tea,4
+Industries,Drinks,Hot Drinks,Tea,Black Tea,,,,,Black Tea,5
+Industries,Drinks,Hot Drinks,Tea,Black Tea,Loose Black Tea,,,,Loose Black Tea,6
+Industries,Drinks,Hot Drinks,Tea,Black Tea,Tea Bags Black,,,,Tea Bags Black,6
+Industries,Drinks,Hot Drinks,Tea,Fruit/Herbal Tea,,,,,Fruit/Herbal Tea,5
+Industries,Drinks,Hot Drinks,Tea,Green Tea,,,,,Green Tea,5
+Industries,Drinks,Hot Drinks,Tea,Instant Tea,,,,,Instant Tea,5
+Industries,Drinks,Hot Drinks,Tea,Other Tea,,,,,Other Tea,5
+Industries,Drinks,Hot Drinks,Other Hot Drinks,,,,,,Other Hot Drinks,4
+Industries,Drinks,Hot Drinks,Other Hot Drinks,Flavoured Powder Drinks,,,,,Flavoured Powder Drinks,5
+Industries,Drinks,Hot Drinks,Other Hot Drinks,Flavoured Powder Drinks,Chocolate-based Flavoured Powder Drinks,,,,Chocolate-based Flavoured Powder Drinks,6
+Industries,Drinks,Hot Drinks,Other Hot Drinks,Flavoured Powder Drinks,Malt-based Hot Drinks,,,,Malt-based Hot Drinks,6
+Industries,Drinks,Hot Drinks,Other Hot Drinks,Flavoured Powder Drinks,Non-Chocolate-based Flavoured Powder Drinks,,,,Non-Chocolate-based Flavoured Powder Drinks,6
+Industries,Drinks,Hot Drinks,Other Hot Drinks,Other Plant-based Hot Drinks,,,,,Other Plant-based Hot Drinks,5
+Industries,Drinks,Soft Drinks,,,,,,,Soft Drinks,3
+Industries,Drinks,Soft Drinks,Bottled Water,,,,,,Bottled Water,4
+Industries,Drinks,Soft Drinks,Bottled Water,Carbonated Bottled Water,,,,,Carbonated Bottled Water,5
+Industries,Drinks,Soft Drinks,Bottled Water,Carbonated Bottled Water,Carbonated Natural Mineral Bottled Water,,,,Carbonated Natural Mineral Bottled Water,6
+Industries,Drinks,Soft Drinks,Bottled Water,Carbonated Bottled Water,Carbonated Spring Bottled Water,,,,Carbonated Spring Bottled Water,6
+Industries,Drinks,Soft Drinks,Bottled Water,Carbonated Bottled Water,Carbonated Purified Bottled Water,,,,Carbonated Purified Bottled Water,6
+Industries,Drinks,Soft Drinks,Bottled Water,Flavoured Bottled Water,,,,,Flavoured Bottled Water,5
+Industries,Drinks,Soft Drinks,Bottled Water,Flavoured Bottled Water,Still Flavoured Bottled Water,,,,Still Flavoured Bottled Water,6
+Industries,Drinks,Soft Drinks,Bottled Water,Flavoured Bottled Water,Sparkling Flavoured Bottled Water,,,,Sparkling Flavoured Bottled Water,6
+Industries,Drinks,Soft Drinks,Bottled Water,Functional Bottled Water,,,,,Functional Bottled Water,5
+Industries,Drinks,Soft Drinks,Bottled Water,Still Bottled Water,,,,,Still Bottled Water,5
+Industries,Drinks,Soft Drinks,Bottled Water,Still Bottled Water,Still Natural Mineral Bottled Water,,,,Still Natural Mineral Bottled Water,6
+Industries,Drinks,Soft Drinks,Bottled Water,Still Bottled Water,Still Spring Bottled Water,,,,Still Spring Bottled Water,6
+Industries,Drinks,Soft Drinks,Bottled Water,Still Bottled Water,Still Purified Bottled Water,,,,Still Purified Bottled Water,6
+Industries,Drinks,Soft Drinks,Carbonates,,,,,,Carbonates,4
+Industries,Drinks,Soft Drinks,Carbonates,Regular Carbonates,,,,,Regular Carbonates,5
+Industries,Drinks,Soft Drinks,Carbonates,Reduced Sugar Carbonates,,,,,Reduced Sugar Carbonates,5
+Industries,Drinks,Soft Drinks,Carbonates,Cola Carbonates,,,,,Cola Carbonates,5
+Industries,Drinks,Soft Drinks,Carbonates,Cola Carbonates,Regular Cola Carbonates,,,,Regular Cola Carbonates,6
+Industries,Drinks,Soft Drinks,Carbonates,Cola Carbonates,Reduced Sugar Cola Carbonates,,,,Reduced Sugar Cola Carbonates,6
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,,,,,Non-Cola Carbonates,5
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Regular Non-Cola Carbonates,,,,Regular Non-Cola Carbonates,6
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Reduced Sugar Non-Cola Carbonates,,,,Reduced Sugar Non-Cola Carbonates,6
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Lemonade/Lime,,,,Lemonade/Lime,6
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Lemonade/Lime,Regular Lemonade/Lime,,,Regular Lemonade/Lime,7
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Lemonade/Lime,Reduced Sugar Lemonade/Lime,,,Reduced Sugar Lemonade/Lime,7
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Tonic Water/Mixers/Other Bitters,,,,Tonic Water/Mixers/Other Bitters,6
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Tonic Water/Mixers/Other Bitters,Regular Tonic Water/Mixers/Other Bitters,,,Regular Tonic Water/Mixers/Other Bitters,7
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Tonic Water/Mixers/Other Bitters,Reduced Sugar Tonic Water/Mixers/Other Bitters,,,Reduced Sugar Tonic Water/Mixers/Other Bitters,7
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Orange Carbonates,,,,Orange Carbonates,6
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Orange Carbonates,Regular Orange Carbonates,,,Regular Orange Carbonates,7
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Orange Carbonates,Reduced Sugar Orange Carbonates,,,Reduced Sugar Orange Carbonates,7
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Other Non-Cola Carbonates,,,,Other Non-Cola Carbonates,6
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Other Non-Cola Carbonates,Regular Other Non-Cola Carbonates,,,Regular Other Non-Cola Carbonates,7
+Industries,Drinks,Soft Drinks,Carbonates,Non-Cola Carbonates,Other Non-Cola Carbonates,Reduced Sugar Other Non-Cola Carbonates,,,Reduced Sugar Other Non-Cola Carbonates,7
+Industries,Drinks,Soft Drinks,Concentrates,,,,,,Concentrates,4
+Industries,Drinks,Soft Drinks,Concentrates,Liquid Concentrates,,,,,Liquid Concentrates,5
+Industries,Drinks,Soft Drinks,Concentrates,Powder Concentrates,,,,,Powder Concentrates,5
+Industries,Drinks,Soft Drinks,Juice,,,,,,Juice,4
+Industries,Drinks,Soft Drinks,Juice,100% Juice,,,,,100% Juice,5
+Industries,Drinks,Soft Drinks,Juice,100% Juice,Not from Concentrate 100% Juice,,,,Not from Concentrate 100% Juice,6
+Industries,Drinks,Soft Drinks,Juice,100% Juice,Reconstituted 100% Juice,,,,Reconstituted 100% Juice,6
+Industries,Drinks,Soft Drinks,Juice,Coconut and Other Plant Waters,,,,,Coconut and Other Plant Waters,5
+Industries,Drinks,Soft Drinks,Juice,Juice Drinks (up to 24% Juice),,,,,Juice Drinks (up to 24% Juice),5
+Industries,Drinks,Soft Drinks,Juice,Nectars,,,,,Nectars,5
+Industries,Drinks,Soft Drinks,RTD Coffee,,,,,,RTD Coffee,4
+Industries,Drinks,Soft Drinks,RTD Tea,,,,,,RTD Tea,4
+Industries,Drinks,Soft Drinks,RTD Tea,Carbonated RTD Tea and Kombucha,,,,,Carbonated RTD Tea and Kombucha,5
+Industries,Drinks,Soft Drinks,RTD Tea,Still RTD Tea,,,,,Still RTD Tea,5
+Industries,Drinks,Soft Drinks,RTD Tea,Still RTD Tea,Regular Still RTD Tea,,,,Regular Still RTD Tea,6
+Industries,Drinks,Soft Drinks,RTD Tea,Still RTD Tea,Reduced Sugar Still RTD Tea,,,,Reduced Sugar Still RTD Tea,6
+Industries,Drinks,Soft Drinks,Energy Drinks,,,,,,Energy Drinks,4
+Industries,Drinks,Soft Drinks,Energy Drinks,Regular Energy Drinks,,,,,Regular Energy Drinks,5
+Industries,Drinks,Soft Drinks,Energy Drinks,Reduced Sugar Energy Drinks,,,,,Reduced Sugar Energy Drinks,5
+Industries,Drinks,Soft Drinks,Sports Drinks,,,,,,Sports Drinks,4
+Industries,Drinks,Soft Drinks,Sports Drinks,Regular Sports Drinks,,,,,Regular Sports Drinks,5
+Industries,Drinks,Soft Drinks,Sports Drinks,Reduced Sugar Sports Drinks,,,,,Reduced Sugar Sports Drinks,5
+Industries,Drinks,Soft Drinks,Asian Speciality Drinks,,,,,,Asian Speciality Drinks,4

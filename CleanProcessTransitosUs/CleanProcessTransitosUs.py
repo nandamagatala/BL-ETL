@@ -217,8 +217,6 @@ try:
             continue
         file = extractFileSharepoint(blob.name)
         processData(file, path_file, blob.name)
-
-
     log.info('Fin de Procesamiento Sharepoint Transitos Us', ignore=False)
 except Exception as e:
     body = f"Error en el Procesamiento Sharepoint Transitos Us: {e}"
