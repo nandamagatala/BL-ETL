@@ -57,8 +57,8 @@ dl_connection = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION'
 
 # COMMAND ----------
 
-path = "creado_interno/transitos_us"#os.environ.get('BLOB_BASE_TRANSITOS_US')
-file_name = "Transitos_"#os.environ.get('TRANSITOS_US_FILE_NAME')
+path_data = os.environ.get('BLOB_BASE_TRANSITOS_US')
+file_name = os.environ.get('FILE_NAME')
 
 # COMMAND ----------
 
@@ -192,7 +192,7 @@ def processData(file, path_file: str, name: str):
 
 # COMMAND ----------
 
-log = GlobalLog(f'{file_name}', 'Transitos Us', dl_connection, log_container, log_file, out_container, f'{in_container}/{path}')
+log = GlobalLog(f'{file_name}', 'Transitos Us', dl_connection, log_container, log_file, out_container, f'{in_container}/{path_data}')
 
 # COMMAND ----------
 
@@ -200,7 +200,7 @@ log.info('Inicio de Procesamiento Sharepoint Transitos Us', ignore=False)
 
 # COMMAND ----------
 
-path_file = f"{path}/{actual_date}/"
+path_file = f"{path_data}/{actual_date}/"
 print(path_file)
 
 # COMMAND ----------
