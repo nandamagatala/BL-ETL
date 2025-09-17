@@ -63,10 +63,10 @@ file_name = "Transitos_"#os.environ.get('TRANSITOS_US_FILE_NAME')
 # COMMAND ----------
 
 columns_name ={
-    "Client Code": "client_code_custom",
-    "Material":"sku_code_custom",
+    "Client Code": "client_code_original",
+    "Material":"sku_code_original",
     "Copacker": "copacker",
-    "id_producing_plant": "id_producing_plant",
+    # "id_producing_plant": "id_producing_plant",
     # "in Transit + almacenaje":"in_transit_storage",
     "Actual Sales W1":"actual_sales_wk1",
     "Actual Sales W2":"actual_sales_wk2",
@@ -128,12 +128,12 @@ meses = {
 # COMMAND ----------
 
 # Envío de correo
-send_email = SendAutomatedEmail(
-    dbutils.secrets.get(scope=env_mode, key='TENANT-ID-APPLICATION-KV')
-    ,dbutils.secrets.get(scope=env_mode, key='CLIENT-ID-APPLICATION-KV')
-    ,dbutils.secrets.get(scope=env_mode, key='CLIENT-SECRET-APPLICATION-KV')
-    ,"TransitosUs"
-    ,SendAutomatedEmail.Event.WARNING.value)
+# send_email = SendAutomatedEmail(
+#     dbutils.secrets.get(scope=env_mode, key='TENANT-ID-APPLICATION-KV')
+#     ,dbutils.secrets.get(scope=env_mode, key='CLIENT-ID-APPLICATION-KV')
+#     ,dbutils.secrets.get(scope=env_mode, key='CLIENT-SECRET-APPLICATION-KV')
+#     ,"TransitosUs"
+#     ,SendAutomatedEmail.Event.WARNING.value)
 
 # COMMAND ----------
 
@@ -148,7 +148,7 @@ def extractFileSharepoint(path_file):
 
 # COMMAND ----------
 
-def processData(self, path_file: str, name: str):
+def processData(file, path_file: str, name: str):
     # Leer el archivo Excel
     df = pd.read_excel(file, sheet_name="Sheet1", dtype=str)
     # Renombrar columnas
@@ -165,6 +165,8 @@ def processData(self, path_file: str, name: str):
     current_year_month = f"{año}{str([k for k, v in meses.items() if v.lower() == mes.lower()][0]).zfill(2)}"
     df['month_of_order'] = int(current_year_month)
     df["copacker"] = df["copacker"].astype("string")
+    # crear la columna id_producing_plant como null
+    df["id_producing_plant"] = None
     df["id_producing_plant"] = df["id_producing_plant"].astype("string")
 
     display(df)
@@ -220,6 +222,6 @@ try:
     log.info('Fin de Procesamiento Sharepoint Transitos Us', ignore=False)
 except Exception as e:
     body = f"Error en el Procesamiento Sharepoint Transitos Us: {e}"
-    send_email.addHTML(SendAutomatedEmail.Section.WARNINGS.value, body)
-    send_email.sendEmail()
+    # send_email.addHTML(SendAutomatedEmail.Section.WARNINGS.value, body)
+    # send_email.sendEmail()
     log.error(f'Error en el Procesamiento Sharepoint Transitos Us: {e}', ignore=False)
