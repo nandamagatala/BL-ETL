@@ -96,6 +96,8 @@ dict_nielsen_beliv = {
             # variantes de la columna "calorie_rating"
             "light/regular":["calorie_rating",str],
             "regular/light":["calorie_rating",str],
+            # variantes de la columna "bulk"
+            "aguas sin bulk":["bulk",str],
             # variantes de la columna "container"
             "envase":["container",str],
             "envase-1":["container",str],
@@ -145,8 +147,10 @@ dict_nielsen_beliv = {
             # variantes de la columna "size"
             "tamanos":["size",str],
             "tamano-29":["size",str],
+            "total tamanos":["size",str],
             "peso":["size",str], # versión para, beliv_ecuador/aguas
             # variantes de la columna "sub_brand"
+            "submarca-10":["sub_brand",str],
             "submarca":["sub_brand",str],
             # kpi
             "kpi":["kpi",str],
@@ -292,7 +296,7 @@ bases = [
     "EC/GASEOSAS/",
 ]
 
-Dias = 2
+Dias = 4
 
 # COMMAND ----------
 
@@ -327,7 +331,7 @@ for base in bases:
         # Recorrer las filas del dataframe conjunto
         for row_per in df_joinedData["period_id"].unique():
             start = time.time()
-            print(" |   ........................................................................................   |")
+            print(" |  ........................................................................................  |")
             print(" |-> Inicio de lectura de Mes:",row_per)
             df_joinedData_period = df_joinedData[df_joinedData['period_id'] == row_per].copy()
             df_joinedData = df_joinedData[df_joinedData['period_id'] != row_per].copy()

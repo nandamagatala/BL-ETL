@@ -28,12 +28,11 @@ class Settings():
     except:
         env_mode = "kvBelivDataProd"
     # STORAGE CLOUD
-    DLBELIVDATA_CONNECTION_SFTP = "DefaultEndpointsProtocol=https;AccountName=sftpcontaineraz;AccountKey=YGD8zAiYlxBejAWcoXtZMsu6Asvc7pm9s4JcunmPt4xYOec2OUDk5zGgyIPl4qNMuM+DT/uxjK54+AStB/3GMQ==;EndpointSuffix=core.windows.net"
+    DLBELIVDATA_CONNECTION_SFTP = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION-SFTP')
     # CONTENEDORES
-    SFTP_CONTAINER_NAME   = "nielsencbc"#os.environ.get('SFTP_CONTAINER_NAME')
+    SFTP_CONTAINER_NAME   = dbutils.secrets.get(scope=env_mode, key='SFTP-CONTAINER-NAME')
     # INSTANCIA DE DESARROLLO
     CATALOG = dbutils.secrets.get(scope=env_mode, key='CATALOG-DB')
-
 settings = Settings()
 
 # COMMAND ----------
