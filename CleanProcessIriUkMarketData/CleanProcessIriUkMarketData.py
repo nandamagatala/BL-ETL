@@ -94,7 +94,7 @@ except Exception as e:
 # COMMAND ----------
 
 # Días a revisar con la conexión
-days = 7
+days = 1
 
 # COMMAND ----------
 
@@ -108,14 +108,8 @@ paths = azure_connection.blobs_from(
 
 # COMMAND ----------
 
-# Obtención del path del último archivo leído
-if (len(paths) > 0):
-    file_path = paths[-1]
-
-# COMMAND ----------
-
 # Cálculo de la fecha del reporte
-report_date = "/".join(file_path.split("/")[-4:-1])
+report_date = "/".join(paths[-1].split("/")[-4:-1])
 
 # COMMAND ----------
 
@@ -250,10 +244,10 @@ def upper_dataframe_columns(df, columns_to_upper):
 # COMMAND ----------
 
 # Carga del archivo encontrado como dataframe de pandas
-if (len(paths) > 0):
+for file in paths:
 
     # Lectura del archivo desde el data lake
-    df = azure_connection.download_file_to_dataframe(container=in_container, path=file_path, sheet_name="ALL SKUS")
+    df = azure_connection.download_file_to_dataframe(container=in_container, path=file, sheet_name="ALL SKUS")
 
     # Limpieza del dataframe
     df = rename_dataframe_columns(df, column_mapping)
@@ -266,7 +260,7 @@ if (len(paths) > 0):
         df = df.replace(value, None)
 
     # Subida del archivo limpio y listo para la zona de procesados
-    azure_connection.upload_dataframe(df, file_path.split(".")[0], out_container)
+    azure_connection.upload_dataframe(df, file.split(".")[0], out_container)
 
 # COMMAND ----------
 
