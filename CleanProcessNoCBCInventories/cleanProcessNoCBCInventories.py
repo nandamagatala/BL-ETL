@@ -48,11 +48,11 @@ class Settings():
     DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
-    CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
-    PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
+    CRUDOS_CONTAINER_NAME     = dbutils.secrets.get(scope=env_mode, key='CRUDOS-CONTAINER-NAME')
+    PROCESADOS_CONTAINER_NAME = dbutils.secrets.get(scope=env_mode, key='PROCESADOS-CONTAINER-NAME')
     # LOG
-    LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
-    LOG_FILE      = os.environ.get('LOG_FILE')
+    LOG_CONTAINER = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
+    LOG_FILE      = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
     # RUTAS DISTRIBUIDORES
     DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
     DIRECCION_ALMACENAMIENTO_INV= "no_cbc/reporte_de_inventarios"
@@ -411,9 +411,17 @@ def limpieza_iberia(df_iberia):
     InventoryDate=df_iberia.columns.tolist()[0]
     InventoryDate=InventoryDate.split("Days")[1].strip()[:10]
     InventoryDate=InventoryDate.split("/")[1]+"/"+InventoryDate.split("/")[0]+"/"+InventoryDate.split("/")[2]
-    fileProduct=df_iberia.iloc[4,0].split(":")[2].split("\\")[0]
+    try:
+        fileProduct = df_iberia.iloc[4,0].split(":")[2].split("\\")[0]
+    except:
+        fileProduct = None
     if ("modifiers" in df_iberia.iloc[6,0].lower()):
         df_iberia=df_iberia.drop([6])
+    if ("modifiers" in df_iberia.iloc[7,0].lower()):
+        df_iberia=df_iberia.drop([7])
+    if ("created" in df_iberia.iloc[3,0].lower()):
+        df_iberia=df_iberia.drop([3])
+
     InventoryDate=pd.to_datetime(InventoryDate)
     df_iberia=resetNameIndex(df_iberia)
     #####################
