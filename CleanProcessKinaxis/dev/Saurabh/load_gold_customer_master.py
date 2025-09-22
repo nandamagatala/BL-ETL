@@ -94,7 +94,7 @@ GLOBALLOG = GlobalLog(filename=target_table,
 
 from pyspark.sql.types import StructType,StructField, StringType, IntegerType
 from pyspark.sql.functions import (
-    col, expr, lit, current_date, current_timestamp, year,
+    col, expr, lit, current_date, current_timestamp, year,trim, upper,
     sha2, concat_ws
 )
 
@@ -130,7 +130,7 @@ def Gold_reader(spark,table_name: str = None, task_execution_id:str =None,workfl
 def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =None):
     GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process of started', ignore=False)
     try:
-        df = df.filter(col("type") == "CUSTOMER")
+        df = df.filter(upper(trim(col("type"))) == "CUSTOMER")
         
         df =df.select(
             expr("CAST(site_value AS STRING)").alias("id"),
