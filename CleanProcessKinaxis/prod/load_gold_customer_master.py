@@ -130,7 +130,7 @@ def Gold_reader(spark,table_name: str = None, task_execution_id:str =None,workfl
 def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =None):
     GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process of started', ignore=False)
     try:
-        df = df.filter(upper(trim(col("type"))) != "PRODUCTIONPLANT")
+        df = df.filter(upper(trim(col("type"))) == "CUSTOMER")
         
         df =df.select(
             expr("CAST(site_value AS STRING)").alias("id"),
