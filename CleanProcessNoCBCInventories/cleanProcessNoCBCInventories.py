@@ -551,15 +551,20 @@ def limpieza_kasim_historico(df_kasim,filename):
     return df_kasim
 
 def limpieza_refresco(df_refresco, filename, fechaPath):
-    fecha = "/".join(filename.split('/')[-4:-1])
-    try:
-        fecha=datetime.strptime(fecha,'%Y/%m/%d')
+    
+    patron = r"\b(\d{2})\.(\d{2})\.(\d{4})\b"
+    coincidencia = re.search(patron, filename)
+
+    if coincidencia:
+        dia, mes, año = coincidencia.groups()
+        fecha = datetime.strptime(f"{dia}.{mes}.{año}", "%d.%m.%Y")
         year = fecha.year
         fecha=fecha.strftime('%Y-%m-%d')
-    except:
+    else:
         print("Error al obtener la fecha se coloca la de hoy")
         fecha=datetime.now().strftime('%Y-%m-%d')
         year = datetime.now().year
+    
     df_refresco = df_refresco[['Material', 'Material Desc','On Hand Inventory']]
     df_refresco["report_date"]=fecha
     df_refresco["inventory_date"]=fecha
