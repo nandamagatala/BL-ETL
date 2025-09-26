@@ -115,7 +115,7 @@ report_date = "/".join(paths[-1].split("/")[-4:-1])
 
 # Mapeo de renombre de las columnas del dataframe
 column_mapping = {
-    "time": ["period", str],
+    "time (dd-mm-aa)": ["period", str],
     "measure": ["measure", str],
     "product": ["sku_description", str],
     "market": ["market", str],
