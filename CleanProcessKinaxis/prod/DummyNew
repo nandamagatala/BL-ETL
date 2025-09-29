@@ -1,0 +1,11 @@
+New Folder
+load_bronze_schedule_receipt_requisition
+load_bronze_sku_producing_plant
+load_bronze_synaxis_cost_per_unit
+load_gold_bill_of_material -- Checked
+load_gold_calendar_date_dim
+load_gold_currency_conversion_actual
+load_gold_currency_conversion_forecast
+load_gold_customer_master
+load_gold_CustomerPrice -- -- checked -- need
+load_gold_historical_demand_actual-- checked, fix part 
