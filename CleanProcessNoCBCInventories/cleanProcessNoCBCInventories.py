@@ -64,6 +64,7 @@ class Settings():
     iberia              =f"{DIRECCION_ALMACENAMIENTO}/iberia/"
     kasim               =f"{DIRECCION_ALMACENAMIENTO_INV}/kasim/"
     corripio            =f"{DIRECCION_ALMACENAMIENTO_INV}/corripio/"
+    refresco            =f"{DIRECCION_ALMACENAMIENTO_INV}/refresco/"
 
 settings = Settings()
 
@@ -211,6 +212,19 @@ diccionario_corripio={
     'inventory_date' :['inventory_date','date'],        # inventory_date     # Exist
     'level'          :['level',str],                    # level              # Exist
     'year'           :['year',int],                     # year               # New
+}
+
+diccionario_refresco={
+    'report_date'       :['report_date','date'],           # report_date        # New
+    'distributor'       :['distributor',str],              # distributor        # New
+    'company'           :['company',str],                  # company            # New
+    'warehouse'         :['warehouse',str],                # warehouse          # New
+    'Material'          :['external_sku',str],             # sku                # Exist
+    'Material Desc'     :['external_sku_description',str], # sku_description    # Exist
+    'On Hand Inventory' :['cases',float],                  # inventory_cases    # Exist
+    'inventory_date'    :['inventory_date','date'],        # inventory_date     # New
+    'level'             :['level',str],                    # level              # New
+    'year'              :['year',int],                     # year               # New
 }
 
 # COMMAND ----------
@@ -536,6 +550,29 @@ def limpieza_kasim_historico(df_kasim,filename):
     df_kasim["year"]=df_kasim["Fecha"].dt.year
     return df_kasim
 
+def limpieza_refresco(df_refresco, filename, fechaPath):
+    
+    patron = r"\b(\d{2})\.(\d{2})\.(\d{4})\b"
+    coincidencia = re.search(patron, filename)
+
+    if coincidencia:
+        dia, mes, año = coincidencia.groups()
+        fecha = datetime.strptime(f"{dia}.{mes}.{año}", "%d.%m.%Y")
+        year = fecha.year
+        fecha=fecha.strftime('%Y-%m-%d')
+    else:
+        print("Error al obtener la fecha se coloca la de hoy")
+        fecha=datetime.now().strftime('%Y-%m-%d')
+        year = datetime.now().year
+    
+    df_refresco = df_refresco[['Material', 'Material Desc','On Hand Inventory']]
+    df_refresco["report_date"]=fecha
+    df_refresco["inventory_date"]=fecha
+    df_refresco["year"]=year
+    return df_refresco
+
+    
+
 # COMMAND ----------
 
 # MAGIC %md
@@ -607,6 +644,13 @@ class No_CBC:
                     file=self.agregar_columnas_especifico(file,'company','KASIM')
                     file=self.agregar_columnas_especifico(file,'warehouse','KASIM')
                     file=self.agregar_columnas_especifico(file,'level','TOTAL')
+                elif nombre_fuente=='refresco':
+                    file = limpieza_refresco(file,filename,pathDate)
+                    file=self.agregar_columnas_especifico(file,'distributor','REFRESCO')
+                    file=self.agregar_columnas_especifico(file,'company','REFRESCO')
+                    file=self.agregar_columnas_especifico(file,'warehouse','REFRESCO')
+                    file=self.agregar_columnas_especifico(file,'level','TOTAL')
+
                 for j in file.columns.to_list():
                     try:
                         new_name=diccionario_columnas[j][0]
@@ -679,6 +723,8 @@ def main(filename,df_entrada,fechaPath=None):
             diccionario = diccionario_kasim
     elif sourceOrigin == 'grupo_merica':
         diccionario=diccionario_merica
+    elif sourceOrigin == 'refresco':
+        diccionario=diccionario_refresco
 
     if flagDiccionary:
         limpieza=No_CBC()
@@ -863,6 +909,28 @@ for file in lista:
         #azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
     #except:
         #print("No se pudo leer la hoja Kasim")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Refresco
+
+# COMMAND ----------
+
+lista_xls = azureConnection.blobs_from(dias=Dias, container=settings.CRUDOS_CONTAINER_NAME, basePath=settings.refresco, extension='xls')
+lista_xlsx = azureConnection.blobs_from(dias=Dias, container=settings.CRUDOS_CONTAINER_NAME, basePath=settings.refresco, extension='xlsx')
+lista = lista_xls + lista_xlsx
+for file in lista:
+    print(file)
+    print('________   ' + file+'   ________')
+    df_nocbc = None
+    try:
+        fechaPath=pd.to_datetime(file.replace(settings.refresco,'')[:10])
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
+        df_nocbc = main(file,lecture,fechaPath)
+        azureConnection.upload_dataframe(df_nocbc,os.path.splitext(file)[0],settings.PROCESADOS_CONTAINER_NAME)
+    except:
+        print("No se pudo leer la hoja de refresco")
 
 # COMMAND ----------
 
