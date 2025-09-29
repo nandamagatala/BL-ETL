@@ -134,7 +134,7 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
         
         df =df.select(
             expr("CAST(site_value AS STRING)").alias("id"),
-            expr("concat(CAST(site_value AS STRING),'_', CAST(site_name AS STRING))").alias("sitevalue_name"),
+            expr("concat(CAST(site_name AS STRING),'_', CAST(site_value AS STRING))").alias("sitevalue_name"),
             col("site_name").alias("name"),
             col("cluster"),
             col("region_comercial"),
