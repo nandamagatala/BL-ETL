@@ -7,6 +7,7 @@ dbutils.widgets.text("sku_equivalence_matrix", "")
 dbutils.widgets.text("customer_table", "")
 dbutils.widgets.text("bom_table", "")
 dbutils.widgets.text("part_table", "")
+dbutils.widgets.text("site_table", "")
 dbutils.widgets.text("workflow_name", "")
 dbutils.widgets.text("task_name", "")
 dbutils.widgets.text("file_name", "")
@@ -23,6 +24,7 @@ sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 customer_table = dbutils.widgets.get("customer_table")
 bom_table = dbutils.widgets.get("bom_table")
 part_table = dbutils.widgets.get("part_table")
+site_table = dbutils.widgets.get("site_table")
 workflow_name = dbutils.widgets.get("workflow_name")
 task_name = dbutils.widgets.get("task_name")
 file_name = dbutils.widgets.get("file_name")
@@ -274,6 +276,7 @@ def Gold_transformer(
     customer_table: str = None,
     bom_table: str = None,
     part_table: str = None,
+    site_table: str = None,
     task_execution_id: str = None, 
     workflow_execution_id: str = None
 ):
@@ -285,6 +288,10 @@ def Gold_transformer(
         customer_df = spark.table(customer_table)
         bom_df = spark.table(bom_table)
         part_df = spark.table(part_table)
+        site_df = (
+        spark.table(site_table)
+        .filter(F.col("site_type") == "PRODUCTIONPLANT")
+        .select("value"))
 
  
         FG_df = (
@@ -362,13 +369,13 @@ def Gold_transformer(
         .withColumn("basekey", F.lit(None).cast("string"))
         .withColumn("partname", F.col("sku_code"))
         .withColumn("transferpartname", F.col("sku_code"))
-        .withColumn("partsite", F.concat_ws("_", F.col("client_code"), F.col("cust.site_name")))
+        .withColumn("partsite", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
         .filter(
             (F.col("partsite") == F.col("sitevalue_name")) &
             (F.col("partname") == F.col("part_partname"))
         )
-        .withColumn("suppliersite", F.concat_ws("_", F.col("id_producing_plant"), F.col("producing_plant")))
-        .withColumn("transfersite", F.concat_ws("_", F.col("id_producing_plant"), F.col("producing_plant")))
+        .withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
+        .withColumn("transfersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
         .withColumn("source_id", F.concat_ws("_", F.col("sku_code"), F.col("client_code")))
         .withColumn("supplier_id", F.col("id_producing_plant"))
         .withColumn("business_model", F.col("business_model"))
@@ -380,8 +387,7 @@ def Gold_transformer(
             "basekey", "partname", "transferpartname", "partsite", "suppliersite", "transfersite",
             "source_id", "supplier_id", "business_model", "type", "table",
             "execution_id", "workflow_execution_id"
-        )
-        )
+        ).join(site_df, F.col("partsite") == F.col("value"), "left_anti"))
 
 
         #==============================================================================================================#
@@ -502,9 +508,9 @@ def Gold_transformer(
         .withColumn("basekey", F.lit(None).cast("string"))
         .withColumn("partname", F.col("component"))
         .withColumn("transferpartname", F.col("component"))
-        .withColumn("partsite", F.concat_ws("_", F.col("transform.client_code"), F.col("cust.site_name")))
-        .withColumn("suppliersite", F.concat_ws("_", F.col("id_supplier"), F.col("approved_supplier")))   
-        .withColumn("transfersite", F.concat_ws("_", F.col("id_supplier"), F.col("approved_supplier")))
+        .withColumn("partsite", F.concat_ws("_", F.col("cust.site_name"), F.col("transform.client_code")))
+        .withColumn("suppliersite", F.concat_ws("_", F.col("approved_supplier"), F.col("id_supplier")))   
+        .withColumn("transfersite", F.concat_ws("_", F.col("approved_supplier"), F.col("id_supplier")))
         .withColumn("source_id", F.concat_ws("_", F.col("component"), F.col("transform.site_value")))
         .withColumn("supplier_id", F.col("id_supplier"))
         .withColumn("business_model", F.col("business_model"))
@@ -513,7 +519,7 @@ def Gold_transformer(
         .withColumn("execution_id", F.lit(task_execution_id))
         .withColumn("workflow_execution_id", F.lit(workflow_execution_id))
         .filter(
-            (F.concat_ws("_", F.col("transform.client_code"), F.col("cust.site_name")) == F.col("sitevalue_name")) &
+            (F.concat_ws("_", F.col("cust.site_name"), F.col("transform.client_code")) == F.col("sitevalue_name")) &
             (F.col("component") == F.col("part_partname"))
         )
         .select(
@@ -563,11 +569,11 @@ def Gold_transformer(
        .withColumn("basekey", F.lit(None).cast("string"))
        .withColumn("partname", F.col("sku_code"))
        .withColumn("transferpartname", F.col("sku_code"))
-       .withColumn("partsite", F.concat_ws("_", F.col("client_code"), F.col("cust.site_name")))
-       .withColumn("suppliersite", F.concat_ws("_", F.col("client_code"), F.col("cust.site_name")))
-       .withColumn("transfersite", F.concat_ws("_", F.col("client_code"), F.col("cust.site_name")))
+       .withColumn("partsite", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
+       .withColumn("suppliersite", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
+       .withColumn("transfersite", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
        .withColumn("source_id", F.concat_ws("_", F.col("sku_code"), F.col("client_code")))
-       .withColumn("supplier_id", F.concat_ws("_", F.col("client_code"), F.col("cust.site_name")))
+       .withColumn("supplier_id", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
        .withColumn("business_model", F.col("business_model"))
        .withColumn("type", F.lit("Transfer"))
        .withColumn("table", F.lit("Scen3").cast("string"))

@@ -2,6 +2,7 @@ New Folder
 load_bronze_schedule_receipt_requisition
 load_bronze_sku_producing_plant
 load_bronze_synaxis_cost_per_unit
+<<<<<<< Updated upstream
 load_gold_bill_of_material -- Checked
 load_gold_calendar_date_dim
 load_gold_currency_conversion_actual
@@ -9,3 +10,36 @@ load_gold_currency_conversion_forecast
 load_gold_customer_master
 load_gold_CustomerPrice -- -- checked -- need
 load_gold_historical_demand_actual-- checked, fix part 
+=======
+load_gold_bill_of_material -- done
+load_gold_calendar_date_dim
+load_gold_currency_conversion_actual
+load_gold_currency_conversion_forecast
+load_gold_customer_master -- done
+load_gold_CustomerPrice -- done
+load_gold_historical_demand_actual -- done
+load_gold_independent_demand_forecast-- done
+load_gold_onhand-- done
+load_gold_part_master --done -- Get checked from Nanda 
+load_gold_part_source
+load_gold_part_source_buy--done
+load_gold_part_source_make--done
+load_gold_part_source_transfer--done
+load_gold_part_supplier_mapping--done
+load_gold_part_uom_conversion--done --Checked
+load_gold_PartCustomer --done - check with Nanda on forcast
+load_gold_ScheduledReceiptRequisition --done
+load_gold_site_master--done
+load_gold_stockout--done
+load_gold_supplier--done
+load_gold_unit_of_measure
+load_silver_bill_of_material
+load_silver_calendar
+load_silver_id_pricing
+load_silver_initial_inventory
+load_silver_masterplan_procurement
+load_silver_schedule_receipt_requisition
+load_silver_sku_producing_plant
+load_silver_synaxis_cost_per_unit
+load_silver_work_holidays
+>>>>>>> Stashed changes
