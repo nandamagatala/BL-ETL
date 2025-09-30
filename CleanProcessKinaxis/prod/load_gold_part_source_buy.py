@@ -390,8 +390,8 @@ def Gold_transformer(
         result_df = transformed_df1.select(
             lit(None).cast("string").alias("basekey"),
             col("component").alias("partname"),
-            concat_ws("_", col("id_supplier"), col("approved_supplier")).alias("partsite"),#idsupplierclientcode
-            concat_ws("_", col("id_supplier"), col("approved_supplier")).alias("suppliersite"), #Beliv says this is right
+            concat_ws("_", col("approved_supplier"), col("id_supplier")).alias("partsite"),#idsupplierclientcode
+            concat_ws("_", col("approved_supplier"), col("id_supplier")).alias("suppliersite"), #Beliv says this is right
             concat_ws("_", col("component"), col("client_code")).alias("source_id"),
             col("id_supplier").alias("supplier_id"),
             col("umb").alias("supplier_uom"),

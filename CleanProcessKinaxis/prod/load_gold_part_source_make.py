@@ -394,9 +394,9 @@ def Gold_transformer(
             transformed_df1
             .withColumn("basekey", F.lit(None).cast("string"))
             .withColumn("partname", F.col("sku_code"))
-            .withColumn("partsite", F.concat_ws("_", F.col("id_producing_plant"), F.col("producing_plant")))
+            .withColumn("partsite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
             #.withColumn("suppliersite", F.concat_ws("_", F.col("client_code"), F.col("cust.site_name")))
-            .withColumn("suppliersite", F.concat_ws("_", F.col("id_producing_plant"), F.col("producing_plant")))#Should work
+            .withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))#Should work
             .withColumn("source_id", F.concat_ws("_", F.col("sku_code"), F.col("client_code")))
             .withColumn("supplier_id", F.col("id_producing_plant"))
             .withColumn("minimumqty", F.col("moq") * F.col("ratio"))

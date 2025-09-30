@@ -400,7 +400,7 @@ def Gold_transformer(
          # Step 6: Add identifiers
         enriched_df = (
          transformed_df1
-            .withColumn("site", F.concat_ws("_", F.col("client_code_custom"), F.col("site_name")))
+            .withColumn("site", F.concat_ws("_", F.col("site_name"), F.col("client_code_custom")))
             .filter(F.col("site") == F.col("site_value_name")) 
             .withColumn("new_type", F.lit("PO").cast("string"))
             .withColumn("line", F.lit(None).cast("string"))
