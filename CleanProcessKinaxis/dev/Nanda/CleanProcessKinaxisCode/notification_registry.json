@@ -1,5 +1,5 @@
 {
-  "job": "gold_customer_master",
+  "job": "gold_part_master",
   "recipients": {
     "error": ["kinaxis_consultor1@be-liv-externos.com"],
     "warning": ["kinaxis_consultor1@be-liv-externos.com"],
