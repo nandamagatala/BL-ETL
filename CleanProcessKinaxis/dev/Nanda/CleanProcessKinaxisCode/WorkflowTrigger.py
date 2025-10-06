@@ -1,8 +1,7 @@
-# %pip install azure-functions
-# %pip install databricks-sql-connector
-# %pip install dotenv
-
-# %restart_python
+%pip install azure-functions
+%pip install databricks-sql-connector
+%pip install dotenv
+%restart_python
 
 import os
 import json
@@ -288,29 +287,29 @@ if __name__ == "__main__":
     try:
         # ---------------- Configurable Parameters ----------------
         workflow_list = [
-            # "wf_bronze_schedule_receipt_requisition",
-            # "wf_bronze_sku_producing_plant",
-            # "wf_bronze_synaxis_cost_per_unit"
-            # "wf_silver_bill_of_material"
-            # "wf_silver_calendar"
-            # "wf_silver_id_pricing"
-            # "wf_silver_initial_inventory"
-            # "wf_silver_inventory_policy"
-            # "wf_silver_master_plan_procurement"
-            # "wf_silver_work_holidays"
-            # "wf_silver_schedule_receipt_requisition",
-            # "wf_silver_sku_producing_plant",
-            # "wf_silver_synaxis_cost_per_unit"
-            # "wf_gold_customer_master",
-            # "wf_gold_part_uom_conversion",
-            # "wf_gold_currency_conversion_actual",
-            # "wf_gold_currency_conversion_forecast",
-            # "wf_gold_calendar_date_dim",
-            # "wf_gold_unit_of_measure",
-            # "wf_gold_site_master",
-            # "wf_gold_part_master",
-            # "wf_gold_CustomerPrice",
-            # "wf_gold_partcustomer",
+            #"wf_bronze_schedule_receipt_requisition",
+            #"wf_bronze_sku_producing_plant",
+            #"wf_bronze_synaxis_cost_per_unit",
+            #"wf_silver_bill_of_material",
+            #"wf_silver_calendar",
+            #"wf_silver_id_pricing",
+            #"wf_silver_initial_inventory",
+            #"wf_silver_inventory_policy",
+            #"wf_silver_master_plan_procurement",
+            #"wf_silver_work_holidays",
+            #"wf_silver_schedule_receipt_requisition",
+            #"wf_silver_sku_producing_plant",
+            #"wf_silver_synaxis_cost_per_unit"
+            #"wf_gold_customer_master",
+            #"wf_gold_part_uom_conversion"
+            #"wf_gold_currency_conversion_actual",
+            #"wf_gold_currency_conversion_forecast",
+            #"wf_gold_calendar_date_dim",
+            #"wf_gold_unit_of_measure",
+            "wf_gold_site_master",
+            "wf_gold_part_master",
+            "wf_gold_CustomerPrice",
+            "wf_gold_partcustomer"
             # "wf_gold_historical_demand_actual",
             # "wf_gold_onhand",
             # "wf_gold_stockout"
@@ -324,7 +323,7 @@ if __name__ == "__main__":
             # "wf_gold_bill_of_material"
 
         ]
-        env = "dev"             # Configurable environment
+        env = "qa"             # Configurable environment
         wait_time = 120         # Seconds gap between workflow executions
 
         # ---------------- Build batch_json dynamically ----------------
