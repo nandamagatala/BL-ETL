@@ -265,7 +265,7 @@ class ETLPipeline:
 # )
 
 # ETLPipeline.logger.log_data_event(
-#                 event_code="ERR_1001",
+#                 event_code="ERR_2001",
 #                 task_execution_id= "20",
 #                 table_name="test",
 #                 column_name="*",

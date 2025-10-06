@@ -30,5 +30,25 @@
     "info_type": "Error",
     "error_type": "SFTP",
     "severity": "Medium"
+  },
+  "ERR_2001": {
+    "event_message": "Duplicates Error",
+    "info_type": "Error",
+    "error_type": "Load",
+    "severity": "High"
+  }
+  ,
+  "ERR_REFERENCE": {
+    "event_message": "Reference Error",
+    "info_type": "Error",
+    "error_type": "Transformation",
+    "severity": "High"
+  }
+  ,
+  "WARN_NULL_COST": {
+    "event_message": "Null Cost in Part table- Warning ",
+    "info_type": "Warning",
+    "error_type": "Transformation",
+    "severity": "High"
   }
 }
