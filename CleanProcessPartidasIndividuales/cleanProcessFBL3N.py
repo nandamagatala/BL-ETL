@@ -302,7 +302,7 @@ def cleanHtmlFile(lecture):
 # COMMAND ----------
 
 # Cantidad de días a buscar en el data lake de Azure
-dias = 35
+dias = 2
 
 # COMMAND ----------
 
