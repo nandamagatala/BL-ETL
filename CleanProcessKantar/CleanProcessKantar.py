@@ -357,7 +357,7 @@ def limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,path):
     # si las filas son diferentes a "sin respuesta" convertir a float
     ###########################################################################################################################################
     sheet_base['nombre']=sheet_base['nombre'].apply(lambda t: preguntas[t])
-    sheet_base.rename(columns={'C0':'respondentId','C1':'weight','C2':'respondentCode','nombre':'question','valor':'answer'},inplace=True)
+    sheet_base.rename(columns={'C0':'respondent_id','C1':'weight','C2':'respondent_code','nombre':'question','valor':'answer'},inplace=True)
 
     # remplazar con expresiones regulares cualquier numero con decimal a numero entero
     sheet_base['answer'].replace('\.0','',regex=True,inplace=True)
@@ -377,7 +377,7 @@ def limpieza_olas(sheet_base_o,sheet_dictionary,sheet_definition,path):
     if pais in paises:
         respuestas_ordenadas['country']=pais
         respuestas_ordenadas['ola_name']=ola
-    respuestas_ordenadas['respondentId']=respuestas_ordenadas['respondentId'].astype(int)
+    respuestas_ordenadas['respondent_id']=respuestas_ordenadas['respondent_id'].astype(int)
     respuestas_ordenadas['weight']=respuestas_ordenadas['weight'].astype(float)
     respuestas_ordenadas['answer']=respuestas_ordenadas['answer'].astype(float)
     respuestas_ordenadas['answer']=respuestas_ordenadas['answer'].astype(int)
@@ -443,7 +443,7 @@ for file in lista:
     df_ola['base']=df_ola['base'].apply(lambda t: '5. Base Argentina' if t in ['Argentina'] else t)
     df_ola['base']=df_ola['base'].apply(lambda t: '6. Base RD' if t in ['República Dominicana'] else t)
     # Crear columna ID_Respuesta como en Kpi Tracker
-    df_ola['id_answer']=df_ola['respondentId'].astype(str)+'_'+df_ola['ola_name'].str.title().str.strip()+'_'+df_ola['base'].str.strip()
+    df_ola['id_answer']=df_ola['respondent_id'].astype(str)+'_'+df_ola['ola_name'].str.title().str.strip()+'_'+df_ola['base'].str.strip()
     # Crear columna report_date
     df_ola['report_date']=np.nan
     df_ola.loc[df_ola['ola_name']=='ola1','report_date']='2021/03/01'
