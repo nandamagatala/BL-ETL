@@ -144,7 +144,7 @@ class ValidationUtils:
                         sample_payload = sample_list[0]
 
             error_message = f"Duplicate check failed: {dup_count} duplicate groups found on keys {key_columns} in {table_name}"
-            event_code = "ERR_2001"
+            event_code = "ERR_DUPLICATES"
 
             self._handle_failure(
                 df=df,
@@ -159,9 +159,9 @@ class ValidationUtils:
 
         self.globallog.info(f"[CHECK_DUPLICATES] Passed. No duplicates found on {key_columns} for {table_name}", ignore=False)
         return df
-    
-    
-    def check_reference(
+        
+        
+    def check_reference_and_fail(
         self,
         df: DataFrame,
         df_cols: list,
@@ -171,67 +171,74 @@ class ValidationUtils:
         workflow_execution_id: str,
         table_name: str
     ) -> DataFrame:
-        """
-        Validates that for every row in df, the tuple (df_cols) exists in ref_table (table_cols).
-        If any missing references, logs error + fails.
-        Returns df if all pass.
-        """
-        # Log start
-        self.globallog.info(
-            f"[CHECK_REFERENCE] Validating reference from df columns {df_cols} to table {ref_table_name} columns {table_cols} for {table_name}",
-            ignore=False
-        )
-
-        # Read the reference table
-        ref_df = self.spark.table(ref_table_name).select(*table_cols).distinct()
-
-        # Rename columns of ref_df to match df columns temporarily for join
-        # e.g., if df_cols = ["colA", "colB"] and table_cols = ["tA", "tB"]
-        rename_map = {}
-        for src, tgt in zip(table_cols, df_cols):
-            if src != tgt:
-                rename_map[src] = tgt
-
-        for src_col, tgt_col in rename_map.items():
-            ref_df = ref_df.withColumnRenamed(src_col, tgt_col)
-
-        # perform left-anti join: df rows that do NOT match in ref_df
-        mismatch_df = df.join(ref_df, on=df_cols, how="left_anti")
-
-        mismatch_count = mismatch_df.count()
-        self.globallog.info(f"[CHECK_REFERENCE] Mismatch count = {mismatch_count}", ignore=False)
-
-        if mismatch_count > 0:
-            # sample a record from mismatch
-            sample_payload = {}
-            sample_row = mismatch_df.limit(1).toPandas().to_dict(orient="records")
-            if sample_row:
-                sample_payload = sample_row[0]
-
-            event_code = "ERR_REFERENCE"
-            error_message = (
-                f"Reference check failed: {mismatch_count} rows in {table_name} have no matching values in reference table {ref_table_name} "
-                f"for columns mapping {list(zip(df_cols, table_cols))}"
+            """
+            Validates that for every row in df, the tuple (df_cols) exists in ref_table (table_cols).
+            If any missing references, logs error + fails.
+            Returns df if all pass.
+            """
+            # Log start
+            self.globallog.info(
+                f"[CHECK_REFERENCE] Validating reference from df columns {df_cols} to table {ref_table_name} columns {table_cols} for {table_name}",
+                ignore=False
             )
 
-            # Call failure handler with context
-            self._handle_failure(
-                df=df,
-                event_code=event_code,
-                error_message=error_message,
-                task_execution_id=task_execution_id,
-                workflow_execution_id=workflow_execution_id,
-                table_name=table_name,
-                column_names=df_cols,
-                record_payload=sample_payload
-            )
+            # Load reference table
+            ref_df = self.spark.table(ref_table_name).select(*table_cols).distinct()
 
-        # success case
-        self.globallog.info(
-            f"[CHECK_REFERENCE] All references valid for {table_name} against {ref_table_name}",
-            ignore=False
-        )
-        return df
+            # Rename ref_table columns to match df_cols
+            rename_map = {src: tgt for src, tgt in zip(table_cols, df_cols) if src != tgt}
+            for src_col, tgt_col in rename_map.items():
+                ref_df = ref_df.withColumnRenamed(src_col, tgt_col)
+
+            # --- Prefix columns to avoid ambiguity ---
+            df_prefixed = df.select([F.col(c).alias(f"df_{c}") for c in df.columns])
+            ref_prefixed = ref_df.select([F.col(c).alias(f"ref_{c}") for c in ref_df.columns])
+
+            # Case-insensitive join conditions
+            join_cond = [
+                F.lower(F.col(f"df_{c}")) == F.lower(F.col(f"ref_{c}")) for c in df_cols
+            ]
+
+            # Detect mismatches using left_anti join
+            mismatch_prefixed = df_prefixed.join(ref_prefixed, on=join_cond, how="left_anti")
+
+            # Map back to original df columns for sampling
+            mismatch_count = mismatch_prefixed.count()
+            self.globallog.info(f"[CHECK_REFERENCE] Mismatch count = {mismatch_count}", ignore=False)
+
+            if mismatch_count > 0:
+                # Sample record for logging
+                sample_payload = {}
+                sample_row = mismatch_prefixed.limit(1).toPandas().to_dict(orient="records")
+                if sample_row:
+                    # map prefixed keys back to original names
+                    sample_payload = {k.replace("df_", ""): v for k, v in sample_row[0].items()}
+
+                event_code = "ERR_REFERENCE"
+                error_message = (
+                    f"Reference check failed: {mismatch_count} rows in {table_name} have no matching values in reference table {ref_table_name} "
+                    f"for columns mapping {list(zip(df_cols, table_cols))}"
+                )
+
+                # Call failure handler
+                self._handle_failure(
+                    df=df,
+                    event_code=event_code,
+                    error_message=error_message,
+                    task_execution_id=task_execution_id,
+                    workflow_execution_id=workflow_execution_id,
+                    table_name=table_name,
+                    column_names=df_cols,
+                    record_payload=sample_payload
+                )
+
+            # Success case
+            self.globallog.info(
+                f"[CHECK_REFERENCE] All references valid for {table_name} against {ref_table_name}",
+                ignore=False
+            )
+            return df
+
     
     
     def validate_business_rule(
@@ -274,3 +281,233 @@ class ValidationUtils:
             self.globallog.info(f"[BUSINESS_RULE] Passed: {rule_name} on {table_name}", ignore=False)
 
         return df
+
+
+    def check_reference_and_filter(
+        self,
+        df: DataFrame,
+        df_cols: list,
+        ref_table_name: str,
+        table_cols: list,
+        task_execution_id: str,
+        workflow_execution_id: str,
+        table_name: str
+    ) -> DataFrame:
+        """
+        Case-insensitive reference validation:
+        - Validates that tuples in df (df_cols) exist in ref_table (table_cols)
+        - Logs a warning if missing
+        - Returns filtered df (only valid records)
+        - Avoids column ambiguity
+        """
+
+        self.globallog.info(
+            f"[CHECK_REFERENCE] Validating references between {table_name} ({df_cols}) "
+            f"and {ref_table_name} ({table_cols})", ignore=False
+        )
+
+        # Load and prepare reference table
+        ref_df = self.spark.table(ref_table_name).select(*table_cols).distinct()
+
+        # Rename ref_table columns to match df columns (for mapping)
+        rename_map = {src: tgt for src, tgt in zip(table_cols, df_cols) if src != tgt}
+        for src_col, tgt_col in rename_map.items():
+            ref_df = ref_df.withColumnRenamed(src_col, tgt_col)
+
+        # Prefix columns to avoid ambiguity
+        df_prefixed = df.select([F.col(c).alias(f"df_{c}") for c in df.columns])
+        ref_prefixed = ref_df.select([F.col(c).alias(f"ref_{c}") for c in ref_df.columns])
+
+        # Create normalized (lowercase) join condition for each key column
+        join_cond = [
+            F.lower(F.col(f"df_{c}")) == F.lower(F.col(f"ref_{c}")) for c in df_cols
+        ]
+
+        # Identify rows missing in reference (left_anti join)
+        mismatch_df = df_prefixed.join(ref_prefixed, on=join_cond, how="left_anti")
+        mismatch_count = mismatch_df.count()
+
+        if mismatch_count > 0:
+            total_count = df.count()
+
+            # Case-insensitive inner join (valid rows)
+            filtered_df = (
+                df_prefixed.join(ref_prefixed, on=join_cond, how="inner")
+                .select([F.col(f"df_{c}").alias(c) for c in df.columns])  # keep only df columns
+            )
+
+            filtered_count = filtered_df.count()
+
+            self.globallog.info(
+                f"[CHECK_REFERENCE][WARNING] {mismatch_count} of {total_count} rows in {table_name} "
+                f"did not match references in {ref_table_name}. Filtered DataFrame has {filtered_count} valid rows.",
+                ignore=False
+            )
+
+            # Log a sample mismatched record
+            sample_payload = {}
+            sample_row = mismatch_df.limit(1).toPandas().to_dict(orient="records")
+            if sample_row:
+                sample_payload = sample_row[0]
+
+            self.logger.log_data_event(
+                event_code="WARN_REFERENCE_MISMATCH",
+                task_execution_id=task_execution_id or "N/A",
+                table_name=table_name,
+                column_name=",".join(df_cols),
+                record_payload=sample_payload,
+                event_time=datetime.now(timezone.utc),
+                error_message=f"{mismatch_count} rows filtered due to missing reference in {ref_table_name}"
+            )
+
+            return filtered_df
+
+        # Success case
+        self.globallog.info(
+            f"[CHECK_REFERENCE] All {df.count()} rows in {table_name} "
+            f"have valid references in {ref_table_name}",
+            ignore=False
+        )
+        return df
+
+
+    def check_reference(
+        self,
+        df: DataFrame,
+        df_cols: list,
+        ref_table_name: str,
+        table_cols: list,
+        task_execution_id: str,
+        workflow_execution_id: str,
+        table_name: str,
+        report_type: str = "error",  # "error" or "warning"
+        filter_rows: bool = False    # True → filter mismatched rows, False → keep all
+    ) -> DataFrame:
+        """
+        Unified reference validation function (case-insensitive).
+
+        Parameters:
+            df: Spark DataFrame to validate
+            df_cols: list of columns from df to check references for
+            ref_table_name: name of reference table in Spark catalog
+            table_cols: list of corresponding columns in reference table
+            task_execution_id, workflow_execution_id: tracking IDs
+            table_name: name of the source table for logging
+            report_type: "error" (fail on mismatch) or "warning" (log & continue)
+            filter_rows: if True, filters out invalid rows when report_type="warning"
+
+        Behavior:
+            - Validates that (df_cols) tuples exist in reference table (table_cols)
+            - Case-insensitive join comparison
+            - Avoids column ambiguity via prefixes
+            - Supports three modes:
+                1. error → fail if mismatch
+                2. warning + filter_rows=True → warn and filter invalid rows
+                3. warning + filter_rows=False → warn and keep all rows
+        """
+
+        # Log start
+        self.globallog.info(
+            f"[CHECK_REFERENCE] Starting reference validation for {table_name} "
+            f"against {ref_table_name} | Mode={report_type}, Filter={filter_rows}",
+            ignore=False
+        )
+
+        # Load and prepare reference table
+        ref_df = self.spark.table(ref_table_name).select(*table_cols).distinct()
+
+        # Rename reference table columns to match df columns (for mapping)
+        rename_map = {src: tgt for src, tgt in zip(table_cols, df_cols) if src != tgt}
+        for src_col, tgt_col in rename_map.items():
+            ref_df = ref_df.withColumnRenamed(src_col, tgt_col)
+
+        # Prefix columns to avoid ambiguity
+        df_prefixed = df.select([F.col(c).alias(f"df_{c}") for c in df.columns])
+        ref_prefixed = ref_df.select([F.col(c).alias(f"ref_{c}") for c in ref_df.columns])
+
+        # Case-insensitive join condition
+        join_cond = [
+            F.lower(F.col(f"df_{c}")) == F.lower(F.col(f"ref_{c}")) for c in df_cols
+        ]
+
+        # Identify mismatched rows using left_anti join
+        mismatch_df = df_prefixed.join(ref_prefixed, on=join_cond, how="left_anti")
+        mismatch_count = mismatch_df.count()
+
+        if mismatch_count > 0:
+            total_count = df.count()
+            self.globallog.info(
+                f"[CHECK_REFERENCE] Found {mismatch_count}/{total_count} rows in {table_name} "
+                f"without matching reference in {ref_table_name}",
+                ignore=False
+            )
+
+            # Get sample mismatched record
+            sample_payload = {}
+            sample_row = mismatch_df.limit(1).toPandas().to_dict(orient="records")
+            if sample_row:
+                sample_payload = {k.replace("df_", ""): v for k, v in sample_row[0].items()}
+
+            # Prepare common error message
+            message = (
+                f"Reference mismatch (filter={'yes' if filter_rows else 'no'}): {mismatch_count}/{total_count} rows in {table_name}"
+                f"have no matching records in {ref_table_name} for mapping {list(zip(df_cols, table_cols))}."
+            )
+
+            # ====== MODE 1: ERROR - FAIL ======
+            if report_type.lower() == "error":
+                self._handle_failure(
+                    df=df,
+                    event_code="ERR_REFERENCE",
+                    error_message=message,
+                    task_execution_id=task_execution_id,
+                    workflow_execution_id=workflow_execution_id,
+                    table_name=table_name,
+                    column_names=df_cols,
+                    record_payload=sample_payload
+                )
+
+            # ====== MODE 2: WARNING ======
+            else:
+                self.logger.log_data_event(
+                    event_code="WARN_REFERENCE_MISMATCH",
+                    task_execution_id=task_execution_id or "N/A",
+                    table_name=table_name,
+                    column_name=",".join(df_cols),
+                    record_payload=sample_payload,
+                    event_time=datetime.now(timezone.utc),
+                    error_message=message
+                )
+
+                if filter_rows:
+                    # Return only valid rows (case-insensitive inner join)
+                    filtered_df = (
+                        df_prefixed.join(ref_prefixed, on=join_cond, how="inner")
+                        .select([F.col(f"df_{c}").alias(c) for c in df.columns])
+                    )
+
+                    filtered_count = filtered_df.count()
+                    self.globallog.info(
+                        f"[CHECK_REFERENCE][WARNING] Filtered out {mismatch_count} invalid rows. "
+                        f"Valid rows retained: {filtered_count}",
+                        ignore=False
+                    )
+                    return filtered_df
+
+                else:
+                    # Just warn and continue without filtering
+                    self.globallog.info(
+                        f"[CHECK_REFERENCE][WARNING] Proceeding without filtering. "
+                        f"{mismatch_count} rows may contain invalid references.",
+                        ignore=False
+                    )
+
+        else:
+            self.globallog.info(
+                f"[CHECK_REFERENCE] All {df.count()} rows in {table_name} are valid against {ref_table_name}",
+                ignore=False
+            )
+
+        return df
+
+

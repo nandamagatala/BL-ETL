@@ -51,4 +51,11 @@
     "error_type": "Transformation",
     "severity": "High"
   }
+    ,
+  "WARN_REFERENCE_MISMATCH": {
+    "event_message": "Reference Warning",
+    "info_type": "Warning",
+    "error_type": "Transformation",
+    "severity": "High"
+  }
 }
