@@ -99,6 +99,7 @@ dict_nielsen_cbc={
             "regular/light":["calorie_rating",str],
             "reg_light":["calorie_rating",str],
             # variantes de la columna "container"
+            "envase":["container",str],
             "empaque/envase":["container",str],
             "material del envase":["container",str],
             "total empaque":["container",str],
@@ -138,8 +139,12 @@ dict_nielsen_cbc={
             "peso":["size",str],
             "size":["size",str],
             "size 993":["size",str],
+            "tamano":["size",str],
+            "tamanos":["size",str],
             "total tamanos":["size",str],
             # variantes de la columna "sub_brand"
+            "submarca-10":["sub_brand",str],
+            "sub marca c":["sub_brand",str],
             "sub brand 2750":["sub_brand",str],
             "submarca":["sub_brand",str],
             ##############################################################################################################
@@ -159,7 +164,6 @@ dict_nielsen_cbc={
             "geographical_base":['geographical_base',str],
             "base":['base',str],
             "file_code":['file_code',str],
-
 }
 
 # Listado de columnas que se eliminarán
@@ -271,7 +275,6 @@ def cleaData(df_joinedData_period,base_path):
     if base_path == "SOFTDRINKS":
         df_joinedData_period.drop(columns=["SOFTDRINKS"], errors='ignore', inplace=True)
         df_joinedData_period.drop(columns=["SOFT DRINKS"], errors='ignore', inplace=True)
-
         df_joinedData_period['base'] = "soft_drinks"
 
 

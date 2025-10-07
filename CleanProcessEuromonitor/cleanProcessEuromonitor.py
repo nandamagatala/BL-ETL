@@ -99,7 +99,8 @@ except Exception as e:
 
 # COMMAND ----------
 
-rename_economies = {
+# Mapeo de columnas de datos para Economies & Industries
+rename_data = {
     "subcategory"    : ["kpi",str],
     "category"       : ["subcategory",str],
     "file_type"      : ["category",str],
