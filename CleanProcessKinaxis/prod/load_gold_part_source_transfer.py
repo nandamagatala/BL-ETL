@@ -54,6 +54,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 import sys
 sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
+from validation_utils import ValidationUtils
 import os
 
 # COMMAND ----------
@@ -103,6 +104,18 @@ GLOBALLOG = GlobalLog(filename=target_table,
                       log_file=settings.LOG_FILE,
                       zona='zona-procesados',
                       origen='zona-crudos')
+
+# COMMAND ----------
+
+# inside ETLPipeline transform/load stage
+validator = ValidationUtils(
+    spark=spark,
+    globallog=GLOBALLOG,
+    env_mode=settings.env_mode,
+    batch_execution_id=batch_execution_id,
+    workflow_name=workflow_name
+)
+
 
 # COMMAND ----------
 
@@ -617,6 +630,17 @@ def Gold_transformer(
 
         print("result_df count:", result_df.count())
         result_df.show(5, truncate=False)
+
+
+        df = validator.check_reference(
+                df=result_df,
+                df_cols=["partsite"],
+                ref_table_name="beliv_prd.synexis.gold_part_master",
+                table_cols=["sitevalue_name"],
+                task_execution_id=task_execution_id,
+                workflow_execution_id=workflow_execution_id,
+                table_name="gold_part_source_transfer"
+        )
         
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
@@ -652,7 +676,7 @@ pipeline = ETLPipeline(
     transformer=Gold_transformer,
     writer=delta_writer,
     reader_kwargs={"table_name":table_name},
-    transformer_kwargs={"sku_table": sku_table,"client_equivalence_matrix": client_equivalence_matrix, "customer_table": customer_table,"sku_equivalence_matrix": sku_equivalence_matrix,"bom_table": bom_table,"part_table": part_table},
+    transformer_kwargs={"sku_table": sku_table,"client_equivalence_matrix": client_equivalence_matrix, "customer_table": customer_table,"sku_equivalence_matrix": sku_equivalence_matrix,"bom_table": bom_table,"part_table": part_table,"site_table": site_table},
     writer_kwargs={"target_table": target_table, "mode": "overwrite"},
     is_first_task=is_first_task,
     is_last_task=is_last_task
