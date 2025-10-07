@@ -40,6 +40,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 import sys
 sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
+from validation_utils import ValidationUtils
 import os
 
 # COMMAND ----------
@@ -149,6 +150,39 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
                     256
                 )
             )
+
+        #final_union_df = final_union_df.withColumn("site_value", lit(9999))
+        # final_union_df= final_union_df.union(final_union_df.limit(10))
+        # Example: duplicate check
+        df = validator.check_duplicates(
+            df=df,
+            key_columns=["id", "sitevalue_name"],
+            task_execution_id=task_execution_id,
+            workflow_execution_id=workflow_execution_id,
+            table_name="gold_customer_master"
+        )
+
+        df = validator.check_reference(
+            df=df,
+            df_cols=["id"],
+            ref_table_name="gold_site_master",
+            table_cols=["site_value"],
+            task_execution_id=task_execution_id,
+            workflow_execution_id=workflow_execution_id,
+            table_name="gold_customer_master"
+        )
+
+        #validator.validate_business_rule(
+        #df=df,
+        #df_cols=["stdunitcost"],
+        #rule_expr=(col("stdunitcost") == 0),
+        #rule_name="stdunitcost must not be 0",
+        #task_execution_id=task_execution_id,
+        #workflow_execution_id=workflow_execution_id,
+        #table_name="gold_part_master",
+        #event_code = "WARN_NULL_COST"
+        #)
+
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process of {file_name} completed', ignore=False)
         return df
     except Exception as e:

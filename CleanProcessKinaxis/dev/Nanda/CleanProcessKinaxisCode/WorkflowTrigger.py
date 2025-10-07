@@ -301,24 +301,24 @@ if __name__ == "__main__":
             #"wf_silver_sku_producing_plant",
             #"wf_silver_synaxis_cost_per_unit"
             #"wf_gold_customer_master",
-            #"wf_gold_part_uom_conversion"
+            #"wf_gold_part_uom_conversion",
             #"wf_gold_currency_conversion_actual",
             #"wf_gold_currency_conversion_forecast",
             #"wf_gold_calendar_date_dim",
             #"wf_gold_unit_of_measure",
-            "wf_gold_site_master",
-            "wf_gold_part_master",
-            "wf_gold_CustomerPrice",
-            "wf_gold_partcustomer"
+            #"wf_gold_site_master",
+            #"wf_gold_part_master",
+            #"wf_gold_CustomerPrice",
+            #"wf_gold_partcustomer"
             # "wf_gold_historical_demand_actual",
             # "wf_gold_onhand",
             # "wf_gold_stockout"
-            # "wf_gold_supplier",
-            # "wf_gold_part_source_make",
-            # "wf_gold_part_source_buy"
-            # "wf_gold_part_source_transfer"
-            # "wf_gold_part_source",
-            # "wf_gold_part_supplier_mapping",
+            #"wf_gold_supplier",
+            #"wf_gold_part_source_make",
+            #"wf_gold_part_source_buy",
+            #"wf_gold_part_source_transfer",
+            "wf_gold_part_source",
+            #"wf_gold_part_supplier_mapping",
             # "wf_gold_ScheduledReceiptRequisition",
             # "wf_gold_bill_of_material"
 

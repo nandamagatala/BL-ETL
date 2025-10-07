@@ -31,6 +31,7 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 import sys
 sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
+from validation_utils import ValidationUtils
 import os
 
 # COMMAND ----------
@@ -121,6 +122,18 @@ GLOBALLOG = GlobalLog(filename="gold_part_source",
 
 # COMMAND ----------
 
+# inside ETLPipeline transform/load stage
+validator = ValidationUtils(
+    spark=spark,
+    globallog=GLOBALLOG,
+    env_mode=settings.env_mode,
+    batch_execution_id=batch_execution_id,
+    workflow_name=workflow_name
+)
+
+
+# COMMAND ----------
+
 from pyspark.sql.functions import col, concat_ws
 
 def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, workflow_execution_id: str = None):
@@ -175,6 +188,16 @@ def Gold_transformer(df,tbl_partsourcemake: str = None,tbl_partsourcetransfer: s
         # Union both datasets and get distinct
         combined_df = (partsourcebuy_df.unionByName(partsourcemake_df).unionByName(partsourcetransfer_df).distinct())
         # combined_df = partsourcebuy_df.distinct()
+
+        df = validator.check_reference(
+                df=combined_df,
+                df_cols=["supplier_id"],
+                ref_table_name="beliv_prd.synexis.gold_supplier",
+                table_cols=["id"],
+                task_execution_id=task_execution_id,
+                workflow_execution_id=workflow_execution_id,
+                table_name="gold_part_source"
+        )
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
 
         return combined_df
