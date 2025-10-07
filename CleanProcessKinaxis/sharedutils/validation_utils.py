@@ -442,6 +442,23 @@ class ValidationUtils:
                 ignore=False
             )
 
+            unsafe_types = ("decimal", "timestamp")
+            sanitize_cols = [
+                f.name for f in mismatch_df.schema.fields
+                if f.dataType.typeName() in unsafe_types
+            ]
+
+            mismatch_df = mismatch_df.select([
+                F.col(c).cast("string").alias(c) if c in sanitize_cols else F.col(c)
+                for c in mismatch_df.columns
+            ])
+
+            decimal_cols = [f.name for f in mismatch_df.schema.fields if f.dataType.typeName() == "decimal"]
+            mismatch_df = mismatch_df.select([
+                F.col(c).cast("string").alias(c) if c in decimal_cols else F.col(c)
+                for c in mismatch_df.columns
+            ])
+
             # Get sample mismatched record
             sample_payload = {}
             sample_row = mismatch_df.limit(1).toPandas().to_dict(orient="records")
