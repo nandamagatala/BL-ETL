@@ -442,7 +442,7 @@ class ValidationUtils:
                 ignore=False
             )
 
-            unsafe_types = ("decimal", "timestamp")
+            unsafe_types = ("decimal", "timestamp", "date")
             sanitize_cols = [
                 f.name for f in mismatch_df.schema.fields
                 if f.dataType.typeName() in unsafe_types
