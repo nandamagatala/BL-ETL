@@ -50,6 +50,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 import sys
 sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
+from validation_utils import ValidationUtils
 import os
 
 # COMMAND ----------
@@ -100,6 +101,18 @@ GLOBALLOG = GlobalLog(filename=target_table,
                       log_file=settings.LOG_FILE,
                       zona='zona-procesados',
                       origen='zona-crudos')
+
+# COMMAND ----------
+
+# inside ETLPipeline transform/load stage
+validator = ValidationUtils(
+    spark=spark,
+    globallog=GLOBALLOG,
+    env_mode=settings.env_mode,
+    batch_execution_id=batch_execution_id,
+    workflow_name=workflow_name
+)
+
 
 # COMMAND ----------
 
@@ -402,6 +415,28 @@ def Gold_transformer(
                 ), 256
             )
         ).distinct()
+
+        
+        #final_union_df = final_union_df.withColumn("site_value", lit(9999))
+        # final_union_df= final_union_df.union(final_union_df.limit(10))
+        # Example: duplicate check
+        df = validator.check_duplicates(
+                df=result_df,
+                key_columns=["partname", "partsite"],
+                task_execution_id=task_execution_id,
+                workflow_execution_id=workflow_execution_id,
+                table_name="gold_part_supplier_mapping"
+            )
+
+        df = validator.check_reference(
+                df=result_df,
+                df_cols=["partsite"],
+                ref_table_name="beliv_prd.synexis.gold_part_master",
+                table_cols=["sitevalue_name"],
+                task_execution_id=task_execution_id,
+                workflow_execution_id=workflow_execution_id,
+                table_name="gold_part_supplier_mapping"
+        )
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
         return result_df
