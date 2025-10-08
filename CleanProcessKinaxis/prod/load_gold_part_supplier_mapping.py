@@ -427,19 +427,21 @@ def Gold_transformer(
                 workflow_execution_id=workflow_execution_id,
                 table_name="gold_part_supplier_mapping"
             )
-
+        df = result_df#.withColumn("site", lit(9999))
         df = validator.check_reference(
-                df=result_df,
-                df_cols=["partsite"],
+                df=df,
+                df_cols=["partname","partsite"],
                 ref_table_name="beliv_prd.synexis.gold_part_master",
-                table_cols=["sitevalue_name"],
+                table_cols=["name","sitevalue_name"],
                 task_execution_id=task_execution_id,
                 workflow_execution_id=workflow_execution_id,
-                table_name="gold_part_supplier_mapping"
+                table_name="gold_part_supplier_mapping",
+                report_type="error",
+                filter_rows=False
         )
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
-        return result_df
+        return df
 
     except Exception as e:
         GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)

@@ -48,6 +48,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 import sys
 sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
+from validation_utils import ValidationUtils
 import os
 
 # COMMAND ----------
@@ -97,6 +98,18 @@ GLOBALLOG = GlobalLog(filename=target_table,
                       log_file=settings.LOG_FILE,
                       zona='zona-procesados',
                       origen='zona-crudos')
+
+# COMMAND ----------
+
+# inside ETLPipeline transform/load stage
+validator = ValidationUtils(
+    spark=spark,
+    globallog=GLOBALLOG,
+    env_mode=settings.env_mode,
+    batch_execution_id=batch_execution_id,
+    workflow_name=workflow_name
+)
+
 
 # COMMAND ----------
 
@@ -445,6 +458,32 @@ def Gold_transformer(
             .select(final_columns)
             .distinct()
         )
+     
+        
+
+        df = validator.check_duplicates(
+              df=result_df,
+              key_columns=["id", "site"],
+              task_execution_id=task_execution_id,
+              workflow_execution_id=workflow_execution_id,
+              table_name="gold_scheduledreceiptrequisition"
+          )
+        
+        #df_final = result_df.union(result_df.limit(5).withColumn("header_site", lit("9999")))
+        df = result_df.withColumn("site", lit(9999))
+
+        validated_df = validator.check_reference(
+            df=df,                              # Your DataFrame to validate
+            df_cols=["partname", "site"],     # Columns in the main DataFrame
+            ref_table_name= "beliv_prd.synexis.gold_part_master", # Reference table in your catalog
+            table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
+            task_execution_id=task_execution_id,   # Current task execution ID
+            workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
+            table_name="gold_scheduledreceiptrequisition",
+            report_type="error",
+            filter_rows=False
+        )
+
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
         return result_df

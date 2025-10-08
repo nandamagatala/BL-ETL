@@ -614,8 +614,7 @@ def Gold_transformer(
 
         final_columns = [
             "basekey", "partname","transferpartname", "partsite", "suppliersite","transfersite", "source_id", "supplier_id",
-             "type", "business_model", "table", "integration_id","execution_id", "workflow_execution_id", "create_timestamp",
-            "last_updated_timestamp", "record_key_hash"
+             "type", "business_model", "table", "integration_id","execution_id", "workflow_execution_id","create_timestamp", "last_updated_timestamp", "record_key_hash"
         ]
 
         result_df = (
@@ -631,20 +630,23 @@ def Gold_transformer(
         print("result_df count:", result_df.count())
         result_df.show(5, truncate=False)
 
+        df = result_df#.withColumn("site", lit(9999))
 
-        df = validator.check_reference(
-                df=result_df,
-                df_cols=["partsite"],
-                ref_table_name="beliv_prd.synexis.gold_part_master",
-                table_cols=["sitevalue_name"],
-                task_execution_id=task_execution_id,
-                workflow_execution_id=workflow_execution_id,
-                table_name="gold_part_source_transfer"
+        validated_df = validator.check_reference(
+            df=df,                              # Your DataFrame to validate
+            df_cols=["partname","partsite"],     # Columns in the main DataFrame
+            ref_table_name= part_table, # Reference table in your catalog
+            table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
+            task_execution_id=task_execution_id,   # Current task execution ID
+            workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
+            table_name="gold_part_source_transfer",
+            report_type="error",
+            filter_rows=False
         )
-        
+
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
-        return result_df
+        return validated_df
 
     except Exception as e:
         GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
