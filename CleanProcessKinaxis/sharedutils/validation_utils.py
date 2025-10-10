@@ -101,47 +101,48 @@ class ValidationUtils:
         task_execution_id: str,
         workflow_execution_id: str,
         table_name: str
-    ) -> DataFrame:
+        ) -> DataFrame:
         """
         Checks for duplicate rows based on key_columns.
         If duplicates found, logs error & fails workflow with:
-          - event_code
-          - columns used
-          - sample record payload
+        - event_code
+        - columns used
+        - sample record payload
         Returns df if valid.
         """
         self.globallog.info(f"[CHECK_DUPLICATES] Running duplicate check on {table_name} using keys {key_columns}", ignore=False)
 
+        # get configurable sample record limit
+        sample_record_limit = int(100)
+
         dup_groups = (
             df.groupBy([F.col(c) for c in key_columns])
-              .count()
-              .filter(F.col("count") > 1)
+            .count()
+            .filter(F.col("count") > 1)
         )
 
         dup_count = dup_groups.count()
         self.globallog.info(f"[CHECK_DUPLICATES] Duplicate count = {dup_count}", ignore=False)
 
         if dup_count > 0:
-            # get a sample duplicate group key
-            sample_keys = dup_groups.limit(1).collect()
-            sample_key_values = {}
-            if sample_keys:
-                row = sample_keys[0]
-                for c in key_columns:
-                    sample_key_values[c] = row[c] if c in row else None
 
-            # get a sample full record matching those keys
-            if sample_key_values:
-                # build a combined condition expression
-                cond_expr = None
-                for c in key_columns:
-                    expr = (F.col(c) == sample_key_values[c])
-                    cond_expr = expr if cond_expr is None else (cond_expr & expr)
+            # get all duplicate key combinations (limited by config)
+            duplicate_keys_df = dup_groups.select(*key_columns).distinct().limit(sample_record_limit)
 
-                if cond_expr is not None:
-                    sample_list = df.filter(cond_expr).limit(1).toPandas().to_dict(orient="records")
-                    if sample_list:
-                        sample_payload = sample_list[0]
+            # --- SANITIZE unsafe data types for JSON serialization ---
+            unsafe_types = ("decimal", "timestamp", "date")
+            sanitize_cols = [
+                f.name for f in duplicate_keys_df.schema.fields
+                if f.dataType.typeName() in unsafe_types
+            ]
+            duplicate_keys_df = duplicate_keys_df.select([
+                F.col(c).cast("string").alias(c) if c in sanitize_cols else F.col(c)
+                for c in duplicate_keys_df.columns
+            ])
+
+            # convert to payload
+            sample_list = duplicate_keys_df.toPandas().to_dict(orient="records")
+            sample_payload = sample_list if sample_list else {}
 
             error_message = f"Duplicate check failed: {dup_count} duplicate groups found on keys {key_columns} in {table_name}"
             event_code = "ERR_DUPLICATES"
@@ -159,88 +160,91 @@ class ValidationUtils:
 
         self.globallog.info(f"[CHECK_DUPLICATES] Passed. No duplicates found on {key_columns} for {table_name}", ignore=False)
         return df
+
+
+
+    # def check_duplicates(
+    #     self,
+    #     df: DataFrame,
+    #     key_columns: list,
+    #     task_execution_id: str,
+    #     workflow_execution_id: str,
+    #     table_name: str
+    # ) -> DataFrame:
+    #     """
+    #     Checks for duplicate rows based on key_columns.
+    #     If duplicates found, logs error & fails workflow with:
+    #     - event_code
+    #     - columns used
+    #     - sample record payload
+    #     Returns df if valid.
+    #     """
+    #     self.globallog.info(f"[CHECK_DUPLICATES] Running duplicate check on {table_name} using keys {key_columns}", ignore=False)
+
+    #     dup_groups = (
+    #         df.groupBy([F.col(c) for c in key_columns])
+    #         .count()
+    #         .filter(F.col("count") > 1)
+    #     )
+
+    #     dup_count = dup_groups.count()
+    #     self.globallog.info(f"[CHECK_DUPLICATES] Duplicate count = {dup_count}", ignore=False)
+
+    #     if dup_count > 0:
+    #         # get a sample duplicate group key
+    #         sample_keys = dup_groups.limit(1).collect()
+    #         sample_key_values = {}
+    #         if sample_keys:
+    #             row = sample_keys[0]
+    #             for c in key_columns:
+    #                 sample_key_values[c] = row[c] if c in row else None
+
+    #         # get a sample full record matching those keys
+    #         if sample_key_values:
+    #             # build a combined condition expression
+    #             cond_expr = None
+    #             for c in key_columns:
+    #                 expr = (F.col(c) == sample_key_values[c])
+    #                 cond_expr = expr if cond_expr is None else (cond_expr & expr)
+
+    #             if cond_expr is not None:
+    #                 mismatch_df = df.filter(cond_expr).limit(1)
+
+    #                 # --- SANITIZE unsafe data types for JSON serialization ---
+    #                 unsafe_types = ("decimal", "timestamp", "date")
+    #                 sanitize_cols = [
+    #                     f.name for f in mismatch_df.schema.fields
+    #                     if f.dataType.typeName() in unsafe_types
+    #                 ]
+    #                 mismatch_df = mismatch_df.select([
+    #                     F.col(c).cast("string").alias(c) if c in sanitize_cols else F.col(c)
+    #                     for c in mismatch_df.columns
+    #                 ])
+
+    #                 sample_list = mismatch_df.toPandas().to_dict(orient="records")
+    #                 if sample_list:
+    #                     sample_payload = sample_list[0]
+
+    #         error_message = f"Duplicate check failed: {dup_count} duplicate groups found on keys {key_columns} in {table_name}"
+    #         event_code = "ERR_DUPLICATES"
+
+    #         self._handle_failure(
+    #             df=df,
+    #             event_code=event_code,
+    #             error_message=error_message,
+    #             task_execution_id=task_execution_id,
+    #             workflow_execution_id=workflow_execution_id,
+    #             table_name=table_name,
+    #             column_names=key_columns,
+    #             record_payload=sample_payload
+    #         )
+
+    #     self.globallog.info(f"[CHECK_DUPLICATES] Passed. No duplicates found on {key_columns} for {table_name}", ignore=False)
+    #     return df
+
+
+
         
-        
-    def check_reference_and_fail(
-        self,
-        df: DataFrame,
-        df_cols: list,
-        ref_table_name: str,
-        table_cols: list,
-        task_execution_id: str,
-        workflow_execution_id: str,
-        table_name: str
-    ) -> DataFrame:
-            """
-            Validates that for every row in df, the tuple (df_cols) exists in ref_table (table_cols).
-            If any missing references, logs error + fails.
-            Returns df if all pass.
-            """
-            # Log start
-            self.globallog.info(
-                f"[CHECK_REFERENCE] Validating reference from df columns {df_cols} to table {ref_table_name} columns {table_cols} for {table_name}",
-                ignore=False
-            )
-
-            # Load reference table
-            ref_df = self.spark.table(ref_table_name).select(*table_cols).distinct()
-
-            # Rename ref_table columns to match df_cols
-            rename_map = {src: tgt for src, tgt in zip(table_cols, df_cols) if src != tgt}
-            for src_col, tgt_col in rename_map.items():
-                ref_df = ref_df.withColumnRenamed(src_col, tgt_col)
-
-            # --- Prefix columns to avoid ambiguity ---
-            df_prefixed = df.select([F.col(c).alias(f"df_{c}") for c in df.columns])
-            ref_prefixed = ref_df.select([F.col(c).alias(f"ref_{c}") for c in ref_df.columns])
-
-            # Case-insensitive join conditions
-            join_cond = [
-                F.lower(F.col(f"df_{c}")) == F.lower(F.col(f"ref_{c}")) for c in df_cols
-            ]
-
-            # Detect mismatches using left_anti join
-            mismatch_prefixed = df_prefixed.join(ref_prefixed, on=join_cond, how="left_anti")
-
-            # Map back to original df columns for sampling
-            mismatch_count = mismatch_prefixed.count()
-            self.globallog.info(f"[CHECK_REFERENCE] Mismatch count = {mismatch_count}", ignore=False)
-
-            if mismatch_count > 0:
-                # Sample record for logging
-                sample_payload = {}
-                sample_row = mismatch_prefixed.limit(1).toPandas().to_dict(orient="records")
-                if sample_row:
-                    # map prefixed keys back to original names
-                    sample_payload = {k.replace("df_", ""): v for k, v in sample_row[0].items()}
-
-                event_code = "ERR_REFERENCE"
-                error_message = (
-                    f"Reference check failed: {mismatch_count} rows in {table_name} have no matching values in reference table {ref_table_name} "
-                    f"for columns mapping {list(zip(df_cols, table_cols))}"
-                )
-
-                # Call failure handler
-                self._handle_failure(
-                    df=df,
-                    event_code=event_code,
-                    error_message=error_message,
-                    task_execution_id=task_execution_id,
-                    workflow_execution_id=workflow_execution_id,
-                    table_name=table_name,
-                    column_names=df_cols,
-                    record_payload=sample_payload
-                )
-
-            # Success case
-            self.globallog.info(
-                f"[CHECK_REFERENCE] All references valid for {table_name} against {ref_table_name}",
-                ignore=False
-            )
-            return df
-
-    
-    
     def validate_business_rule(
         self,
         df: DataFrame,
@@ -264,8 +268,21 @@ class ValidationUtils:
 
         count = violations.count()
         if count > 0:
-            sample_payload = violations.limit(1).toPandas().to_dict(orient="records")[0]
-            error_message = f"Business rule violation: {rule_name} | {count} rows failed in {table_name}"
+            # --- Sanitize unsafe types for logging ---
+            unsafe_types = ("decimal", "timestamp", "date")
+            sanitize_cols = [
+                f.name for f in violations.schema.fields
+                if f.dataType.typeName() in unsafe_types
+            ]
+
+            violations_sanitized = violations.select([
+                F.col(c).cast("string").alias(c) if c in sanitize_cols else F.col(c)
+                for c in violations.columns
+            ])
+            # -----------------------------------------
+
+            sample_payload = violations_sanitized.limit(1).toPandas().to_dict(orient="records")[0]
+            error_message = f"Business rule violation: {rule_name}. {count} rows failed in {table_name}"
             self._handle_failure(
                 df=df,
                 event_code=event_code,
@@ -275,7 +292,7 @@ class ValidationUtils:
                 table_name=table_name,
                 column_names=df_cols,
                 record_payload=sample_payload,
-                error_type = "warning"
+                error_type="warning"
             )
         else:
             self.globallog.info(f"[BUSINESS_RULE] Passed: {rule_name} on {table_name}", ignore=False)
@@ -283,92 +300,6 @@ class ValidationUtils:
         return df
 
 
-    def check_reference_and_filter(
-        self,
-        df: DataFrame,
-        df_cols: list,
-        ref_table_name: str,
-        table_cols: list,
-        task_execution_id: str,
-        workflow_execution_id: str,
-        table_name: str
-    ) -> DataFrame:
-        """
-        Case-insensitive reference validation:
-        - Validates that tuples in df (df_cols) exist in ref_table (table_cols)
-        - Logs a warning if missing
-        - Returns filtered df (only valid records)
-        - Avoids column ambiguity
-        """
-
-        self.globallog.info(
-            f"[CHECK_REFERENCE] Validating references between {table_name} ({df_cols}) "
-            f"and {ref_table_name} ({table_cols})", ignore=False
-        )
-
-        # Load and prepare reference table
-        ref_df = self.spark.table(ref_table_name).select(*table_cols).distinct()
-
-        # Rename ref_table columns to match df columns (for mapping)
-        rename_map = {src: tgt for src, tgt in zip(table_cols, df_cols) if src != tgt}
-        for src_col, tgt_col in rename_map.items():
-            ref_df = ref_df.withColumnRenamed(src_col, tgt_col)
-
-        # Prefix columns to avoid ambiguity
-        df_prefixed = df.select([F.col(c).alias(f"df_{c}") for c in df.columns])
-        ref_prefixed = ref_df.select([F.col(c).alias(f"ref_{c}") for c in ref_df.columns])
-
-        # Create normalized (lowercase) join condition for each key column
-        join_cond = [
-            F.lower(F.col(f"df_{c}")) == F.lower(F.col(f"ref_{c}")) for c in df_cols
-        ]
-
-        # Identify rows missing in reference (left_anti join)
-        mismatch_df = df_prefixed.join(ref_prefixed, on=join_cond, how="left_anti")
-        mismatch_count = mismatch_df.count()
-
-        if mismatch_count > 0:
-            total_count = df.count()
-
-            # Case-insensitive inner join (valid rows)
-            filtered_df = (
-                df_prefixed.join(ref_prefixed, on=join_cond, how="inner")
-                .select([F.col(f"df_{c}").alias(c) for c in df.columns])  # keep only df columns
-            )
-
-            filtered_count = filtered_df.count()
-
-            self.globallog.info(
-                f"[CHECK_REFERENCE][WARNING] {mismatch_count} of {total_count} rows in {table_name} "
-                f"did not match references in {ref_table_name}. Filtered DataFrame has {filtered_count} valid rows.",
-                ignore=False
-            )
-
-            # Log a sample mismatched record
-            sample_payload = {}
-            sample_row = mismatch_df.limit(1).toPandas().to_dict(orient="records")
-            if sample_row:
-                sample_payload = sample_row[0]
-
-            self.logger.log_data_event(
-                event_code="WARN_REFERENCE_MISMATCH",
-                task_execution_id=task_execution_id or "N/A",
-                table_name=table_name,
-                column_name=",".join(df_cols),
-                record_payload=sample_payload,
-                event_time=datetime.now(timezone.utc),
-                error_message=f"{mismatch_count} rows filtered due to missing reference in {ref_table_name}"
-            )
-
-            return filtered_df
-
-        # Success case
-        self.globallog.info(
-            f"[CHECK_REFERENCE] All {df.count()} rows in {table_name} "
-            f"have valid references in {ref_table_name}",
-            ignore=False
-        )
-        return df
 
 
     def check_reference(
@@ -414,7 +345,8 @@ class ValidationUtils:
         )
 
         # Load and prepare reference table
-        ref_df = self.spark.table(ref_table_name).select(*table_cols).distinct()
+        ref_df = self.spark.table(ref_table_name).select(*table_cols).distinct()    
+        sample_record_limit = int(100)
 
         # Rename reference table columns to match df columns (for mapping)
         rename_map = {src: tgt for src, tgt in zip(table_cols, df_cols) if src != tgt}
@@ -460,14 +392,24 @@ class ValidationUtils:
             ])
 
             # Get sample mismatched record
-            sample_payload = {}
-            sample_row = mismatch_df.limit(1).toPandas().to_dict(orient="records")
-            if sample_row:
-                sample_payload = {k.replace("df_", ""): v for k, v in sample_row[0].items()}
+            # sample_payload = {}
+            # sample_row = mismatch_df.limit(1).toPandas().to_dict(orient="records")
+            # if sample_row:
+            #     sample_payload = {k.replace("df_", ""): v for k, v in sample_row[0].items()}
+
+            # === Modified part: collect all distinct key columns of invalid references ===
+            key_cols_prefixed = [f"df_{c}" for c in df_cols]
+            distinct_keys = mismatch_df.select(*key_cols_prefixed).distinct().limit(50)
+            sample_payload = [
+            {c.replace("df_", ""): row[c] for c in key_cols_prefixed}
+            for row in distinct_keys.collect()
+            ]
+            # ===========================================================================
+
 
             # Prepare common error message
             message = (
-                f"Reference mismatch (filter={'yes' if filter_rows else 'no'}): {mismatch_count}/{total_count} rows in {table_name}"
+                f"Reference mismatch (filter={'yes' if filter_rows else 'no'}): {mismatch_count}/{total_count} rows in {table_name} "
                 f"have no matching records in {ref_table_name} for mapping {list(zip(df_cols, table_cols))}."
             )
 
