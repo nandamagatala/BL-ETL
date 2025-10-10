@@ -36,7 +36,7 @@ class ExecutionLogger():
         self.workflow_task_execution_log = self.TABLES["workflow_task_execution_log"]
         self.data_event_log = self.TABLES["data_event_log"]
 
-        self.EVENT_CATALOG_PATH = "/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/dev/Nanda/CleanProcessKinaxisCode/event_catalog.json"
+        self.EVENT_CATALOG_PATH = "/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils/event_catalog.json"
         self.ETL_EVENT_CATALOG = self._load_event_catalog(self.EVENT_CATALOG_PATH)
 
     def _load_event_catalog(self, path: str) -> Dict:
