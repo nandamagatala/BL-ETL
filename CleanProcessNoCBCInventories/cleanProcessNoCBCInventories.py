@@ -61,7 +61,7 @@ class Settings():
     transmundi          =f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
     impadoel            =f"{DIRECCION_ALMACENAMIENTO}/impadoel/"
     feduro              =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
-    iberia              =f"{DIRECCION_ALMACENAMIENTO}/iberia/"
+    iberia              =f"{DIRECCION_ALMACENAMIENTO_INV}/iberia/"
     kasim               =f"{DIRECCION_ALMACENAMIENTO_INV}/kasim/"
     corripio            =f"{DIRECCION_ALMACENAMIENTO_INV}/corripio/"
     refresco            =f"{DIRECCION_ALMACENAMIENTO_INV}/refresco/"
@@ -159,6 +159,18 @@ diccionario_iberia={
     'bodega'          :['warehouse',str],                # warehouse         # Exist
     'level'           :['level',str],                    # level             # Exist
     'year'            :['year',int],                     # year              # New
+}
+
+diccionario_iberia_v2 = {
+    "Product Nbr[COProduct]": ["external_sku", str],
+    "Product Description[COProduct]": ["external_sku_description", str],
+    "Inv Qty (On Hand)": ["cases", float],
+    "report_date": ["report_date", "date"],
+    "inventory_date": ["inventory_date", "date"],
+    "distributor": ["distributor", str],
+    "company": ["company", str],
+    "level": ["level", str],
+    "warehouse": ["warehouse", str],
 }
 
 diccionario_kasim={
@@ -511,6 +523,31 @@ def limpieza_iberia(df_iberia):
     dfTerminado['year']=dfTerminado['InventoryDate'].dt.year
     return dfTerminado
 
+company_dictionary = {
+    "01": "NEW YORK",
+    "02": "NEW ENGLAND",
+    "03": "NEW YORK",
+    "04": "NORTH SHORE",
+    "06": "NEW YORK",
+    "07": "NEW ENGLAND",
+}
+
+def limpieza_iberia_v2(df):
+    print(df.info())
+    df["company"] = df["Company"].apply(
+        lambda x: next(
+            (v for k, v in company_dictionary.items() if str(x).startswith(k)),
+            None
+        )
+    )
+    df["inventory_date"] = pd.to_datetime(datetime.today().date())
+    df["Product Description[COProduct]"] = df["Product Description[COProduct]"].apply(lambda x: str(x).split(":")[-1].strip())
+    df.drop(columns=["Class[COProduct]", "Company"], inplace=True)
+    df["level"] = "WAREHOUSE"
+    df["warehouse"] = df["company"]
+    df = df[~df.apply(lambda row: row.astype(str).str.lower().eq("totals").any(), axis=1)]
+    return df
+
 def limpieza_kasim(df_kasim,filename,column,fechaPath):
     try:
         fecha=fechaPath.strftime('%Y-%m-%d')
@@ -571,8 +608,6 @@ def limpieza_refresco(df_refresco, filename, fechaPath):
     df_refresco["year"]=year
     return df_refresco
 
-    
-
 # COMMAND ----------
 
 # MAGIC %md
@@ -599,12 +634,16 @@ class No_CBC:
 
     def funcion_limpieza(self,dataframeO,diccionario_columnas,nombre_fuente,filename,pathDate=None):
         df_general = pd.DataFrame([])
-        column=dataframeO.columns.values[0]
+        column = dataframeO.columns.values[0]
         try:
             try:
                 file=dataframeO
                 if nombre_fuente=='iberia':
-                    file=limpieza_iberia(file)
+                    try:
+                        file=limpieza_iberia(file)
+                    except:
+                        print("Entrada del nuevo formato de Iberia")
+                        file=limpieza_iberia_v2(file)
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','IBERIA')
                 file.columns = file.columns.str.strip()
@@ -657,6 +696,7 @@ class No_CBC:
                         file.rename(columns={j:new_name},inplace=True)
                         file[new_name]=self.limpieza_personalizada(file[new_name],new_name)
                         if diccionario_columnas[j][1]=='date':
+                            print(new_name, file[new_name].unique())
                             file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce').dt.date
                         else:
                             file[new_name]=file[new_name].astype(diccionario_columnas[j][1])
@@ -670,10 +710,10 @@ class No_CBC:
                     file['distributor']=file['distributor'].str.upper()
                 for j in file.columns.to_list():
                     if file[j].dtype=='object':
-                         try:
-                             file[j]=file[j].str.strip()
-                         except:
-                             print("columna",j,"no corregida con strip")
+                        try:
+                            file[j]=file[j].str.strip()
+                        except:
+                            print("columna",j,"no corregida con strip")
                 df_general = pd.concat([file,df_general],axis=0)
             except Exception as e:
                 print(f"Error en archivo {filename}")
@@ -728,12 +768,14 @@ def main(filename,df_entrada,fechaPath=None):
 
     if flagDiccionary:
         limpieza=No_CBC()
-        df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,filename,fechaPath)
+        df_nocbc= limpieza.funcion_limpieza(df_entrada, diccionario, sourceOrigin, filename, fechaPath)
         print('salida shape : '+ str(df_nocbc.shape))
         print('outputPath: '+'zona-procesados/'+ str(filename))
         if 'inventory_date' in df_nocbc.columns:
             df_nocbc['year']=pd.to_datetime(df_nocbc['inventory_date']).dt.year
             df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
+        print("muestra de la data lista para ir a procesados:")
+        print(df_nocbc.head())
         return df_nocbc
     else:
         print("Posiblemente la inserción de una carpeta")
@@ -841,8 +883,10 @@ for file in lista:
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
     df_nocbc = main(file,lecture,fechaPath)
     allCompanies=pd.concat([allCompanies,df_nocbc],ignore_index=True)
-    allCompanies["external_sku"] = allCompanies["external_sku"].replace("",np.nan)
+    if 'external_sku' in allCompanies.columns: allCompanies["external_sku"] = allCompanies["external_sku"].replace("",np.nan)
     file=file.replace(file.split('/')[-1],'allCompanies').replace('reporte_de_ventas/','reporte_de_inventarios/')
+    df = spark.createDataFrame(allCompanies)
+    display(df)
     azureConnection.upload_dataframe(allCompanies,file.replace(file.split('/')[-1],'allCompanies'),settings.PROCESADOS_CONTAINER_NAME)
     fechaA=fechaPath
 
