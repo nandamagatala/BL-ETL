@@ -247,8 +247,8 @@ pipeline = ETLPipeline(
     transformer_kwargs={"client_equivalence_matrix": client_equivalence_matrix, 
                         "sku_equivalence_matrix": sku_equivalence_matrix},
     writer_kwargs={"target_table": target_table, "mode": "overwrite"},
-    is_first_task=True,
-    is_last_task=False
+    is_first_task=is_first_task,
+    is_last_task=is_last_task
 )
 
 pipeline.run()

@@ -463,14 +463,14 @@ def Gold_transformer(
 
         df = validator.check_duplicates(
               df=result_df,
-              key_columns=["id", "site"],
+              key_columns=["id", "site","totalquantity"],
               task_execution_id=task_execution_id,
               workflow_execution_id=workflow_execution_id,
               table_name="gold_scheduledreceiptrequisition"
           )
         
         #df_final = result_df.union(result_df.limit(5).withColumn("header_site", lit("9999")))
-        df = result_df.withColumn("site", lit(9999))
+        df = result_df#.withColumn("site", lit(9999))
 
         validated_df = validator.check_reference(
             df=df,                              # Your DataFrame to validate
@@ -486,7 +486,7 @@ def Gold_transformer(
 
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
-        return result_df
+        return validated_df
 
     except Exception as e:
         GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)

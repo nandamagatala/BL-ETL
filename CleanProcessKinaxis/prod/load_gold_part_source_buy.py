@@ -301,24 +301,46 @@ def Gold_transformer(
         )
 
         
-        step1_df = bom_filtered.alias("bom").join(
-            master_df.alias("mpp"),
-            (col("bom.sku_code") == col("mpp.sku_code")) &
-            (col("bom.component") == col("mpp.component")) &
-            (col("bom.id_producing_plant") == col("mpp.id_producing_plant")),
-            how="left"
-        ).select(
-            col("mpp.sku_code").alias("sku_code"),
-            col("mpp.component").alias("component"),
-            col("mpp.id_producing_plant"),
-            col("mpp.id_supplier"),
-            col("mpp.umb"),
-            col("mpp.rounding_unit"),
-            col("mpp.moq"), 
-            col("mpp.unit_cost"), 
-            col("mpp.lead_time"), 
-            col("mpp.approved_supplier"), 
-        )
+        #step1_df = bom_filtered.alias("bom").join(
+        #    master_df.alias("mpp"),
+        #    (col("bom.sku_code") == col("mpp.sku_code")) &
+        #    (col("bom.component") == col("mpp.component")) &
+        #    (col("bom.id_producing_plant") == col("mpp.id_producing_plant")),
+        #    how="left"
+        #).select(
+        #    col("mpp.sku_code").alias("sku_code"),
+        #    col("mpp.component").alias("component"),
+        #    col("mpp.id_producing_plant"),
+        #    col("mpp.id_supplier"),
+        #    col("mpp.umb"),
+        #    col("mpp.rounding_unit"),
+        #    col("mpp.moq"), 
+        #    col("mpp.unit_cost"), 
+        #    col("mpp.lead_time"), 
+        #    col("mpp.approved_supplier"), 
+        #)
+
+        step1_df = (
+    bom_filtered.alias("bom")
+    .join(
+        master_df.alias("mpp"),
+        (col("bom.sku_code") == col("mpp.sku_code")) &
+        (col("bom.component") == col("mpp.component")) &
+        (col("bom.id_producing_plant") == col("mpp.id_producing_plant")),
+        how="left"
+    ).select(
+        col("mpp.sku_code").alias("sku_code"),
+        col("mpp.component").alias("component"),
+        col("mpp.id_producing_plant"),
+        col("mpp.id_supplier"),
+        col("mpp.umb"),
+        col("mpp.rounding_unit"),
+        col("mpp.moq"), 
+        col("mpp.unit_cost"), 
+        col("mpp.lead_time"), 
+        col("mpp.approved_supplier"),
+    )
+)
 
         print("step1_df count:", step1_df.count())
         step1_df.show(5, truncate=False)

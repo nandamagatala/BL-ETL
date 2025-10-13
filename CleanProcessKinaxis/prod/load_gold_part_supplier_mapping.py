@@ -390,10 +390,7 @@ def Gold_transformer(
         result_df = transformed_df1.select(
             col("sku_code").alias("partname"),
             concat_ws("_", col("cust.site_name"), col("client_code")).alias("partsite"),
-            concat_ws("_", col("cust.site_name"), col("id_supplier")).alias("suppliersite"), # What I think we should do 
-            #concat_ws("_", col("client_code"), col("name")).alias("suppliersite"), 
-            #concat_ws("_", col("client_code"), col("cust.site_name")).alias("suppliersite"), #this is matching with supplier 
-            #concat_ws("_", col("id_supplier"), col("name")).alias("suppliersite"), #if belive comes back with error
+            concat_ws("_", col("cust.site_name"), col("id_supplier")).alias("suppliersite"),  
             col("id_supplier").alias("supplier_id")
         ).withColumn(
             "integration_id", lit(None).cast("string")
