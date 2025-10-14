@@ -188,19 +188,23 @@ def Gold_transformer(df,tbl_partsourcemake: str = None,tbl_partsourcetransfer: s
         # Union both datasets and get distinct
         combined_df = (partsourcebuy_df.unionByName(partsourcemake_df).unionByName(partsourcetransfer_df).distinct())
         # combined_df = partsourcebuy_df.distinct()
+        
+        df = combined_df#.withColumn("site", lit(9999))
 
         df = validator.check_reference(
-                df=combined_df,
+                df=df,
                 df_cols=["supplier_id"],
                 ref_table_name="beliv_prd.synexis.gold_supplier",
                 table_cols=["id"],
                 task_execution_id=task_execution_id,
                 workflow_execution_id=workflow_execution_id,
-                table_name="gold_part_source"
+                table_name="gold_part_source",
+                report_type="error",
+                filter_rows=False
         )
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
 
-        return combined_df
+        return df
 
 
     except Exception as e:

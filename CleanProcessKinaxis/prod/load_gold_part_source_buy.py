@@ -301,24 +301,46 @@ def Gold_transformer(
         )
 
         
-        step1_df = bom_filtered.alias("bom").join(
-            master_df.alias("mpp"),
-            (col("bom.sku_code") == col("mpp.sku_code")) &
-            (col("bom.component") == col("mpp.component")) &
-            (col("bom.id_producing_plant") == col("mpp.id_producing_plant")),
-            how="left"
-        ).select(
-            col("mpp.sku_code").alias("sku_code"),
-            col("mpp.component").alias("component"),
-            col("mpp.id_producing_plant"),
-            col("mpp.id_supplier"),
-            col("mpp.umb"),
-            col("mpp.rounding_unit"),
-            col("mpp.moq"), 
-            col("mpp.unit_cost"), 
-            col("mpp.lead_time"), 
-            col("mpp.approved_supplier"), 
-        )
+        #step1_df = bom_filtered.alias("bom").join(
+        #    master_df.alias("mpp"),
+        #    (col("bom.sku_code") == col("mpp.sku_code")) &
+        #    (col("bom.component") == col("mpp.component")) &
+        #    (col("bom.id_producing_plant") == col("mpp.id_producing_plant")),
+        #    how="left"
+        #).select(
+        #    col("mpp.sku_code").alias("sku_code"),
+        #    col("mpp.component").alias("component"),
+        #    col("mpp.id_producing_plant"),
+        #    col("mpp.id_supplier"),
+        #    col("mpp.umb"),
+        #    col("mpp.rounding_unit"),
+        #    col("mpp.moq"), 
+        #    col("mpp.unit_cost"), 
+        #    col("mpp.lead_time"), 
+        #    col("mpp.approved_supplier"), 
+        #)
+
+        step1_df = (
+    bom_filtered.alias("bom")
+    .join(
+        master_df.alias("mpp"),
+        (col("bom.sku_code") == col("mpp.sku_code")) &
+        (col("bom.component") == col("mpp.component")) &
+        (col("bom.id_producing_plant") == col("mpp.id_producing_plant")),
+        how="left"
+    ).select(
+        col("mpp.sku_code").alias("sku_code"),
+        col("mpp.component").alias("component"),
+        col("mpp.id_producing_plant"),
+        col("mpp.id_supplier"),
+        col("mpp.umb"),
+        col("mpp.rounding_unit"),
+        col("mpp.moq"), 
+        col("mpp.unit_cost"), 
+        col("mpp.lead_time"), 
+        col("mpp.approved_supplier"),
+    )
+)
 
         print("step1_df count:", step1_df.count())
         step1_df.show(5, truncate=False)
@@ -420,10 +442,10 @@ def Gold_transformer(
             "execution_id", lit(task_execution_id)
         ).withColumn(
             "workflow_execution_id", lit(workflow_execution_id)
-        #).withColumn(
-        #    "create_timestamp", current_timestamp()
-        #).withColumn(
-        #    "last_updated_timestamp", current_timestamp()
+        ).withColumn(
+            "create_timestamp", current_timestamp()
+        ).withColumn(
+            "last_updated_timestamp", current_timestamp()
         ).withColumn(
             "record_key_hash", sha2(
                 concat_ws("~",
@@ -455,25 +477,24 @@ def Gold_transformer(
               workflow_execution_id=workflow_execution_id,
               table_name="gold_part_source_buy"
           )
+        
+        df = result_df#.withColumn("site", lit(9999))
 
-        df = validator.check_reference(
-                df=result_df,
-                df_cols=["partsite"],
-                ref_table_name="beliv_prd.synexis.gold_part_master",
-                table_cols=["sitevalue_name"],
-                task_execution_id=task_execution_id,
-                workflow_execution_id=workflow_execution_id,
-                table_name="gold_part_source_buy"
-        )
-
-        result_df=result_df.withColumn(
-            "create_timestamp", current_timestamp()
-        ).withColumn(
-            "last_updated_timestamp", current_timestamp()
-        )
+        validated_df = validator.check_reference(
+            df=df,                              # Your DataFrame to validate
+            df_cols=["partname","partsite"],     # Columns in the main DataFrame
+            ref_table_name= "beliv_prd.synexis.gold_part_master", # Reference table in your catalog
+            table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
+            task_execution_id=task_execution_id,   # Current task execution ID
+            workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
+            table_name="gold_part_source_buy",
+            report_type="error",
+            filter_rows=False
+        ) 
+        
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
-        return result_df
+        return validated_df
 
     except Exception as e:
         GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)

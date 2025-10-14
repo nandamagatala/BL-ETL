@@ -124,7 +124,7 @@ def silver_reader(spark, source_path, file_name, schema, incremental_column=None
             df = azure_conn.download_file_to_dataframe(
                 container=settings.CRUDOS_CONTAINER_NAME,
                 path=file_path,
-                sheet_name='Receipt ', 
+                sheet_name='Hoja1', 
                 skiprows=1             
             )
 
@@ -379,8 +379,8 @@ pipeline = ETLPipeline(
     transformer_kwargs={"client_equivalence_matrix": client_equivalence_matrix, 
                         "sku_equivalence_matrix": sku_equivalence_matrix},
     writer_kwargs={"target_table": target_table, "mode": "overwrite"},
-    is_first_task=True,
-    is_last_task=False
+    is_first_task=is_first_task,
+    is_last_task=is_last_task
 )
 
 pipeline.run()
