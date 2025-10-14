@@ -390,10 +390,7 @@ def Gold_transformer(
         result_df = transformed_df1.select(
             col("sku_code").alias("partname"),
             concat_ws("_", col("cust.site_name"), col("client_code")).alias("partsite"),
-            concat_ws("_", col("cust.site_name"), col("id_supplier")).alias("suppliersite"), # What I think we should do 
-            #concat_ws("_", col("client_code"), col("name")).alias("suppliersite"), 
-            #concat_ws("_", col("client_code"), col("cust.site_name")).alias("suppliersite"), #this is matching with supplier 
-            #concat_ws("_", col("id_supplier"), col("name")).alias("suppliersite"), #if belive comes back with error
+            concat_ws("_", col("cust.site_name"), col("id_supplier")).alias("suppliersite"),  
             col("id_supplier").alias("supplier_id")
         ).withColumn(
             "integration_id", lit(None).cast("string")
@@ -427,19 +424,21 @@ def Gold_transformer(
                 workflow_execution_id=workflow_execution_id,
                 table_name="gold_part_supplier_mapping"
             )
-
+        df = result_df#.withColumn("site", lit(9999))
         df = validator.check_reference(
-                df=result_df,
-                df_cols=["partsite"],
+                df=df,
+                df_cols=["partname","partsite"],
                 ref_table_name="beliv_prd.synexis.gold_part_master",
-                table_cols=["sitevalue_name"],
+                table_cols=["name","sitevalue_name"],
                 task_execution_id=task_execution_id,
                 workflow_execution_id=workflow_execution_id,
-                table_name="gold_part_supplier_mapping"
+                table_name="gold_part_supplier_mapping",
+                report_type="error",
+                filter_rows=False
         )
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
-        return result_df
+        return df
 
     except Exception as e:
         GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)

@@ -93,6 +93,18 @@ GLOBALLOG = GlobalLog(filename=target_table,
 
 # COMMAND ----------
 
+# inside ETLPipeline transform/load stage
+validator = ValidationUtils(
+    spark=spark,
+    globallog=GLOBALLOG,
+    env_mode=settings.env_mode,
+    batch_execution_id=batch_execution_id,
+    workflow_name=workflow_name
+)
+
+
+# COMMAND ----------
+
 from pyspark.sql.types import StructType,StructField, StringType, IntegerType
 from pyspark.sql.functions import (
     col, expr, lit, current_date, current_timestamp, year,trim, upper,
@@ -162,26 +174,20 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
             table_name="gold_customer_master"
         )
 
+        df = df#.withColumn("site", lit(9999))
+
         df = validator.check_reference(
             df=df,
-            df_cols=["id"],
-            ref_table_name="gold_site_master",
-            table_cols=["site_value"],
+            df_cols=["sitevalue_name"],
+            ref_table_name="beliv_prd.synexis.gold_site_master",
+            table_cols=["value"],
             task_execution_id=task_execution_id,
             workflow_execution_id=workflow_execution_id,
-            table_name="gold_customer_master"
+            table_name="gold_customer_master",
+            report_type="error",
+            filter_rows=False
         )
-
-        #validator.validate_business_rule(
-        #df=df,
-        #df_cols=["stdunitcost"],
-        #rule_expr=(col("stdunitcost") == 0),
-        #rule_name="stdunitcost must not be 0",
-        #task_execution_id=task_execution_id,
-        #workflow_execution_id=workflow_execution_id,
-        #table_name="gold_part_master",
-        #event_code = "WARN_NULL_COST"
-        #)
+ 
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process of {file_name} completed', ignore=False)
         return df

@@ -444,8 +444,7 @@ def Gold_transformer(
             "basekey", "partname", "partsite", "suppliersite", "source_id", "supplier_id",
             "minimumqty", "unitcost", "materialcost", "laborcost", "overheadcost",
             "overheadcost2", "fixedleadtime", "type", "integration_id",
-            "execution_id", "workflow_execution_id", "create_timestamp",
-            "last_updated_timestamp", "record_key_hash"
+            "execution_id", "workflow_execution_id","create_timestamp","last_updated_timestamp","record_key_hash"
         ]
 
         result_df = (
@@ -461,6 +460,7 @@ def Gold_transformer(
         print("result_df count:", result_df.count())
         result_df.show(5, truncate=False)
 
+
         df = validator.check_duplicates(
               df=result_df,
               key_columns=["partname", "partsite","suppliersite","source_id","supplier_id"],
@@ -468,21 +468,25 @@ def Gold_transformer(
               workflow_execution_id=workflow_execution_id,
               table_name="gold_part_source_make"
           )
+        
+        #df_final = result_df.union(result_df.limit(5).withColumn("header_site", lit("9999")))
+        df = result_df#.withColumn("site", lit(9999))
 
-        df = validator.check_reference(
-                df=result_df,
-                df_cols=["partsite"],
-                ref_table_name="beliv_prd.synexis.gold_part_master",
-                table_cols=["sitevalue_name"],
-                task_execution_id=task_execution_id,
-                workflow_execution_id=workflow_execution_id,
-                table_name="gold_part_source_make"
+        validated_df = validator.check_reference(
+            df=df,                              # Your DataFrame to validate
+            df_cols=["partname", "partsite"],     # Columns in the main DataFrame
+            ref_table_name= "beliv_prd.synexis.gold_part_master", # Reference table in your catalog
+            table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
+            task_execution_id=task_execution_id,   # Current task execution ID
+            workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
+            table_name="gold_part_source_make",
+            report_type="error",
+            filter_rows=False
         )
-
         
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
-        return result_df
+        return validated_df
 
     except Exception as e:
         GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
