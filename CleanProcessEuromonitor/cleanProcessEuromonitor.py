@@ -39,8 +39,6 @@ class Settings():
     except:
         env_mode = "kvBelivDataProd"
     # STORAGE CLOUD
-    DLBELIVDATA_NAME           = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-NAME')
-    DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-KEY-CONNECTION')
     DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=env_mode, key='DLBELIVDATA-CONNECTION')
     # CONTAINER
     CRUDOS_CONTAINER_NAME     = dbutils.secrets.get(scope=env_mode, key='CRUDOS-CONTAINER-NAME')
@@ -49,8 +47,8 @@ class Settings():
     LOG_CONTAINER = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
     LOG_FILE      = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
     # EUROMONITOR KEYS
-    euromonitor="euromonitor/new/"
-    euromonitor_output="macroeconomics/euromonitor/"
+    euromonitor = "euromonitor/new/"
+    euromonitor_output = "macroeconomics/euromonitor/"
 
 settings = Settings()
 
@@ -100,7 +98,7 @@ except Exception as e:
 # COMMAND ----------
 
 # Mapeo de columnas de datos para Economies & Industries
-rename_data = {
+rename_economies_consumers = {
     "subcategory"    : ["kpi",str],
     "category"       : ["subcategory",str],
     "file_type"      : ["category",str],
@@ -110,7 +108,7 @@ rename_data = {
     "unit_of_measure": ["unit_of_measure",str],
 }
 
-columns_economies = ["category","subcategory","kpi","country","unit_of_measure","year","value"]
+columns_economies_consumers = ["category","subcategory","kpi","country","unit_of_measure","year","value"]
 
 rename_industries = {
     "country"        : ["country",str],
@@ -128,6 +126,20 @@ rename_industries = {
 columns_industries = ["file_type", "country", "industry", "level_description", "global_brand_name","global_brand_owner", "brand_owner_type", "national_brand_owner", "data_type", "type", "local_brand_name", "year","unit_of_measure", "value", 
 "Nivel2","Nivel3","Nivel4","Nivel5","Nivel6","Nivel7","Nivel8","Nivel9","level_num"]
 
+rename_market_channels = {
+    "country"     : ["country",str],
+    "industry"    : ["industry",str],
+    "category"    : ["category",str], # Equivalente a Nivel4
+    "subcategory" : ["level_description",str],
+    "year"        : ["year",int],
+    "value"       : ["value",float],
+    "unit"        : ["unit_of_measure",str],
+}
+
+columnas_market = ["country","industry","category","level_description","data_type","unit_of_measure","year","value"]
+
+columnas_channels = ["country","industry","category","level_description","data_type","outlet","outlet_hierarchy","unit_of_measure","type","year","value"]
+
 # COMMAND ----------
 
 # Columnas a mantener en la primera parte del flujo
@@ -142,6 +154,8 @@ columns_to_keep = [
     "lowest_level",
     "hierarchy_level",
     "data_type",
+    "outlet",
+    "outlet_hierarchy",
     "global_brand_name",
     "national_brand_owner",
     "global_brand_owner",
@@ -149,7 +163,8 @@ columns_to_keep = [
     "current_constant",
     "currency_conversion_1",
     "unit_1",
-    "currency_conversion","unit",
+    "currency_conversion",
+    "unit", 
     "currency_conversion_pct",
     "unit_pct",
     "historic_period_growth_years",
@@ -283,17 +298,17 @@ lista = lista_economies + lista_consumers + lista_industries
 # COMMAND ----------
 
 for file in lista:
+    file_type = str(file.split("/")[2]).capitalize()
     print('_________   ' + file+ '   __________')
-    file_type = str(file.split(".")[0]).split(" ")[-1]
+    print(file_type)
     df = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    print(str(file.split("/")[2]).capitalize())
     # Limpiar los nombres de columnas
     df = cleanNameColumns(df)
     # Pivotear los años
     df_melted = pivoteo_df(df,columns_to_keep)
     # Agregar el tipo de información al dataframe
-    df_melted["file_type"] = str(file.split("/")[2]).capitalize()
-    if "industries" == str(file.split("/")[2]).lower():
+    df_melted["file_type"] = file_type
+    if "Industries" == file_type and "brand_shares_lbnl" in str(file).lower():
         # Renombrar las columnas de industries
         df_melted = rename_dataframe_columns(df_melted, rename_industries)
         # Si la columna "global_brand_name" en minusculas tiene el valor "total", eliminar la fila
@@ -305,13 +320,18 @@ for file in lista:
         df_melted = pd.merge(df_melted, nivels_euromonitor, how='left', on = 'level_description')
         # filtar las columnas de industries
         df_melted = df_melted[[col for col in columns_industries if col in df_melted.columns]]
+    elif "Industries" == file_type and "market_sizes_industries" in str(file).lower():
+        df_melted = rename_dataframe_columns(df_melted, rename_market_channels)
+        df_melted = df_melted[[col for col in columnas_market if col in df_melted.columns]]
+    elif "Industries" == file_type and "retail_channels_industries" in str(file).lower():
+        df_melted = rename_dataframe_columns(df_melted, rename_market_channels)
+        df_melted = df_melted[[col for col in columnas_channels if col in df_melted.columns]]
     else:
-        df_melted = rename_dataframe_columns(df_melted, rename_economies)
-        df_melted = df_melted[[col for col in columns_economies if col in df_melted.columns]]
+        df_melted = rename_dataframe_columns(df_melted, rename_economies_consumers)
+        df_melted = df_melted[[col for col in columns_economies_consumers if col in df_melted.columns]]
 
     change_name = str(file.split('.')[0]).replace(settings.euromonitor,settings.euromonitor_output)
     print(change_name)
-    # break
     azureConnection.upload_dataframe(df_melted,change_name,settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
