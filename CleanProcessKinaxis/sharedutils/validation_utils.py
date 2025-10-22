@@ -2,6 +2,8 @@ from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 from datetime import datetime, timezone
 import sys
+from functools import reduce
+from operator import or_
 
 sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from Execution_Logger import ExecutionLogger
@@ -357,13 +359,37 @@ class ValidationUtils:
         df_prefixed = df.select([F.col(c).alias(f"df_{c}") for c in df.columns])
         ref_prefixed = ref_df.select([F.col(c).alias(f"ref_{c}") for c in ref_df.columns])
 
+        # # Case-insensitive join condition
+        # join_cond = [
+        #     F.lower(F.col(f"df_{c}")) == F.lower(F.col(f"ref_{c}")) for c in df_cols
+        # ]
+
+        # # Identify mismatched rows using left_anti join
+        # mismatch_df = df_prefixed.join(ref_prefixed, on=join_cond, how="left_anti")
+        # mismatch_count = mismatch_df.count()
+
         # Case-insensitive join condition
         join_cond = [
             F.lower(F.col(f"df_{c}")) == F.lower(F.col(f"ref_{c}")) for c in df_cols
         ]
 
-        # Identify mismatched rows using left_anti join
-        mismatch_df = df_prefixed.join(ref_prefixed, on=join_cond, how="left_anti")
+        # ---- FIX: explicitly mark rows with NULL join keys as mismatches ----
+        # build expression: any df_{c} IS NULL
+        null_check_exprs = [F.col(f"df_{c}").isNull() for c in df_cols]
+        
+        # combine into single OR expression (if only one column, reduce still works)
+        any_null_expr = reduce(or_, null_check_exprs) if len(null_check_exprs) > 1 else null_check_exprs[0]
+
+        # rows with nulls in any key (these should be considered invalid references)
+        null_key_rows = df_prefixed.filter(any_null_expr)
+
+        # Identify mismatched rows using left_anti join (case-insensitive)
+        left_anti_mismatch = df_prefixed.join(ref_prefixed, on=join_cond, how="left_anti")
+
+        # Union left_anti mismatches with null-key rows and remove duplicates (if any)
+        mismatch_df = left_anti_mismatch.unionByName(null_key_rows).dropDuplicates()
+
+        # Now count mismatches
         mismatch_count = mismatch_df.count()
 
         if mismatch_count > 0:
