@@ -644,6 +644,30 @@ def Gold_transformer(
             filter_rows=False
         )
 
+        validated_df = validator.check_reference(
+            df=df,                              # Your DataFrame to validate
+            df_cols=["partname","suppliersite"],     # Columns in the main DataFrame
+            ref_table_name= part_table, # Reference table in your catalog
+            table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
+            task_execution_id=task_execution_id,   # Current task execution ID
+            workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
+            table_name="gold_part_source_transfer",
+            report_type="error",
+            filter_rows=False
+        )
+
+        validated_df = validator.check_reference(
+            df=df,                              # Your DataFrame to validate
+            df_cols=["partname","transfersite"],     # Columns in the main DataFrame
+            ref_table_name= part_table, # Reference table in your catalog
+            table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
+            task_execution_id=task_execution_id,   # Current task execution ID
+            workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
+            table_name="gold_part_source_transfer",
+            report_type="error",
+            filter_rows=False
+        )
+
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
         return validated_df

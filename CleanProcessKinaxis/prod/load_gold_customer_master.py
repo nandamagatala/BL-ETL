@@ -197,6 +197,10 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
 
 # COMMAND ----------
 
+
+
+# COMMAND ----------
+
 def delta_writer(df, target_table,task_execution_id:str =None,workflow_execution_id:str =None ,mode="overwrite"):
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Writer Process of started for {file_name}', ignore=False)
         try:
