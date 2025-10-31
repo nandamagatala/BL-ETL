@@ -12,6 +12,7 @@ import databricks.sql as sql
 import requests
 from dotenv import load_dotenv
 import time
+import re
 
 
 load_dotenv()
@@ -29,6 +30,8 @@ def get_db_connection():
     return sql.connect(server_hostname=server_hostname, http_path=http_path, access_token=token)
 
 
+
+
 # --------------------------- Fetch Job ID from workflow_config ---------------------------
 def get_job_id_for_workflow(workflow_name: str):
     query = """
@@ -44,6 +47,50 @@ def get_job_id_for_workflow(workflow_name: str):
         if not row:
             raise ValueError(f"No active job_id found for workflow_name={workflow_name}")
         return row[0]
+
+from datetime import datetime
+
+
+# -------------------- Function Using Passed Cursor --------------------
+def get_source_path_for_table(table_name: str) -> dict:
+    """
+    Fetches target_path for the given table name from Databricks SQL,
+    appends the current date in /YYYY/MM/DD/ format, and returns a JSON key-value pair.
+
+    Example return:
+        {"source_path": "/path/from/db/2025/10/13/"}
+    """
+    print(f"[DEBUG] Entered get_source_path_for_table with table_name={table_name}")
+
+    query = """
+        SELECT target_folder_path_adls
+        FROM beliv_prd.synexis.file_ingestion_config
+        WHERE destination_table = ?
+    """
+    print(f"[DEBUG] Prepared query: {query.strip()}")
+
+    with get_db_connection() as conn, conn.cursor() as cursor:
+        print("[DEBUG] Connection and cursor established")
+        cursor.execute(query, (table_name,))
+        print(f"[DEBUG] Executed query with parameter: {table_name}")
+        result = cursor.fetchone()
+        print(f"[DEBUG] Query result: {result}")
+
+    if not result:
+        print(f"[DEBUG] No target path found for table_name={table_name}, returning empty dict")
+        return {}
+
+    target_path = result[0].rstrip("/")  # remove trailing slash if any
+    print(f"[DEBUG] Fetched target_path: {target_path}")
+
+    # Append date in /YYYY/MM/DD format
+    today = datetime.today()
+    dated_path = f"{target_path}/{today.year}/{today.month:02d}/{today.day:02d}/"
+    print(f"[DEBUG] Appended date, final source_path: {dated_path}")
+
+    return {"source_path": dated_path}
+
+
 
 # --------------------------- Fetch Params from View -----------------------------
 def get_params_from_view(workflow_id: str, env: str, task_name: str = None):
@@ -91,6 +138,27 @@ def trigger_databricks_job(workflow_name: str, env: str, task_params: dict, batc
         "batch_execution_id": batch_id,
         "workflow_job_id": str(job_id)
     }
+
+    # ------------------ Extract table name from workflow name ------------------
+    # Example: workflow_name = "wf_bronze_schedule_receipt_requisition"
+    if workflow_name.lower().startswith("wf_"):
+        table_name = workflow_name[3:]  # remove the 'wf_' prefix
+    else:
+        table_name = workflow_name  # fallback, in case format differs
+
+    print(f"[INFO] Extracted table name: {table_name}")
+
+    # ------------------ Conditionally fetch source_path ------------------
+    if re.search(r"bronze|silver", table_name, re.IGNORECASE):
+        source_path_dict = get_source_path_for_table(table_name)
+
+        # Merge only if result exists
+        if source_path_dict:
+            notebook_params.update(source_path_dict)
+    else:
+        print(f"[INFO] Skipping source_path fetch — table '{table_name}' is not bronze/silver")
+
+    print(notebook_params)
 
     print(f"[DEBUG] Initial notebook_params = {json.dumps(notebook_params, indent=2)}")
     print(f"[DEBUG] Raw task_params = {task_params}")
@@ -270,6 +338,8 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
 
 # --------------------------- Local Testing -------------------------------------
 
+
+
 import json
 import logging
 import sys
@@ -287,44 +357,43 @@ if __name__ == "__main__":
     try:
         # ---------------- Configurable Parameters ----------------
         workflow_list = [
-            #"wf_bronze_schedule_receipt_requisition",
-            #"wf_bronze_sku_producing_plant",
-            #"wf_bronze_synaxis_cost_per_unit",
-            #"wf_silver_bill_of_material",
-            #"wf_silver_calendar",
-            #"wf_silver_id_pricing",
-            #"wf_silver_initial_inventory",
-            #"wf_silver_inventory_policy",
-            #"wf_silver_master_plan_procurement",
-            #"wf_silver_work_holidays",
-            #"wf_silver_schedule_receipt_requisition",
-            #"wf_silver_sku_producing_plant",
-            #"wf_silver_synaxis_cost_per_unit"
-            #"wf_gold_customer_master",
-            #"wf_gold_part_uom_conversion",
-            #"wf_gold_currency_conversion_actual",
-            #"wf_gold_currency_conversion_forecast",
-            #"wf_gold_calendar_date_dim",
-            #"wf_gold_unit_of_measure",
-            #"wf_gold_site_master",
-            #"wf_gold_part_master",
-            #"wf_gold_CustomerPrice",
-            #"wf_gold_partcustomer"
+            # "wf_bronze_schedule_receipt_requisition",
+            # "wf_bronze_sku_producing_plant",
+            # "wf_bronze_synaxis_cost_per_unit"
+            # "wf_gold_part_master",
+            # "wf_gold_customer_master",
+            # "wf_gold_part_uom_conversion",
+            # "wf_gold_currency_conversion_actual",
+            # "wf_gold_currency_conversion_forecast",
+            # "wf_gold_unit_of_measure",
+            # "wf_gold_site_master",
+            # "wf_gold_CustomerPrice",
+            # "wf_gold_partcustomer",
             # "wf_gold_historical_demand_actual",
             # "wf_gold_onhand",
-            # "wf_gold_stockout"
-            #"wf_gold_supplier",
-            #"wf_gold_part_source_make",
-            #"wf_gold_part_source_buy",
-            #"wf_gold_part_source_transfer",
-            "wf_gold_part_source",
-            #"wf_gold_part_supplier_mapping",
+            # "wf_gold_stockout",
+            # "wf_silver_bill_of_material",
+            # "wf_silver_work_holidays"
+            # "wf_silver_calendar"
+            "wf_gold_calendar_date_dim"
+            # "wf_silver_id_pricing"
+            # "wf_silver_initial_inventory"
+            # "wf_silver_inventory_policy",
+            # "wf_silver_masterplan_procurement",
+            # "wf_gold_supplier",
+            # "wf_gold_part_source_make",
+            # "wf_gold_part_source_buy",
+            # "wf_gold_part_source_transfer",
+            # "wf_gold_part_source",
+            # "wf_gold_part_supplier_mapping"
             # "wf_gold_ScheduledReceiptRequisition",
             # "wf_gold_bill_of_material"
-
+            # "wf_silver_schedule_receipt_requisition",
+            # "wf_silver_sku_producing_plant",
+            # "wf_silver_synaxis_cost_per_unit"
         ]
-        env = "qa"             # Configurable environment
-        wait_time = 120         # Seconds gap between workflow executions
+        env = "dev"             # Configurable environment
+        wait_time = 300         # Seconds gap between workflow executions
 
         # ---------------- Build batch_json dynamically ----------------
         batch_json = {
@@ -345,4 +414,99 @@ if __name__ == "__main__":
     except Exception as e:
         logging.error(f"❌ Workflow orchestration failed: {str(e)}", exc_info=True)
         sys.exit(1)
+
+
+#
+#
+# if __name__ == "__main__":
+#     print("hi")
+#
+#     # ---------------- Configurable Parameters ----------------
+#     workflow_list = [
+#         "wf_gold_customer_master",
+#         "wf_gold_CustomerPrice",
+#         "wf_gold_partcustomer"
+#         # "wf_gold_site_master",
+#         # "wf_gold_unit_of_measure",
+#         # "wf_gold_part_master"
+#     ]
+#     env = "dev"  # Configurable environment
+#     wait_time = 120  # seconds gap between each workflow execution
+#
+#     # ---------------- Build batch_json dynamically ----------------
+#     batch_json = {
+#         "workflows": [{"workflow_id": wf, "env": env} for wf in workflow_list]
+#     }
+#
+#     # ---------------- Start Batch ----------------
+#     enriched_ip = start_batch(batch_json)
+#     print(f"Enriched Input: {json.dumps(enriched_ip, indent=2)}")
+#
+#     resp = trigger_all_workflows(enriched_ip)
+#
+#     # ---------------- Trigger Workflows Sequentially ----------------
+#     # Normalize enriched_ip
+#     # if isinstance(enriched_ip, list):
+#     #     enriched_ip = {"workflows": enriched_ip}
+#
+#     # responses = []
+#     # for wf in batch_json["workflows"]:
+#     #     single_batch_json = {"workflows": [wf]}
+#     #     enriched_ip = start_batch(single_batch_json)
+#     #
+#     #     print(f"--- Executing {wf['workflow_id']} ---")
+#     resp = trigger_all_workflows(enriched_ip)
+#         # responses.extend(resp)
+#         # print(f"Waiting {wait_time} seconds before next workflow...")
+#         # time.sleep(wait_time)
+#
+#     # ---------------- Final Output ----------------
+#     print("Final responses:")
+#     print(json.dumps(responses, indent=2))
+#
+# if __name__ == "__main__":
+#     print("hi")
+#
+#     workflow_list = [
+#         "wf_gold_customer_master",
+#         "wf_gold_CustomerPrice",
+#         "wf_gold_partcustomer",
+#         "wf_gold_site_master",
+#         "wf_gold_unit_of_measure"
+#     ]
+#
+#     batch_json= {"workflows": [
+#         {
+#             "workflow_id": "wf_gold_CustomerPrice",
+#             "env": "dev",
+#         }
+#         # ,
+#         # {
+#         #     "workflow_id": "wf_gold_currency_conversion_actual",
+#         #     "env": "prod",
+#         # }
+#     ]}
+#
+#     enriched_ip = start_batch(batch_json)
+#     print(enriched_ip)
+#
+#     responses = trigger_all_workflows(enriched_ip)
+#     print(json.dumps(responses, indent=2))
+
+    # class DummyRequest:
+    #     def __init__(self, body=None):
+    #         self._body = json.dumps(body or {}).encode()
+    #     def get_json(self):
+    #         return json.loads(self._body.decode())
+    # print("before test")
+    #
+    # test_input = {
+    #     "workflow_id": "wf_gold_unit_of_measure",
+    #     "env": "prod"
+    #     # "task_name": "task1_load_gold"   # comment for full workflow
+    # }
+    # dummy_req = DummyRequest(body=test_input)
+    # resp = main(dummy_req)
+    # print("Status Code:", resp.status_code)
+    # print("Body:", resp.get_body().decode())
 
