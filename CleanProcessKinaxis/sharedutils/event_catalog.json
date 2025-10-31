@@ -1,4 +1,4 @@
-{
+            {
   "ERR_1001": {
     "event_message": "Reader Error",
     "info_type": "Error",
@@ -63,6 +63,27 @@
     "event_message": "Zero Safety Stock - Warning",
     "info_type": "Warning",
     "error_type": "Transformation",
+    "severity": "High"
+  }
+  ,
+  "ERR_FILE_NOT_FOUND": {
+    "event_message": "Reader Error",
+    "info_type": "Error",
+    "error_type": "Reader",
+    "severity": "High"
+  }
+  ,
+  "ERR_SHEET_NOT_FOUND": {
+    "event_message": "Reader Error",
+    "info_type": "Error",
+    "error_type": "Reader",
+    "severity": "High"
+  }
+  ,
+  "ERR_SCHEMA_MISMATCH": {
+    "event_message": "Reader Error",
+    "info_type": "Error",
+    "error_type": "Reader",
     "severity": "High"
   }
   

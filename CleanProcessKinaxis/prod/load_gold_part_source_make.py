@@ -48,7 +48,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+sys.path.append("/Workspace/Users/nsira@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
 import os
@@ -137,12 +137,26 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
     GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process started', ignore=False)
     try:
         df=spark.table(table_name)
+        #df=None
+        #df = spark.table("beliv_prd.synexis.error_test")
+
+
+        df = validator.check_read_status(
+            df=df,
+            table_name="gold_part_source_make",
+            task_execution_id=task_execution_id,
+            workflow_execution_id=workflow_execution_id
+        )
         
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
     except Exception as e:
         GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
         raise e
+
+
+# COMMAND ----------
+
 
 
 # COMMAND ----------

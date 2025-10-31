@@ -391,6 +391,9 @@ def Gold_transformer(
         .withColumn("transfersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
         .withColumn("source_id", F.concat_ws("_", F.col("sku_code"), F.col("client_code")))
         .withColumn("supplier_id", F.col("id_producing_plant"))
+        .withColumn("multipleqty", F.lit(0))
+        .withColumn("minimumqty", F.lit(0))
+        .withColumn("fixedleadtime", F.lit(0))
         .withColumn("business_model", F.col("business_model"))
         .withColumn("type", F.lit("Transfer"))
         .withColumn("table", F.lit("Scen1").cast("string"))
@@ -398,7 +401,7 @@ def Gold_transformer(
         .withColumn("workflow_execution_id", F.lit(workflow_execution_id))
         .select(
             "basekey", "partname", "transferpartname", "partsite", "suppliersite", "transfersite",
-            "source_id", "supplier_id", "business_model", "type", "table",
+            "source_id", "supplier_id", "multipleqty", "minimumqty", "fixedleadtime", "business_model", "type", "table",
             "execution_id", "workflow_execution_id"
         ).join(site_df, F.col("partsite") == F.col("value"), "left_anti"))
 
@@ -421,6 +424,9 @@ def Gold_transformer(
             col("mpp.id_producing_plant"),
             col("mpp.id_supplier"),
             col("mpp.approved_supplier"), 
+            col("mpp.rounding_unit"), 
+            col("mpp.moq"), 
+            col("mpp.lead_time"), 
         )
 
         
@@ -444,6 +450,9 @@ def Gold_transformer(
         F.col("joined.id_supplier"), 
         F.col("spp.client_code"),
         F.col("joined.approved_supplier"),
+        F.col("joined.rounding_unit"), 
+        F.col("joined.moq"), 
+        F.col("joined.lead_time"), 
         )
 
         # Apply client & SKU equivalence mapping (debug)
@@ -492,6 +501,9 @@ def Gold_transformer(
         F.col("t.client_code"),
         F.col("p.site_value"),
         F.col("t.approved_supplier"),
+        F.col("t.rounding_unit"), 
+        F.col("t.moq"), 
+        F.col("t.lead_time"),
         F.col("p.business_model").alias("business_model"),
         F.col("p.sitevalue_name"),
         F.col("p.name").alias("part_partname")
@@ -526,6 +538,9 @@ def Gold_transformer(
         .withColumn("transfersite", F.concat_ws("_", F.col("approved_supplier"), F.col("id_supplier")))
         .withColumn("source_id", F.concat_ws("_", F.col("component"), F.col("transform.site_value")))
         .withColumn("supplier_id", F.col("id_supplier"))
+        .withColumn("multipleqty", F.col("rounding_unit"))
+        .withColumn("minimumqty", F.col("moq"))
+        .withColumn("fixedleadtime", F.col("lead_time"))
         .withColumn("business_model", F.col("business_model"))
         .withColumn("type", F.lit("Transfer"))
         .withColumn("table", F.lit("Scen2").cast("string"))
@@ -537,7 +552,7 @@ def Gold_transformer(
         )
         .select(
         "basekey", "partname", "transferpartname", "partsite", "suppliersite", "transfersite",
-        "source_id", "supplier_id", "business_model", "type", "table",
+        "source_id", "supplier_id","multipleqty", "minimumqty", "fixedleadtime", "business_model", "type", "table",
         "execution_id", "workflow_execution_id"
         )
         .distinct()
@@ -587,6 +602,9 @@ def Gold_transformer(
        .withColumn("transfersite", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
        .withColumn("source_id", F.concat_ws("_", F.col("sku_code"), F.col("client_code")))
        .withColumn("supplier_id", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
+       .withColumn("multipleqty", F.lit(0))
+        .withColumn("minimumqty", F.lit(0))
+        .withColumn("fixedleadtime", F.lit(0))
        .withColumn("business_model", F.col("business_model"))
        .withColumn("type", F.lit("Transfer"))
        .withColumn("table", F.lit("Scen3").cast("string"))
@@ -595,7 +613,7 @@ def Gold_transformer(
        .filter(F.col("business_model") == "PROFIT_SPLIT")   
        .select(
        "basekey", "partname", "transferpartname", "partsite", "suppliersite", "transfersite", 
-       "source_id", "supplier_id", "business_model", "type", "table",
+       "source_id", "supplier_id","multipleqty", "minimumqty", "fixedleadtime", "business_model", "type", "table",
        "execution_id", "workflow_execution_id"
         ))
 
@@ -613,8 +631,7 @@ def Gold_transformer(
         )
 
         final_columns = [
-            "basekey", "partname","transferpartname", "partsite", "suppliersite","transfersite", "source_id", "supplier_id",
-             "type", "business_model", "table", "integration_id","execution_id", "workflow_execution_id","create_timestamp", "last_updated_timestamp", "record_key_hash"
+            "basekey", "partname","transferpartname", "partsite", "suppliersite","transfersite", "source_id", "supplier_id", "multipleqty", "minimumqty", "fixedleadtime", "type", "business_model", "table", "integration_id","execution_id", "workflow_execution_id","create_timestamp", "last_updated_timestamp", "record_key_hash"
         ]
 
         result_df = (
@@ -657,12 +674,12 @@ def Gold_transformer(
         )
 
         validated_df = validator.check_reference(
-            df=df,                              # Your DataFrame to validate
-            df_cols=["partname","transfersite"],     # Columns in the main DataFrame
-            ref_table_name= part_table, # Reference table in your catalog
-            table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
-            task_execution_id=task_execution_id,   # Current task execution ID
-            workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
+            df=df,                              
+            df_cols=["partname","transfersite"],    
+            ref_table_name= part_table, 
+            table_cols=["name", "sitevalue_name"],   
+            task_execution_id=task_execution_id,   
+            workflow_execution_id=workflow_execution_id,  
             table_name="gold_part_source_transfer",
             report_type="error",
             filter_rows=False
