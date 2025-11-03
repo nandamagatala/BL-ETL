@@ -5,7 +5,7 @@ import sys
 from functools import reduce
 from operator import or_
 
-sys.path.append("/Workspace/Users/nsira@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from Execution_Logger import ExecutionLogger
 
 
