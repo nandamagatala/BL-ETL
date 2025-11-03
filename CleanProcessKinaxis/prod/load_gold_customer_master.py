@@ -45,6 +45,10 @@ import os
 
 # COMMAND ----------
 
+from ETLReusable import ETLPipeline
+
+# COMMAND ----------
+
 class Settings():
     def __init__(self):
     # ENVIRONMENT

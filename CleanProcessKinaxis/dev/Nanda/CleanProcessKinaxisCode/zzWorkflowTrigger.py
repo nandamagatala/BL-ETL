@@ -292,14 +292,14 @@ if __name__ == "__main__":
             #"wf_bronze_synaxis_cost_per_unit",
             #"wf_silver_bill_of_material",
             #"wf_silver_calendar",
-            #"wf_silver_id_pricing",
-            #"wf_silver_initial_inventory",
-            #"wf_silver_inventory_policy",
-            #"wf_silver_master_plan_procurement",
+            "wf_silver_id_pricing",
+            "wf_silver_initial_inventory",
+            "wf_silver_inventory_policy",
+            "wf_silver_master_plan_procurement",
             #"wf_silver_work_holidays",
-            #"wf_silver_schedule_receipt_requisition",
-            #"wf_silver_sku_producing_plant",
-            #"wf_silver_synaxis_cost_per_unit"
+            "wf_silver_schedule_receipt_requisition",
+            "wf_silver_sku_producing_plant",
+            "wf_silver_synaxis_cost_per_unit"
             #"wf_gold_customer_master",
             #"wf_gold_part_uom_conversion", 
             #"wf_gold_currency_conversion_actual",
@@ -310,9 +310,9 @@ if __name__ == "__main__":
             #"wf_gold_part_master",
             #"wf_gold_CustomerPrice",
             #"wf_gold_partcustomer"
-            "wf_gold_historical_demand_actual",
+            # "wf_gold_historical_demand_actual",
             # "wf_gold_onhand",
-            #"wf_gold_stockout"
+            # "wf_gold_stockout"
             #"wf_gold_supplier",
             #"wf_gold_part_source_make",
             #"wf_gold_part_source_buy",
