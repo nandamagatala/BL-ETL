@@ -309,23 +309,14 @@ def Gold_transformer(
         customer_df = spark.table(customer_table)
         cost_df = spark.table(cost_table)
 
-        ## Step 1: Select necessary columns
-        #step1_df = sku_df.filter(F.lower(F.col("required_receiptrequisition_pt")) == "x").alias("spp"). \
-        #select(
-        #    "sku_code",
-        #    "id_producing_plant",
-        #    F.col("client_code").alias("client_code"),
-        #    "client_name",
-        #    "producing_plant")
-
         step1_df = (
         sku_df
         .filter(F.lower(F.col("required_receiptrequisition_pt")) == "x")
         .filter(F.lower(F.col("Buy-Sell")) != "x")
-        #.filter(
-        # F.col("sku_code").rlike("^[A-Za-z].*") &  # starts with alphabet
-        #(~F.lower(F.col("sku_code")).like("%material%"))  # case-insensitive exclusion
-        #)
+        .filter(
+        F.col("sku_code").rlike("^[A-Za-z].*") &  # starts with alphabet
+        (~F.lower(F.col("sku_code")).like("%material%"))  # case-insensitive exclusion
+        )
         .select(
         "sku_code",
         "id_producing_plant",
@@ -385,7 +376,7 @@ def Gold_transformer(
         .select(
         "joined.*",
         "cost.tipo_costo",
-        F.coalesce(F.col("cost.valor"), F.lit(0)).alias("valor")  # default missing cost to 0
+        F.coalesce(F.col("cost.valor"), F.lit(0)).alias("valor")  
         )
         )
 
