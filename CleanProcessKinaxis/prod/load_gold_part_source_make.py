@@ -322,10 +322,10 @@ def Gold_transformer(
         sku_df
         .filter(F.lower(F.col("required_receiptrequisition_pt")) == "x")
         .filter(F.lower(F.col("Buy-Sell")) != "x")
-        .filter(
-         F.col("sku_code").rlike("^[A-Za-z].*") &  # starts with alphabet
-        (~F.lower(F.col("sku_code")).like("%material%"))  # case-insensitive exclusion
-        )
+        #.filter(
+        # F.col("sku_code").rlike("^[A-Za-z].*") &  # starts with alphabet
+        #(~F.lower(F.col("sku_code")).like("%material%"))  # case-insensitive exclusion
+        #)
         .select(
         "sku_code",
         "id_producing_plant",
@@ -355,19 +355,39 @@ def Gold_transformer(
         step2_df.show(5, truncate=False)
 
         # Step 3: Join with cost table
-        step3_df = step2_df.alias("joined").join(
-            cost_df.alias("cost"),
-            (F.col("joined.sku_code") == F.col("cost.material")) &
-            (F.col("joined.client_code") == F.col("cost.cod_cliente")) &
-            (F.col("joined.id_producing_plant") == F.col("cost.id_producing_plant")),
-            how="left"
-        ).filter(
-            F.col("cost.Mes") == F.month(F.current_date())
-        ).select(
-            "joined.*",
-            "cost.tipo_costo",
-            "cost.valor"
-        ) 
+        #step3_df = step2_df.alias("joined").join(
+        #    cost_df.alias("cost"),
+        #    (F.col("joined.sku_code") == F.col("cost.material")) &
+        #    (F.col("joined.client_code") == F.col("cost.cod_cliente")) &
+        #    (F.col("joined.id_producing_plant") == F.col("cost.id_producing_plant")),
+        #    how="left"
+        #).filter(
+        #F.col("cost.Mes") == F.month(F.current_date())
+        #).select(
+        #    "joined.*",
+        #    "cost.tipo_costo",
+        #    "cost.valor"
+        #) 
+
+        
+        current_month = F.month(F.current_date())
+
+        step3_df = (
+        step2_df.alias("joined")
+        .join(
+        cost_df.alias("cost"),
+        (F.col("joined.sku_code") == F.col("cost.material")) &
+        (F.col("joined.client_code") == F.col("cost.cod_cliente")) &
+        (F.col("joined.id_producing_plant") == F.col("cost.id_producing_plant")) &
+        (F.col("cost.Mes") == current_month),  # include only current month cost
+        how="left"
+         )
+        .select(
+        "joined.*",
+        "cost.tipo_costo",
+        F.coalesce(F.col("cost.valor"), F.lit(0)).alias("valor")  # default missing cost to 0
+        )
+        )
 
         print("step3_df count:", step3_df.count())
         step3_df.show(5, truncate=False)

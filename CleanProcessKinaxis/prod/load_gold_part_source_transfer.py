@@ -387,7 +387,8 @@ def Gold_transformer(
             (F.col("partsite") == F.col("sitevalue_name")) &
             (F.col("partname") == F.col("part_partname"))
         )
-        .withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
+        #.withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
+        .withColumn("suppliersite", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
         .withColumn("transfersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
         .withColumn("source_id", F.concat_ws("_", F.col("sku_code"), F.col("client_code")))
         .withColumn("supplier_id", F.col("id_producing_plant"))
