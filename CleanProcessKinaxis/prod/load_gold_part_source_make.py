@@ -48,7 +48,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+sys.path.append("/Workspace/Users/nsira@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
 import os
@@ -137,12 +137,26 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
     GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process started', ignore=False)
     try:
         df=spark.table(table_name)
+        #df=None
+        #df = spark.table("beliv_prd.synexis.error_test")
+
+
+        df = validator.check_read_status(
+            df=df,
+            table_name="gold_part_source_make",
+            task_execution_id=task_execution_id,
+            workflow_execution_id=workflow_execution_id
+        )
         
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
     except Exception as e:
         GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
         raise e
+
+
+# COMMAND ----------
+
 
 
 # COMMAND ----------
@@ -295,21 +309,12 @@ def Gold_transformer(
         customer_df = spark.table(customer_table)
         cost_df = spark.table(cost_table)
 
-        ## Step 1: Select necessary columns
-        #step1_df = sku_df.filter(F.lower(F.col("required_receiptrequisition_pt")) == "x").alias("spp"). \
-        #select(
-        #    "sku_code",
-        #    "id_producing_plant",
-        #    F.col("client_code").alias("client_code"),
-        #    "client_name",
-        #    "producing_plant")
-
         step1_df = (
         sku_df
         .filter(F.lower(F.col("required_receiptrequisition_pt")) == "x")
         .filter(F.lower(F.col("Buy-Sell")) != "x")
         .filter(
-         F.col("sku_code").rlike("^[A-Za-z].*") &  # starts with alphabet
+        F.col("sku_code").rlike("^[A-Za-z].*") &  # starts with alphabet
         (~F.lower(F.col("sku_code")).like("%material%"))  # case-insensitive exclusion
         )
         .select(
@@ -341,19 +346,39 @@ def Gold_transformer(
         step2_df.show(5, truncate=False)
 
         # Step 3: Join with cost table
-        step3_df = step2_df.alias("joined").join(
-            cost_df.alias("cost"),
-            (F.col("joined.sku_code") == F.col("cost.material")) &
-            (F.col("joined.client_code") == F.col("cost.cod_cliente")) &
-            (F.col("joined.id_producing_plant") == F.col("cost.id_producing_plant")),
-            how="left"
-        ).filter(
-            F.col("cost.Mes") == F.month(F.current_date())
-        ).select(
-            "joined.*",
-            "cost.tipo_costo",
-            "cost.valor"
-        ) 
+        #step3_df = step2_df.alias("joined").join(
+        #    cost_df.alias("cost"),
+        #    (F.col("joined.sku_code") == F.col("cost.material")) &
+        #    (F.col("joined.client_code") == F.col("cost.cod_cliente")) &
+        #    (F.col("joined.id_producing_plant") == F.col("cost.id_producing_plant")),
+        #    how="left"
+        #).filter(
+        #F.col("cost.Mes") == F.month(F.current_date())
+        #).select(
+        #    "joined.*",
+        #    "cost.tipo_costo",
+        #    "cost.valor"
+        #) 
+
+        
+        current_month = F.month(F.current_date())
+
+        step3_df = (
+        step2_df.alias("joined")
+        .join(
+        cost_df.alias("cost"),
+        (F.col("joined.sku_code") == F.col("cost.material")) &
+        (F.col("joined.client_code") == F.col("cost.cod_cliente")) &
+        (F.col("joined.id_producing_plant") == F.col("cost.id_producing_plant")) &
+        (F.col("cost.Mes") == current_month),  # include only current month cost
+        how="left"
+         )
+        .select(
+        "joined.*",
+        "cost.tipo_costo",
+        F.coalesce(F.col("cost.valor"), F.lit(0)).alias("valor")  
+        )
+        )
 
         print("step3_df count:", step3_df.count())
         step3_df.show(5, truncate=False)

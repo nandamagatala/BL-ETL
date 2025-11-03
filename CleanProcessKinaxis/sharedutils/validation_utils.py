@@ -473,6 +473,146 @@ class ValidationUtils:
                 ]
                 # ===========================================================================
 
+    from pyspark.sql import DataFrame
+import pandas as pd
+import io
+
+class ValidationUtils:
+    def __init__(self, spark, globallog, azure_conn, settings):
+        self.spark = spark
+        self.globallog = globallog
+        self.azure_conn = azure_conn
+        self.settings = settings
+
+    def _handle_failure(
+        self,
+        df,
+        event_code,
+        error_message,
+        task_execution_id,
+        workflow_execution_id,
+        table_name,
+        column_names,
+        record_payload
+    ):
+        """Handles validation failure consistently."""
+        self.globallog.error(f"[{event_code}] {error_message}", ignore=False)
+        raise Exception(error_message)
+
+    def check_file_integrity(
+        self,
+        source_path: str,
+        file_name: str,
+        schema,
+        sheet_name: str,
+        skiprows: int = 0,
+        task_execution_id: str = None,
+        workflow_execution_id: str = None,
+        table_name: str = None
+    ) -> pd.DataFrame:
+        """
+        Validation for file integrity before Silver Reader processing.
+
+        Checks performed:
+        - File exists in Azure blob storage
+        - Sheet name exists in Excel file
+        - File schema matches expected Spark schema
+
+        Returns:
+        - A pandas DataFrame if all validations pass.
+        """
+        self.globallog.info(f"[CHECK_FILE_INTEGRITY] Starting validation for file '{file_name}'", ignore=False)
+
+        try:
+            # Verify file existence in blob storage
+            files = self.azure_conn.lista_blobs(
+                self.settings.CRUDOS_CONTAINER_NAME, 
+                basePath=source_path, 
+                extension=".xlsx"
+            )
+            expected_file_path = source_path + file_name
+
+            if expected_file_path not in files:
+                error_message = f"File '{file_name}' not found in '{source_path}'. Files found: {files}"
+                event_code = "ERR_FILE_NOT_FOUND"
+                self._handle_failure(
+                    df=None,
+                    event_code=event_code,
+                    error_message=error_message,
+                    task_execution_id=task_execution_id,
+                    workflow_execution_id=workflow_execution_id,
+                    table_name=table_name,
+                    column_names=[],
+                    record_payload={}
+                )
+
+            # Download Excel file bytes
+            excel_bytes = self.azure_conn.download_file_to_bytes(
+                container=self.settings.CRUDOS_CONTAINER_NAME,
+                path=expected_file_path
+            )
+            excel_file = pd.ExcelFile(io.BytesIO(excel_bytes))
+            available_sheets = excel_file.sheet_names
+
+            # Validate sheet name
+            if sheet_name not in available_sheets:
+                error_message = (
+                    f"Sheet '{sheet_name}' not found in file '{file_name}'. "
+                    f"Available sheets: {available_sheets}"
+                )
+                event_code = "ERR_SHEET_NOT_FOUND"
+                self._handle_failure(
+                    df=None,
+                    event_code=event_code,
+                    error_message=error_message,
+                    task_execution_id=task_execution_id,
+                    workflow_execution_id=workflow_execution_id,
+                    table_name=table_name,
+                    column_names=[],
+                    record_payload={}
+                )
+
+            # Load sheet into pandas DataFrame
+            df = pd.read_excel(io.BytesIO(excel_bytes), sheet_name=sheet_name, skiprows=2)
+            df.columns = [col.strip() for col in df.columns]
+
+            # Schema validation
+            expected_cols = [field.name for field in schema.fields]
+            actual_cols = list(df.columns)
+            missing_cols = [c for c in expected_cols if c not in actual_cols]
+            extra_cols = [c for c in actual_cols if c not in expected_cols]
+
+            if missing_cols or extra_cols:
+                error_message = (
+                    f"Schema mismatch in '{file_name}'. "
+                    f"Missing columns: {missing_cols or 'None'}. "
+                    f"Unexpected columns: {extra_cols or 'None'}."
+                )
+                event_code = "ERR_SCHEMA_MISMATCH"
+                self._handle_failure(
+                    df=None,
+                    event_code=event_code,
+                    error_message=error_message,
+                    task_execution_id=task_execution_id,
+                    workflow_execution_id=workflow_execution_id,
+                    table_name=table_name,
+                    column_names=actual_cols,
+                    record_payload={}
+                )
+
+            self.globallog.info(f"[CHECK_FILE_INTEGRITY] Validation passed for file '{file_name}'", ignore=False)
+            return df
+
+        except Exception as e:
+            self.globallog.error(
+                f"[CHECK_FILE_INTEGRITY] Unexpected error validating '{file_name}': {str(e)}",
+                ignore=False
+            )
+            raise e
+
+
+
+
 
                 # Prepare common error message
                 message = (
