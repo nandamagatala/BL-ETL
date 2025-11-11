@@ -5,6 +5,7 @@ from pyspark.sql.functions import current_timestamp
 import uuid
 import json
 import logging
+from tenacity import retry, stop_after_attempt, wait_fixed
 
 class ExecutionLogger():
     def __init__(self, spark, env_mode, globallog):
@@ -39,6 +40,7 @@ class ExecutionLogger():
         self.EVENT_CATALOG_PATH = "/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils/event_catalog.json"
         self.ETL_EVENT_CATALOG = self._load_event_catalog(self.EVENT_CATALOG_PATH)
 
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def _load_event_catalog(self, path: str) -> Dict:
         try:
             with open(path.replace("file:", ""), "r") as f:
@@ -49,6 +51,8 @@ class ExecutionLogger():
             self.globallog.error(f"Failed to load event catalog from {path}: {str(e)}", ignore=False)
             raise RuntimeError(f"Failed to load event catalog from {path}: {e}")
 
+
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_data_event(self, event_code, task_execution_id, table_name, column_name, record_payload, event_time, error_message):
         try:
             event_meta = self.ETL_EVENT_CATALOG.get(event_code)
@@ -78,6 +82,7 @@ class ExecutionLogger():
             self.globallog.error(f"Error logging data event {event_code}: {str(e)}", ignore=False)
             raise
 
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def _log_event(self, table_name, payload, mode="insert", match_keys=None, exclude_columns=None):
         try:
             if not payload:
@@ -127,6 +132,7 @@ class ExecutionLogger():
             self.globallog.error(f"Failed to log event to table {table_name}: {str(e)}", ignore=False)
             raise
 
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_task_execution_start(self, batch_execution_id, workflow_execution_id, task_name, start_time):
         task_execution_id = str(uuid.uuid4())
 
@@ -155,6 +161,7 @@ class ExecutionLogger():
 
         return task_execution_id
 
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_task_execution_failure(self, task_execution_id, error_message, end_time):
         payload = {
             "task_execution_id": task_execution_id,
@@ -177,7 +184,7 @@ class ExecutionLogger():
             self.globallog.error(f"Failed to log task execution failure: {str(e)}", ignore=False)
             raise
 
-
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_task_execution_success(self,
         task_execution_id: str,
         records_inserted: str,
@@ -206,7 +213,7 @@ class ExecutionLogger():
             self.globallog.error(f"Failed to log task execution success: {str(e)}", ignore=False)
             raise
 
-
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_workflow_execution_start(self,
         batch_execution_id: str,
         workflow_name: str,
@@ -238,7 +245,7 @@ class ExecutionLogger():
 
         return workflow_execution_id
 
-
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_workflow_execution_failure(self,
         workflow_execution_id: str,
         batch_execution_id: str,
@@ -267,7 +274,7 @@ class ExecutionLogger():
             self.globallog.error(f"Failed to log workflow execution failure: {str(e)}", ignore=False)
             raise
 
-
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_workflow_execution_success(self,
         workflow_execution_id: str,
         end_time: datetime
@@ -292,7 +299,7 @@ class ExecutionLogger():
             self.globallog.error(f"Failed to log workflow execution success: {str(e)}", ignore=False)
             raise
 
-
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_workflow_execution_skipped(self,
         batch_execution_id: str,
         workflow_name: str,
@@ -324,7 +331,7 @@ class ExecutionLogger():
             self.globallog.error(f"Failed to log workflow execution skipped: {str(e)}", ignore=False)
             raise
 
-
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_batch_execution_start(self,
         batch_name: str,
         start_time: datetime
@@ -350,7 +357,7 @@ class ExecutionLogger():
             self.globallog.error(f"Failed to log batch execution start: {str(e)}", ignore=False)
             raise
 
-
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_batch_execution_failure(self,
         batch_execution_id: str,
         error_message: str,
@@ -377,7 +384,7 @@ class ExecutionLogger():
             self.globallog.error(f"Failed to log batch execution failure: {str(e)}", ignore=False)
             raise
 
-
+    @retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
     def log_batch_execution_success(self,
         batch_execution_id: str,
         end_time: datetime
