@@ -7,7 +7,7 @@ CREATE OR REPLACE VIEW beliv_prd.synexis.v_resolved_params AS
     dp.env,
     dp.task_name,
     from_json(dp.params_json, 'MAP<STRING, STRING>') AS final_params_map
-  FROM beliv_dev.synexis.workflow_config w
+  FROM beliv_prd.synexis.workflow_config w
   JOIN beliv_prd.synexis.workflow_params dp
     ON w.job_id = dp.workflow_id AND dp.env = 'dev' AND dp.is_current
 
@@ -31,7 +31,7 @@ CREATE OR REPLACE VIEW beliv_prd.synexis.v_resolved_params AS
       ),
       from_json(ov.params_json, 'MAP<STRING, STRING>')
     ) AS final_params_map
-  FROM beliv_dev.synexis.workflow_config w
+  FROM beliv_prd.synexis.workflow_config w
   JOIN beliv_prd.synexis.workflow_params dp
     ON w.job_id = dp.workflow_id AND dp.env = 'dev' AND dp.is_current
   JOIN beliv_prd.synexis.workflow_params ov
