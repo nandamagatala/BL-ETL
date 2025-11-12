@@ -1,0 +1,28 @@
+channel_level_1,channel_level_2,channel_level_3,channel_level_4,channel_level_5,channel_level_6,channel_level_description,channel_level_num
+Total,nan,nan,nan,nan,nan,Total,0
+Total,Retail Channels,nan,nan,nan,nan,Retail Channels,1
+Total,Retail Channels,Retail Offline,nan,nan,nan,Retail Offline,2
+Total,Retail Channels,Retail Offline,Grocery Retailers,nan,nan,Grocery Retailers,3
+Total,Retail Channels,Retail Offline,Grocery Retailers,Convenience Retailers,nan,Convenience Retailers,4
+Total,Retail Channels,Retail Offline,Grocery Retailers,Convenience Retailers,Convenience Stores,Convenience Stores,5
+Total,Retail Channels,Retail Offline,Grocery Retailers,Convenience Retailers,Forecourt Retailers,Forecourt Retailers,5
+Total,Retail Channels,Retail Offline,Grocery Retailers,Supermarkets,nan,Supermarkets,4
+Total,Retail Channels,Retail Offline,Grocery Retailers,Hypermarkets,nan,Hypermarkets,4
+Total,Retail Channels,Retail Offline,Grocery Retailers,Discounters,nan,Discounters,4
+Total,Retail Channels,Retail Offline,Grocery Retailers,Warehouse Clubs,nan,Warehouse Clubs,4
+Total,Retail Channels,Retail Offline,Grocery Retailers,Food/drink/tobacco specialists,nan,Food/drink/tobacco specialists,4
+Total,Retail Channels,Retail Offline,Grocery Retailers,Small Local Grocers,nan,Small Local Grocers,4
+Total,Retail Channels,Retail Offline,Non-Grocery Retailers,nan,nan,Non-Grocery Retailers,3
+Total,Retail Channels,Retail Offline,Non-Grocery Retailers,General Merchandise Stores,nan,General Merchandise Stores,4
+Total,Retail Channels,Retail Offline,Non-Grocery Retailers,Apparel and Footwear Specialists,nan,Apparel and Footwear Specialists,4
+Total,Retail Channels,Retail Offline,Non-Grocery Retailers,Appliances and Electronics Specialists,nan,Appliances and Electronics Specialists,4
+Total,Retail Channels,Retail Offline,Non-Grocery Retailers,Home Products Specialists,nan,Home Products Specialists,4
+Total,Retail Channels,Retail Offline,Non-Grocery Retailers,Health and Beauty Specialists,nan,Health and Beauty Specialists,4
+Total,Retail Channels,Retail Offline,Non-Grocery Retailers,Leisure and Personal Goods Specialists,nan,Leisure and Personal Goods Specialists,4
+Total,Retail Channels,Retail Offline,Non-Grocery Retailers,Other Non-Grocery Retailers,nan,Other Non-Grocery Retailers,4
+Total,Retail Channels,Retail Offline,Vending,nan,nan,Vending,3
+Total,Retail Channels,Retail Offline,Direct Selling,nan,nan,Direct Selling,3
+Total,Retail Channels,Retail E-Commerce,nan,nan,nan,Retail E-Commerce,2
+Total,Non-retail channels,nan,nan,nan,nan,Non-retail channels,1
+Total,Non-retail channels,Hospitality (on-trade),nan,nan,nan,Hospitality (on-trade),2
+Total,Non-retail channels,Hospitality (on-trade),On-trade fountain sales,nan,nan,On-trade fountain sales,3
