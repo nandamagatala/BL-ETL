@@ -1,4 +1,4 @@
-Nivel1,Nivel2,Nivel3,Nivel4,Nivel5,Nivel6,Nivel7,Nivel8,Nivel9,level_description,level_num
+Nivel1,main_industry,industry,category,subcategory,subcategory_2,subcategory_3,subcategory_4,subcategory_5,level_description,level_num
 Industries,,,,,,,,,Industries,1
 Industries,Drinks,,,,,,,,Drinks,2
 Industries,Drinks,Alcoholic Drinks,,,,,,,Alcoholic Drinks,3

@@ -124,21 +124,24 @@ rename_industries = {
 }
 
 columns_industries = ["file_type", "country", "industry", "level_description", "global_brand_name","global_brand_owner", "brand_owner_type", "national_brand_owner", "data_type", "type", "local_brand_name", "year","unit_of_measure", "value", 
-"Nivel2","Nivel3","Nivel4","Nivel5","Nivel6","Nivel7","Nivel8","Nivel9","level_num"]
+"main_industry","category","subcategory","subcategory_2","subcategory_3","subcategory_4","subcategory_5","level_num"]
 
 rename_market_channels = {
     "country"     : ["country",str],
     "industry"    : ["industry",str],
-    "category"    : ["category",str], # Equivalente a Nivel4
+    "category"    : ["category",str], # Equivalente a category
     "subcategory" : ["level_description",str],
     "year"        : ["year",int],
     "value"       : ["value",float],
     "unit"        : ["unit_of_measure",str],
+    "outlet"      : ["channel_level_description",str],
 }
 
-columnas_market = ["country","industry","category","level_description","data_type","unit_of_measure","year","value"]
+columnas_market = ["country","industry","level_description","data_type","unit_of_measure","year","value","main_industry","category","subcategory","subcategory_2","subcategory_3","subcategory_4","subcategory_5","level_num"]
 
-columnas_channels = ["country","industry","category","level_description","data_type","outlet","outlet_hierarchy","unit_of_measure","type","year","value"]
+columnas_channels = ["country","level_description","data_type","unit_of_measure","type","year","value",
+"main_industry","industry","category","subcategory","level_num",
+"channel_level_description","channel_level_num","channel_level_1","channel_level_2","channel_level_3","channel_level_4","channel_level_5","channel_level_6"]
 
 # COMMAND ----------
 
@@ -282,9 +285,20 @@ print(lista_consumers)
 
 # COMMAND ----------
 
-nivels_euromonitor = pd.read_csv("NivelesEuromonitor.csv",sep=",")
+nivels_euromonitor = pd.read_csv("Industries_Levels.csv",sep=",")
 # eliminar cuando el numero Nivel es null
 nivels_euromonitor = nivels_euromonitor[nivels_euromonitor['level_num'].notnull()]
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC #### Subniveles de jearquia para Canales
+
+# COMMAND ----------
+
+channels_levels = pd.read_csv("Channels_Levels.csv",sep=",")
+# eliminar cuando el numero Nivel es null
+channels_levels = channels_levels[channels_levels['channel_level_num'].notnull()]
 
 # COMMAND ----------
 
@@ -314,17 +328,27 @@ for file in lista:
         # Si la columna "global_brand_name" en minusculas tiene el valor "total", eliminar la fila
         df_melted = df_melted[df_melted['global_brand_name'].str.lower() != 'total']
         df_melted = df_melted[df_melted['type'].str.lower().isin(['actual'])]
+        # Eliminar la columna "industry"
+        df_melted = df_melted.drop(columns=['industry','category'])
         # Owner Type
         df_melted["brand_owner_type"] = file.split("_")[-2]
+        df_melted['level_description'] = df_melted['level_description'].str.strip()
         # Hacer un left join con nivels_euromonitor con la columa level_description
         df_melted = pd.merge(df_melted, nivels_euromonitor, how='left', on = 'level_description')
-        # filtar las columnas de industries
         df_melted = df_melted[[col for col in columns_industries if col in df_melted.columns]]
     elif "Industries" == file_type and "market_sizes_industries" in str(file).lower():
         df_melted = rename_dataframe_columns(df_melted, rename_market_channels)
+        df_melted = df_melted.drop(columns=['industry','category'])
+        df_melted['level_description'] = df_melted['level_description'].str.strip()
+        df_melted = pd.merge(df_melted, nivels_euromonitor, how='left', on = 'level_description')
         df_melted = df_melted[[col for col in columnas_market if col in df_melted.columns]]
     elif "Industries" == file_type and "retail_channels_industries" in str(file).lower():
         df_melted = rename_dataframe_columns(df_melted, rename_market_channels)
+        df_melted = df_melted.drop(columns=['industry','category'])
+        df_melted['level_description'] = df_melted['level_description'].str.strip()
+        df_melted['channel_level_description'] = df_melted['channel_level_description'].str.strip()
+        df_melted = pd.merge(df_melted, nivels_euromonitor, how='left', on = 'level_description')
+        df_melted = pd.merge(df_melted, channels_levels, how='left', on = 'channel_level_description')
         df_melted = df_melted[[col for col in columnas_channels if col in df_melted.columns]]
     else:
         df_melted = rename_dataframe_columns(df_melted, rename_economies_consumers)
