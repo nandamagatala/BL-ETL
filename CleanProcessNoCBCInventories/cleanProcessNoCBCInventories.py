@@ -54,17 +54,17 @@ class Settings():
     LOG_CONTAINER = dbutils.secrets.get(scope=env_mode, key='LOG-CONTAINER')
     LOG_FILE      = dbutils.secrets.get(scope=env_mode, key='LOG-FILE')
     # RUTAS DISTRIBUIDORES
-    DIRECCION_ALMACENAMIENTO= "no_cbc/reporte_de_ventas"
-    DIRECCION_ALMACENAMIENTO_INV= "no_cbc/reporte_de_inventarios"
-    diccionario         =f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
-    merica              =f"{DIRECCION_ALMACENAMIENTO}/grupo_merica/"
-    transmundi          =f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
-    impadoel            =f"{DIRECCION_ALMACENAMIENTO}/impadoel/"
-    feduro              =f"{DIRECCION_ALMACENAMIENTO}/feduro/"
-    iberia              =f"{DIRECCION_ALMACENAMIENTO}/iberia/"
-    kasim               =f"{DIRECCION_ALMACENAMIENTO_INV}/kasim/"
-    corripio            =f"{DIRECCION_ALMACENAMIENTO_INV}/corripio/"
-    refresco            =f"{DIRECCION_ALMACENAMIENTO_INV}/refresco/"
+    DIRECCION_ALMACENAMIENTO = "no_cbc/reporte_de_ventas"
+    DIRECCION_ALMACENAMIENTO_INV = "no_cbc/reporte_de_inventarios"
+    diccionario         = f"{DIRECCION_ALMACENAMIENTO}/diccionario/"
+    merica              = f"{DIRECCION_ALMACENAMIENTO}/grupo_merica/"
+    transmundi          = f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
+    impadoel            = f"{DIRECCION_ALMACENAMIENTO}/impadoel/"
+    feduro              = f"{DIRECCION_ALMACENAMIENTO}/feduro/"
+    iberia              = f"{DIRECCION_ALMACENAMIENTO_INV}/iberia/"
+    kasim               = f"{DIRECCION_ALMACENAMIENTO_INV}/kasim/"
+    corripio            = f"{DIRECCION_ALMACENAMIENTO_INV}/corripio/"
+    refresco            = f"{DIRECCION_ALMACENAMIENTO_INV}/refresco/"
 
 settings = Settings()
 
@@ -159,6 +159,18 @@ diccionario_iberia={
     'bodega'          :['warehouse',str],                # warehouse         # Exist
     'level'           :['level',str],                    # level             # Exist
     'year'            :['year',int],                     # year              # New
+}
+
+diccionario_iberia_v2 = {
+    "Product Nbr[COProduct]": ["external_sku", str],
+    "Product Description[COProduct]": ["external_sku_description", str],
+    "Inv Qty (On Hand)": ["cases", float],
+    "report_date": ["report_date", "date"],
+    "inventory_date": ["inventory_date", "date"],
+    "distributor": ["distributor", str],
+    "company": ["company", str],
+    "level": ["level", str],
+    "warehouse": ["warehouse", str],
 }
 
 diccionario_kasim={
@@ -315,26 +327,52 @@ def convertirATabla(df,encabezados,ListaAgregar,dfTabla):
 
 # COMMAND ----------
 
-def limpieza_feduro(df_feduro,filename):
+def limpieza_feduro(df_feduro, filename):
+
+    # Acción para remover headers y renombrar archivo a minúsculas
     df_feduro = df_feduro.rename(columns=df_feduro.iloc[0])
     df_feduro = df_feduro.iloc[1:]
-    filename=str(filename).lower()
-    ###############################################################################
-    filename=filename.replace("inv.beliv","Inv. beliv")
-    filename_t=str(filename.replace(filename.split(' ')[0],'').replace(filename.split(' ')[1],'')).strip()
-    filename_t=filename_t.replace('.xlsx','')
-    meses={'enero':'january','febrero':'february','marzo':'march','abril':'april','mayo':'may','junio':'june','julio':'july','agosto':'august','septiembre':'september','octubre':'october','noviembre':'november','diciembre':'december'}
-    for i in meses.keys():
-        if i in filename_t:
-            filename_t=filename_t.replace(i,meses[i])
-    filename_t=datetime.strptime(filename_t,'%d %B %Y').strftime('%Y-%m-%d')
-    df_feduro['inventory_date']=filename_t
-    df_feduro['inventory_date']=pd.to_datetime(df_feduro['inventory_date'])
-    df_feduro['report_date']=filename_t
-    df_feduro["level"]="TOTAL"
-    df_feduro["bodega"]="FEDURO"
-    df_feduro["year"]=df_feduro["inventory_date"].dt.year
-    ###############################################################################
+    filename = str(filename).lower()
+
+    # Obtención del nombre del archivo con fecha limpia
+    filename = filename.replace("inv.beliv", "Inv. beliv")
+    filename_t = str(filename.replace(filename.split(" ")[0], "").replace(filename.split(" ")[1], "")).strip()
+    filename_t = filename_t.replace(".xlsx", "")
+
+    # Diccionario de traducción de meses de español a inglés
+    meses = {
+        "enero": "january",
+        "febrero": "february",
+        "marzo": "march",
+        "abril": "april",
+        "mayo": "may",
+        "junio": "june",
+        "julio": "july",
+        "agosto": "august",
+        "septiembre": "september",
+        "octubre": "october",
+        "noviembre": "november",
+        "diciembre": "december",
+    }
+
+    # Iteración sobre los meses y reemplazo
+    for mes in meses.keys():
+        if mes in filename_t:
+            filename_t = filename_t.replace(mes, meses[mes])
+
+    # Conversión del nombre de la fecha a DATE
+    filename_t = " ".join(filename_t.split(" ")[-3:])
+    filename_t = datetime.strptime(filename_t, "%d %B %Y").strftime("%Y-%m-%d")
+
+    # Valores de columnas de fechas y nivel de stock
+    df_feduro['inventory_date'] = filename_t
+    df_feduro['inventory_date'] = pd.to_datetime(df_feduro['inventory_date'])
+    df_feduro['report_date'] = filename_t
+    df_feduro["level"] = "TOTAL"
+    df_feduro["bodega"] = "FEDURO"
+    df_feduro["year"] = df_feduro["inventory_date"].dt.year
+
+    # Retorno del dataframe limpio
     return df_feduro
 
 def limpieza_impadoel(df_impadoel,filename,path_date):
@@ -394,30 +432,55 @@ def limpieza_corripio(df_corripio, filename):
     return df_corripio
 
 
-def limpieza_transmundi(df_transmundi,filename):
-    fecha=filename[29:-5]
+def limpieza_transmundi(df_transmundi, filename):
+
+    # Extracción de la fecha de reporte en el nombre del archivo
+    report_date = filename.split(".")[0].split("_")[-1]
+
+    # Extracción y casteo de la fecha del archivo como date
     try:
-        fecha=datetime.strptime(fecha,'%Y%m%d')
-        fecha=fecha.strftime('%Y-%m-%d')
+        report_date = pd.to_datetime(report_date, format="%d-%m-%Y").date()
     except:
-        fecha=datetime.now().strftime('%Y-%m-%d')
-    if "DESCRIPCION" not in df_transmundi.columns:
-        df_transmundi.columns=df_transmundi.iloc[0]
-        df_transmundi=df_transmundi.drop(df_transmundi.index[0])
-    if "Grand Total" not in df_transmundi.columns:
-        df_transmundi["Grand Total"]=df_transmundi.iloc[:,2:].sum(axis=1)
-    if "total" in str(df_transmundi['DESCRIPCION'].iloc[-1]).strip().lower():
-        df_transmundi=df_transmundi.drop(df_transmundi.index[-1])
-    df_transmundi=df_transmundi.rename(columns={"Grand Total":"TRANSMUNDI"})
-    df_transmundi=pd.melt(df_transmundi,id_vars=['DESCRIPCION','REFERENCIA'],var_name='bodega',value_name='cases')
-    df_transmundi['REFERENCIA'] = df_transmundi['REFERENCIA'].astype(str)
-    df_transmundi['REFERENCIA'] = df_transmundi['REFERENCIA'].str.replace('.0', '')
-    df_transmundi["level"]="WAREHOUSE"
-    df_transmundi.loc[df_transmundi['bodega'].str.contains('TRANSMUNDI'), 'level'] = "TOTAL"
-    df_transmundi["report_date"]=fecha
-    df_transmundi["inventory_date"]=fecha
-    df_transmundi["inventory_date"]=pd.to_datetime(df_transmundi["inventory_date"])
-    df_transmundi["year"]=df_transmundi["inventory_date"].dt.year
+        report_date = datetime.now().strftime("%Y-%m-%d")
+
+    # Eliminación de headers para dejar columnas
+    if ("DESCRIPCION" not in df_transmundi.columns):
+        df_transmundi.columns = df_transmundi.iloc[0]
+        df_transmundi = df_transmundi.drop(df_transmundi.index[0])
+
+    # Obtención del gran total según totales de bodegas
+    if ("Grand Total" not in df_transmundi.columns):
+        df_transmundi["Grand Total"] = df_transmundi.iloc[:, 2:].sum(axis=1)
+
+    # Eliminación de filas con totales
+    column_names = ["DESCRIPCION", "REFERENCIA"]
+    for column in column_names:
+        if ("total" in str(df_transmundi[column].iloc[-1]).strip().lower()):
+            df_transmundi = df_transmundi.drop(df_transmundi.index[-1])
+
+    # Transformación de bodegas a columnas diferentes
+    df_transmundi = df_transmundi.rename(columns={"Grand Total": "TRANSMUNDI"})
+    df_transmundi = pd.melt(df_transmundi, id_vars=["DESCRIPCION", "REFERENCIA"], var_name="bodega", value_name="cases")
+    df_transmundi = df_transmundi[~df_transmundi["bodega"].isin(["TRANSMUNDI", "Total general"])]
+
+    # Limpieza del código de SKU externo
+    df_transmundi["REFERENCIA"] = df_transmundi["REFERENCIA"].astype(str)
+    df_transmundi["REFERENCIA"] = df_transmundi["REFERENCIA"].str.replace(".0", "")
+
+    # Nivel de almacen en el que llega el inventario
+    df_transmundi["level"] = "WAREHOUSE"
+
+    # Limpieza de bodegas
+    df_transmundi.loc[df_transmundi["bodega"].str.contains("TRANSMUNDI"), "level"] = "TOTAL"
+
+    # Fechas de reporte e inventario, junto con año
+    df_transmundi["report_date"] = report_date
+    df_transmundi["inventory_date"] = report_date
+    df_transmundi["inventory_datetime"] = pd.to_datetime(df_transmundi["inventory_date"])
+    df_transmundi["year"] = df_transmundi["inventory_datetime"].dt.year
+    df_transmundi = df_transmundi.drop(["inventory_datetime"], axis=1)
+
+    # Retorno del dataframe limpio
     return df_transmundi
 
 def limpieza_iberia(df_iberia):
@@ -511,6 +574,31 @@ def limpieza_iberia(df_iberia):
     dfTerminado['year']=dfTerminado['InventoryDate'].dt.year
     return dfTerminado
 
+company_dictionary = {
+    "01": "NEW YORK",
+    "02": "NEW ENGLAND",
+    "03": "NEW YORK",
+    "04": "NORTH SHORE",
+    "06": "NEW YORK",
+    "07": "NEW ENGLAND",
+}
+
+def limpieza_iberia_v2(df):
+    print(df.info())
+    df["company"] = df["Company"].apply(
+        lambda x: next(
+            (v for k, v in company_dictionary.items() if str(x).startswith(k)),
+            None
+        )
+    )
+    df["inventory_date"] = pd.to_datetime(datetime.today().date())
+    df["Product Description[COProduct]"] = df["Product Description[COProduct]"].apply(lambda x: str(x).split(":")[-1].strip())
+    df.drop(columns=["Class[COProduct]", "Company"], inplace=True)
+    df["level"] = "WAREHOUSE"
+    df["warehouse"] = df["company"]
+    df = df[~df.apply(lambda row: row.astype(str).str.lower().eq("totals").any(), axis=1)]
+    return df
+
 def limpieza_kasim(df_kasim,filename,column,fechaPath):
     try:
         fecha=fechaPath.strftime('%Y-%m-%d')
@@ -571,8 +659,6 @@ def limpieza_refresco(df_refresco, filename, fechaPath):
     df_refresco["year"]=year
     return df_refresco
 
-    
-
 # COMMAND ----------
 
 # MAGIC %md
@@ -599,25 +685,29 @@ class No_CBC:
 
     def funcion_limpieza(self,dataframeO,diccionario_columnas,nombre_fuente,filename,pathDate=None):
         df_general = pd.DataFrame([])
-        column=dataframeO.columns.values[0]
+        column = dataframeO.columns.values[0]
         try:
             try:
                 file=dataframeO
                 if nombre_fuente=='iberia':
-                    file=limpieza_iberia(file)
+                    try:
+                        file=limpieza_iberia(file)
+                    except:
+                        print("Entrada del nuevo formato de Iberia")
+                        file=limpieza_iberia_v2(file)
                     file=self.agregar_columnas_especifico(file,'report_date',pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','IBERIA')
                 file.columns = file.columns.str.strip()
-                if nombre_fuente=='transmundi' and 'historico' not in filename:
-                    file=limpieza_transmundi(file,filename)
-                    file=self.agregar_columnas_especifico(file,'distributor','TRANSMUNDI')
-                    file=self.agregar_columnas_especifico(file,'company','TRANSMUNDI')
-                if nombre_fuente=='feduro' and 'historico' not in filename:
-                    filename=str(filename).lower().replace('cierre','01')
-                    filename=str(filename).lower().replace('setiembre','septiembre')
-                    file=limpieza_feduro(file,filename)
-                    file=self.agregar_columnas_especifico(file,'distributor','FEDURO')
-                    file=self.agregar_columnas_especifico(file,'company','FEDURO')
+                if ((nombre_fuente == "transmundi") and ("historico" not in filename)):
+                    file = limpieza_transmundi(file, filename)
+                    file = self.agregar_columnas_especifico(file, "distributor", "TRANSMUNDI")
+                    file = self.agregar_columnas_especifico(file, "company", "TRANSMUNDI")
+                if ((nombre_fuente == "feduro") and ("historico" not in filename)):
+                    filename = str(filename).lower().replace('cierre','01')
+                    filename = str(filename).lower().replace('setiembre', 'septiembre')
+                    file = limpieza_feduro(file, filename)
+                    file = self.agregar_columnas_especifico(file, 'distributor', 'FEDURO')
+                    file = self.agregar_columnas_especifico(file, 'company', 'FEDURO')
                 if nombre_fuente=='impadoel':
                     file=limpieza_impadoel(file,filename,pathDate)
                     file=self.agregar_columnas_especifico(file,'distributor','IMPA DOEL')
@@ -657,6 +747,7 @@ class No_CBC:
                         file.rename(columns={j:new_name},inplace=True)
                         file[new_name]=self.limpieza_personalizada(file[new_name],new_name)
                         if diccionario_columnas[j][1]=='date':
+                            print(new_name, file[new_name].unique())
                             file[new_name]=pd.to_datetime(file[new_name].astype(str).str[:10], format='%Y-%m-%d', errors='coerce').dt.date
                         else:
                             file[new_name]=file[new_name].astype(diccionario_columnas[j][1])
@@ -670,10 +761,10 @@ class No_CBC:
                     file['distributor']=file['distributor'].str.upper()
                 for j in file.columns.to_list():
                     if file[j].dtype=='object':
-                         try:
-                             file[j]=file[j].str.strip()
-                         except:
-                             print("columna",j,"no corregida con strip")
+                        try:
+                            file[j]=file[j].str.strip()
+                        except:
+                            print("columna",j,"no corregida con strip")
                 df_general = pd.concat([file,df_general],axis=0)
             except Exception as e:
                 print(f"Error en archivo {filename}")
@@ -698,27 +789,27 @@ def metadata_path(str_path):
 	return sourceOrigin,file_name
 
 
-def main(filename,df_entrada,fechaPath=None):
-    sourceOrigin,file_name=metadata_path(filename)
-    print("----------",sourceOrigin, file_name)
+def main(filename, df_entrada, fechaPath=None):
+    sourceOrigin, file_name = metadata_path(filename)
+    print("----------", sourceOrigin, file_name)
     try:
-        print('Entrada shape: '+ str(df_entrada.shape))
+        print('Entrada shape: ' + str(df_entrada.shape))
     except:
-        return None,pd.DataFrame([]),None
-    flagDiccionary=True
-    if sourceOrigin == 'feduro':
-        diccionario=diccionario_feduro
+        return None, pd.DataFrame([]), None
+    flagDiccionary = True
+    if (sourceOrigin == "feduro"):
+        diccionario = diccionario_feduro
     elif sourceOrigin == 'iberia':
         diccionario=diccionario_iberia
     elif sourceOrigin == 'corripio':
         diccionario=diccionario_corripio
     elif sourceOrigin == 'impadoel':
         diccionario=diccionario_impadoel
-    elif sourceOrigin == 'transmundi':
-        diccionario=diccionario_transmundi
+    elif (sourceOrigin == "transmundi"):
+        diccionario = diccionario_transmundi
     elif sourceOrigin == 'kasim':
         if ('historico' in filename):
-            diccionario=diccionario_kasim_historico
+            diccionario = diccionario_kasim_historico
         elif ('historico' not in filename):
             diccionario = diccionario_kasim
     elif sourceOrigin == 'grupo_merica':
@@ -727,13 +818,15 @@ def main(filename,df_entrada,fechaPath=None):
         diccionario=diccionario_refresco
 
     if flagDiccionary:
-        limpieza=No_CBC()
-        df_nocbc= limpieza.funcion_limpieza(df_entrada,diccionario,sourceOrigin,filename,fechaPath)
+        limpieza = No_CBC()
+        df_nocbc = limpieza.funcion_limpieza(df_entrada, diccionario, sourceOrigin, filename, fechaPath)
         print('salida shape : '+ str(df_nocbc.shape))
         print('outputPath: '+'zona-procesados/'+ str(filename))
         if 'inventory_date' in df_nocbc.columns:
-            df_nocbc['year']=pd.to_datetime(df_nocbc['inventory_date']).dt.year
+            df_nocbc['year'] = pd.to_datetime(df_nocbc['inventory_date']).dt.year
             df_nocbc = df_nocbc.applymap(lambda x: x.upper() if type(x) is str else x)
+        print("muestra de la data lista para ir a procesados:")
+        print(df_nocbc.head())
         return df_nocbc
     else:
         print("Posiblemente la inserción de una carpeta")
@@ -751,7 +844,7 @@ def main(filename,df_entrada,fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias=5
+Dias = 5
 
 # COMMAND ----------
 
@@ -760,15 +853,17 @@ Dias=5
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.feduro,extension='xlsx')
+lista = azureConnection.blobs_from(dias=Dias, container=settings.CRUDOS_CONTAINER_NAME, basePath=settings.feduro, extension="xlsx")
 for file in lista:
-    if "inv." in file.lower():
-        print('________   ' + file+ '   ________')
-        fechaPath=pd.to_datetime(file.replace(settings.feduro,'')[:10])
-        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-        df_nocbc = main(file,lecture,fechaPath)
-        file=str(file.replace("Inv.","Inv").split('.')[0]).replace(' ','').replace('reporte_de_ventas/','reporte_de_inventarios/')
-        azureConnection.upload_dataframe(df_nocbc,file,settings.PROCESADOS_CONTAINER_NAME)
+    print("file", file)
+    if "inv" in file.lower():
+        print('________   ' + file + '   ________')
+        fechaPath = pd.to_datetime(file.replace(settings.feduro, "")[:10])
+        print("fechaPath", fechaPath)
+        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME, path=file)
+        df_nocbc = main(file, lecture, fechaPath)
+        file = str(file.replace("Inv.", "Inv").split(".")[0]).replace(" ", "").replace("reporte_de_ventas/", "reporte_de_inventarios/")
+        azureConnection.upload_dataframe(df_nocbc, file, settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -808,17 +903,28 @@ for file in lista:
 
 # COMMAND ----------
 
-lista = azureConnection.blobs_from(dias=Dias,container=settings.CRUDOS_CONTAINER_NAME,basePath=settings.transmundi,extension='xlsx')
+lista = azureConnection.blobs_from(dias=Dias, container=settings.CRUDOS_CONTAINER_NAME, basePath=settings.transmundi, extension="xlsx")
+
 for file in lista:
-    print('________   ' + file+'   ________')
-    try:
-        fechaPath=pd.to_datetime(file.replace(settings.transmundi,'')[:10])
-        lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file,sheet_name="1")
-        df_nocbc = main(file,lecture,fechaPath)
-        file=str(file.split('.')[0]).replace(' ','').replace('reporte_de_ventas/','reporte_de_inventarios/')
-        azureConnection.upload_dataframe(df_nocbc,file,settings.PROCESADOS_CONTAINER_NAME)
-    except:
-        print("No se pudo leer la hoja 1")
+    print('________   ' + file + '   ________')
+        
+    # Fecha de reporte
+    report_date = pd.to_datetime(file.split(".")[0].split("_")[-1], format="%d-%m-%Y").date()
+
+    # Lectura del archivo con pestaña stock
+    lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME, path=file, sheet_name="stock")
+
+    # Caso en el que no se encuentre la pestaña stock
+    if (lecture is None):
+        print("\t-> No se encontró la pestaña stock\n\n")
+        continue
+
+    # Limpieza del archivo
+    df_nocbc = main(file, lecture, report_date)
+    file = str(file.split(".")[0]).replace(" ", "").replace("reporte_de_ventas/", "reporte_de_inventarios/")
+
+    # Subida del archivo
+    azureConnection.upload_dataframe(df_nocbc, file, settings.PROCESADOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
@@ -841,8 +947,10 @@ for file in lista:
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
     df_nocbc = main(file,lecture,fechaPath)
     allCompanies=pd.concat([allCompanies,df_nocbc],ignore_index=True)
-    allCompanies["external_sku"] = allCompanies["external_sku"].replace("",np.nan)
+    if 'external_sku' in allCompanies.columns: allCompanies["external_sku"] = allCompanies["external_sku"].replace("",np.nan)
     file=file.replace(file.split('/')[-1],'allCompanies').replace('reporte_de_ventas/','reporte_de_inventarios/')
+    df = spark.createDataFrame(allCompanies)
+    display(df)
     azureConnection.upload_dataframe(allCompanies,file.replace(file.split('/')[-1],'allCompanies'),settings.PROCESADOS_CONTAINER_NAME)
     fechaA=fechaPath
 

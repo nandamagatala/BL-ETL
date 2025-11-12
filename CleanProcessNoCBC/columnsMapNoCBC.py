@@ -260,6 +260,14 @@ diccionario_iberia={
     'original_company':['original_company',str],            # sales_date        # exist
 }
 
+diccionario_iberia_v2 = {
+    "date[date]": ["sales_date", "datetime64[ns]"],
+    "product nbr[coproduct]": ["external_sku", str],
+    "product description[product]": ["external_sku_description", str],
+    "original company": ["original_company", str],
+    "qty shipped": ["cases_distributor", int],
+}
+
 diccionario_islena={
     'report_date':['report_date','datetime64[ns]'],      # report_date       # exist
     'distributor':['distributor',str],                   # distributor       # exist
