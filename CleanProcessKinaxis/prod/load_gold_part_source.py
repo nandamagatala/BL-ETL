@@ -4,6 +4,7 @@ dbutils.widgets.text("batch_execution_id", "")
 dbutils.widgets.text("table_name", "")
 dbutils.widgets.text("tbl_partsourcemake", "")
 dbutils.widgets.text("tbl_partsourcetransfer", "")
+dbutils.widgets.text("supplier_table", "")
 dbutils.widgets.text("workflow_name", "")
 dbutils.widgets.text("task_name", "")
 dbutils.widgets.text("file_name", "")
@@ -16,6 +17,7 @@ batch_execution_id = dbutils.widgets.get("batch_execution_id")
 table_name = dbutils.widgets.get("table_name")
 tbl_partsourcemake = dbutils.widgets.get("tbl_partsourcemake")
 tbl_partsourcetransfer = dbutils.widgets.get("tbl_partsourcetransfer")
+supplier_table = dbutils.widgets.get("supplier_table")
 workflow_name = dbutils.widgets.get("workflow_name")
 task_name = dbutils.widgets.get("task_name")
 file_name = dbutils.widgets.get("file_name")
@@ -29,7 +31,7 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 # COMMAND ----------
 
 import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+sys.path.append("/Workspace/Users/nsira@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
 import os
@@ -194,7 +196,7 @@ def Gold_transformer(df,tbl_partsourcemake: str = None,tbl_partsourcetransfer: s
         df = validator.check_reference(
                 df=df,
                 df_cols=["supplier_id"],
-                ref_table_name="beliv_prd.synexis.gold_supplier",
+                ref_table_name=  supplier_table,
                 table_cols=["id"],
                 task_execution_id=task_execution_id,
                 workflow_execution_id=workflow_execution_id,
