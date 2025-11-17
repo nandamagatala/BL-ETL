@@ -10,6 +10,7 @@ dbutils.widgets.text("workflow_name", "")
 dbutils.widgets.text("task_name", "")
 dbutils.widgets.text("file_name", "")
 dbutils.widgets.text("target_table", "")
+dbutils.widgets.text("part_table", "")
 dbutils.widgets.dropdown("is_first_task", "false", ["true", "false"])
 dbutils.widgets.dropdown("is_last_task", "false", ["true", "false"])
 
@@ -21,6 +22,7 @@ client_equivalence_matrix = dbutils.widgets.get("client_equivalence_matrix")
 sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 customer_table = dbutils.widgets.get("customer_table")
 cost_table = dbutils.widgets.get("cost_table")
+part_table = dbutils.widgets.get("part_table")
 workflow_name = dbutils.widgets.get("workflow_name")
 task_name = dbutils.widgets.get("task_name")
 file_name = dbutils.widgets.get("file_name")
@@ -48,7 +50,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import sys
-sys.path.append("/Workspace/Users/nsira@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
 import os
@@ -141,12 +143,12 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
         #df = spark.table("beliv_prd.synexis.error_test")
 
 
-        df = validator.check_read_status(
-            df=df,
-            table_name="gold_part_source_make",
-            task_execution_id=task_execution_id,
-            workflow_execution_id=workflow_execution_id
-        )
+        #df = validator.check_read_status(
+        #   df=df,
+        #   table_name="gold_part_source_make",
+        #   task_execution_id=task_execution_id,
+        #   workflow_execution_id=workflow_execution_id
+        #
         
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
@@ -308,6 +310,7 @@ def Gold_transformer(
         sku_df = spark.table(sku_table)
         customer_df = spark.table(customer_table)
         cost_df = spark.table(cost_table)
+        
 
         step1_df = (
         sku_df
@@ -435,10 +438,11 @@ def Gold_transformer(
             .withColumn("partsite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
             #.withColumn("suppliersite", F.concat_ws("_", F.col("client_code"), F.col("cust.site_name")))
             .withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))#Should work
-            .withColumn("source_id", F.concat_ws("_", F.col("sku_code"), F.col("client_code")))
+            .withColumn("source_id", F.lit("Internal"))
             .withColumn("supplier_id", F.col("id_producing_plant"))
             .withColumn("minimumqty", F.col("moq") * F.col("ratio"))
             .withColumn("fixedleadtime", F.col("lead_time"))
+            .withColumn("target", F.col("ratio"))
             .withColumn("type", F.lit("make"))
             .withColumn("execution_id", F.lit(task_execution_id))
             .withColumn("workflow_execution_id", F.lit(workflow_execution_id))
@@ -447,7 +451,7 @@ def Gold_transformer(
         # Step 7: Aggregate costs
         basket_df = enriched_df.groupBy(
             "basekey", "partname", "partsite", "suppliersite", "source_id", "supplier_id",
-            "minimumqty", "fixedleadtime", "type", "execution_id", "workflow_execution_id"
+            "minimumqty", "fixedleadtime", "ratio", "type", "execution_id", "workflow_execution_id"
         ).agg(
             F.sum(F.col("valor")).alias("unitcost"),
             F.sum(F.when(F.col("tipo_costo") == "RAW MATERIALS", F.col("valor")).otherwise(0)).alias("materialcost"),
@@ -462,13 +466,13 @@ def Gold_transformer(
             F.col("basekey"), F.col("partname"), F.col("partsite"), F.col("suppliersite"),
             F.col("source_id"), F.col("supplier_id"), F.col("minimumqty"),
             F.col("unitcost"), F.col("materialcost"), F.col("laborcost"),
-            F.col("overheadcost"), F.col("overheadcost2"), F.col("fixedleadtime")
+            F.col("overheadcost"), F.col("overheadcost2"), F.col("fixedleadtime"), F.col("ratio")
         )
 
         final_columns = [
             "basekey", "partname", "partsite", "suppliersite", "source_id", "supplier_id",
             "minimumqty", "unitcost", "materialcost", "laborcost", "overheadcost",
-            "overheadcost2", "fixedleadtime", "type", "integration_id",
+            "overheadcost2", "fixedleadtime" , "ratio" , "type", "integration_id",
             "execution_id", "workflow_execution_id","create_timestamp","last_updated_timestamp","record_key_hash"
         ]
 
@@ -500,7 +504,7 @@ def Gold_transformer(
         validated_df = validator.check_reference(
             df=df,                              # Your DataFrame to validate
             df_cols=["partname", "partsite"],     # Columns in the main DataFrame
-            ref_table_name= "beliv_prd.synexis.gold_part_master", # Reference table in your catalog
+            ref_table_name= part_table, # Reference table in your catalog
             table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
             task_execution_id=task_execution_id,   # Current task execution ID
             workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
