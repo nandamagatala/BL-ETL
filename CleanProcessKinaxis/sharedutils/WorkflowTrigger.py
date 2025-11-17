@@ -1,8 +1,3 @@
-%pip install azure-functions
-%pip install databricks-sql-connector
-%pip install dotenv
-%restart_python
-
 import os
 import json
 import logging
@@ -25,28 +20,52 @@ def get_db_connection():
 
     server_hostname = 'adb-2702793180102599.19.azuredatabricks.net'
     http_path = '/sql/1.0/warehouses/87c4789c76dbf319'
-    token = 'dapif77a97ab08b8e22d07fe2fc195a2d252-3'
+    token = 'dapi101b6c0e7574af7ab141618e41225e4c-3'
 
     return sql.connect(server_hostname=server_hostname, http_path=http_path, access_token=token)
 
 
 
 
-# --------------------------- Fetch Job ID from workflow_config ---------------------------
+# --------------------------- Fetch Job ID and Truncate Table ---------------------------
 def get_job_id_for_workflow(workflow_name: str):
+    """
+    Fetch the job_id for a given workflow from workflow_config.
+    If workflow_name starts with 'wf_', remove it and truncate the corresponding table.
+    Example:
+        workflow_name = 'wf_customer_master' -> table_name = 'customer_master'
+    """
+
     query = """
         SELECT job_id
-        FROM beliv_dev.synexis.workflow_config
+        FROM beliv_prd.synexis.workflow_config
         WHERE workflow_name = ?
           AND active_flag = true
         LIMIT 1
     """
+
     with get_db_connection() as conn, conn.cursor() as cursor:
+        # Fetch job_id
         cursor.execute(query, (workflow_name,))
         row = cursor.fetchone()
         if not row:
             raise ValueError(f"No active job_id found for workflow_name={workflow_name}")
-        return row[0]
+        job_id = row[0]
+
+        # Derive table name by removing 'wf_' prefix if present
+        table_name = workflow_name[3:] if workflow_name.startswith("wf_") else workflow_name
+
+        # Construct full table name (schema.table)
+        full_table_name = f"beliv_prd.synexis.{table_name}"
+
+        # Truncate the target table
+        truncate_query = f"TRUNCATE TABLE {full_table_name}"
+        cursor.execute(truncate_query)
+        conn.commit()
+
+        print(f"✅ Table {full_table_name} truncated successfully.")
+        return job_id
+
 
 from datetime import datetime
 
@@ -123,7 +142,7 @@ def get_params_from_view(workflow_id: str, env: str, task_name: str = None):
 # --------------------------- Trigger Databricks Job -----------------------------
 def trigger_databricks_job(workflow_name: str, env: str, task_params: dict, batch_id: str):
     databricks_instance = 'https://adb-2702793180102599.19.azuredatabricks.net'
-    databricks_token = 'dapif77a97ab08b8e22d07fe2fc195a2d252-3'
+    databricks_token = 'dapi101b6c0e7574af7ab141618e41225e4c-3'
 
     if not databricks_instance or not databricks_token:
         raise ValueError("Databricks instance or token is missing")
@@ -357,43 +376,45 @@ if __name__ == "__main__":
     try:
         # ---------------- Configurable Parameters ----------------
         workflow_list = [
-            # "wf_bronze_schedule_receipt_requisition",
+            # "wf_bronze_schedule_receipt_requisition"
             # "wf_bronze_sku_producing_plant",
-            # "wf_bronze_synaxis_cost_per_unit"
-            # "wf_gold_part_master",
-            # "wf_gold_customer_master",
+            # "wf_bronze_synaxis_cost_per_unit",
+            # "wf_silver_bill_of_material",
+            # "wf_silver_work_holidays",
+            # "wf_silver_calendar",
+            # "wf_silver_id_pricing",
+            # "wf_silver_initial_inventory"
+            # "wf_silver_inventory_policy",
+            # "wf_silver_masterplan_procurement"
+            # "wf_silver_schedule_receipt_requisition",
+            # "wf_silver_sku_producing_plant",
+            # "wf_silver_synaxis_cost_per_unit",
+            "wf_gold_part_master",
+            # "wf_gold_site_master",
+            # "wf_gold_customer_master"
             # "wf_gold_part_uom_conversion",
             # "wf_gold_currency_conversion_actual",
             # "wf_gold_currency_conversion_forecast",
             # "wf_gold_unit_of_measure",
-            # "wf_gold_site_master",
             # "wf_gold_CustomerPrice",
-            # "wf_gold_partcustomer",
+            # "wf_gold_partcustomer"
             # "wf_gold_historical_demand_actual",
+            # "wf_gold_sellin_nocbc"
             # "wf_gold_onhand",
             # "wf_gold_stockout",
-            # "wf_silver_bill_of_material",
-            # "wf_silver_work_holidays"
-            # "wf_silver_calendar"
-            "wf_gold_calendar_date_dim"
-            # "wf_silver_id_pricing"
-            # "wf_silver_initial_inventory"
-            # "wf_silver_inventory_policy",
-            # "wf_silver_masterplan_procurement",
+            # "wf_gold_calendar_date_dim",
             # "wf_gold_supplier",
             # "wf_gold_part_source_make",
             # "wf_gold_part_source_buy",
             # "wf_gold_part_source_transfer",
             # "wf_gold_part_source",
-            # "wf_gold_part_supplier_mapping"
+            # "wf_gold_part_supplier_mapping",
             # "wf_gold_ScheduledReceiptRequisition",
             # "wf_gold_bill_of_material"
-            # "wf_silver_schedule_receipt_requisition",
-            # "wf_silver_sku_producing_plant",
-            # "wf_silver_synaxis_cost_per_unit"
+
         ]
-        env = "dev"             # Configurable environment
-        wait_time = 300         # Seconds gap between workflow executions
+        env = "qa"             # Configurable environment
+        wait_time = 0         # Seconds gap between workflow executions
 
         # ---------------- Build batch_json dynamically ----------------
         batch_json = {

@@ -33,6 +33,9 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pyarrow
 %pip install openpyxl
 %pip install fastparquet
+%pip install azure-identity azure-keyvault-secrets
+%pip install msal
+
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -40,8 +43,10 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 import sys
 sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
-from validation_utils import ValidationUtils
+from validation_utils_test import ValidationUtils
 import os
+# from sendautomatedemail import SendAutomatedEmail
+
 
 # COMMAND ----------
 
@@ -140,6 +145,71 @@ def Gold_reader(spark,table_name: str = None, task_execution_id:str =None,workfl
 
 # COMMAND ----------
 
+df = spark.table(table_name).filter(upper(trim(col("type"))) == "CUSTOMER")
+task_execution_id ="99"
+workflow_execution_id= "99"
+
+df =df.select(
+expr("CAST(site_value AS STRING)").alias("id"),
+expr("concat(CAST(site_name AS STRING),'_', CAST(site_value AS STRING))").alias("sitevalue_name"),
+col("site_name").alias("name"),
+col("cluster"),
+col("region_comercial"),
+col("region"),
+col("country"),
+col("type_financial").alias("financial_type")
+).withColumn(
+    "integration_id", col("sitevalue_name")
+).withColumn("execution_id", lit(task_execution_id)).withColumn("workflow_execution_id", lit(workflow_execution_id)).withColumn("create_timestamp", current_timestamp()).withColumn("last_updated_timestamp",current_timestamp()).withColumn(
+    "record_key_hash", sha2(
+        concat_ws("~", "id", "sitevalue_name", "name", "cluster", "region_comercial", "region", "country", "financial_type"),
+        256
+    )
+)
+
+# display(df)
+
+#final_union_df = final_union_df.withColumn("site_value", lit(9999))
+# final_union_df= final_union_df.union(final_union_df.limit(10))
+
+
+# Example: duplicate check
+df = validator.check_duplicates(
+df=df,
+key_columns=["id", "sitevalue_name"],
+task_execution_id=task_execution_id,
+workflow_execution_id=workflow_execution_id,
+table_name="gold_customer_master"
+)
+
+# display(df)
+
+df = df.withColumn("sitevalue_name", lit("9999"))
+
+# display(df)
+
+df = validator.check_reference(
+df=df,
+df_cols=["sitevalue_name"],
+ref_table_name="beliv_prd.synexis.gold_site_master",
+table_cols=["value"],
+task_execution_id="task_execution_id",
+workflow_execution_id="workflow_execution_id",
+table_name="gold_customer_master",
+report_type="error",
+filter_rows=False
+)
+
+
+display(df)
+
+
+
+# GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process of {file_name} completed', ignore=False)
+
+
+# COMMAND ----------
+
 def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =None):
     GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process of started', ignore=False)
     try:
@@ -174,7 +244,7 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
             table_name="gold_customer_master"
         )
 
-        df = df.withColumn("sitevalue_name", lit("9999"))
+        # df = df.withColumn("sitevalue_name", lit("9999"))
 
         df = validator.check_reference(
             df=df,
