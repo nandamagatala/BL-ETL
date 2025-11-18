@@ -18,9 +18,6 @@ target_table = dbutils.widgets.get("target_table")
 is_first_task = dbutils.widgets.get("is_first_task") == "true"
 is_last_task = dbutils.widgets.get("is_last_task") == "true"
 
-
-
-
 # COMMAND ----------
 
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
@@ -33,6 +30,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pyarrow
 %pip install openpyxl
 %pip install fastparquet
+%pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
@@ -178,7 +176,7 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
             table_name="gold_customer_master"
         )
 
-        df = df#.withColumn("site", lit(9999))
+        df = df  #.withColumn("sitevalue_name", lit(9999))
 
         df = validator.check_reference(
             df=df,
@@ -198,10 +196,6 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
     except Exception as e:
         GLOBALLOG.error(f'{GLOBALLOG.filename} Error during Gold transformation of {file_name}: {str(e)}', ignore=False)
         raise e
-
-# COMMAND ----------
-
-
 
 # COMMAND ----------
 

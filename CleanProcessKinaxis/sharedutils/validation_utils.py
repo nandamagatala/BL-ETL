@@ -1,12 +1,49 @@
+# %pip install azure-storage-blob
+# %pip install fsspec
+# %pip install pyarrow
+# %pip install openpyxl
+# %pip install fastparquet
+# %pip install msal
+# %pip install azure-identity azure-keyvault-secrets
+# %pip install pandas
+
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 from datetime import datetime, timezone
 import sys
 from functools import reduce
 from operator import or_
+from azure.identity import DefaultAzureCredential
+from azure.keyvault.secrets import SecretClient
+import os
+import json
+import pandas as pd
+
 
 sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from Execution_Logger import ExecutionLogger
+from sendautomatedemail1 import SendAutomatedEmail
+
+
+
+# ------------------------------------------------------
+# CLASS: Settings
+# ------------------------------------------------------
+class Settings:
+    """
+    Loads and stores configuration values for the Databricks job.
+    """
+
+    def __init__(self):
+            # ENVIRONMENT
+        try:
+            self.env_mode = dbutils.widgets.get('ENV_MODE')
+        except:
+            self.env_mode = "kvBelivDataProd"
+
+
+        self.kinaxis_env_mode = "kvBelivDataProd" if os.environ.get('KINAXIS_ENV') == "PRD" else "kvBelivDataDev"
+
 
 
 class ValidationUtils:
@@ -17,6 +54,91 @@ class ValidationUtils:
         self.batch_execution_id = batch_execution_id
         self.workflow_name = workflow_name
         self.logger = ExecutionLogger(spark, env_mode, globallog)
+
+    @staticmethod
+    def get_secret(scope: str, key: str) -> str:
+        """
+        Retrieve a secret from Databricks dbutils, environment variable, or Azure Key Vault.
+        """
+        try:
+            if 'dbutils' in globals():
+                return globals()['dbutils'].secrets.get(scope=scope, key=key)
+            elif hasattr(sys.modules.get('__main__'), 'dbutils'):
+                return sys.modules['__main__'].dbutils.secrets.get(scope=scope, key=key)
+        except Exception:
+            pass
+
+        # Fallback to Azure Key Vault
+        try:
+            vault_name = os.environ.get("KEY_VAULT_NAME", scope)
+            kv_uri = f"https://{vault_name}.vault.azure.net"
+            credential = DefaultAzureCredential()
+            client = SecretClient(vault_url=kv_uri, credential=credential)
+            secret = client.get_secret(key)
+            return secret.value
+        except Exception as e:
+            raise RuntimeError(f"Unable to retrieve secret for scope={scope}, key={key}: {e}")
+        
+
+    @staticmethod
+    def to_dataframe(record_payload):
+        if not record_payload:
+            return pd.DataFrame()
+        if isinstance(record_payload, str):
+            return pd.DataFrame(json.loads(record_payload))
+        return pd.DataFrame(record_payload)
+
+    
+    def send_notification(self, job_name: str, error_type: str, event_code: str,
+                           table_name: str, error_message: str, record_payload: dict, df_payload=None):
+        """
+        Sends notifications using SendAutomatedEmail based on job name and error type.
+        Config is fetched dynamically from beliv_prd.synexis.notification_config.
+        """
+
+        #  ---  Send Notification (both for warning and error) ---
+        try:
+            self.globallog.info("[HANDLE_FAILURE] Sending notification...", ignore=False)
+            settings = Settings()
+            env_mode = settings.env_mode  #"kvBelivDataProd"
+
+            send_email = SendAutomatedEmail(
+                ValidationUtils.get_secret(scope=env_mode, key='TENANT-ID-APPLICATION-KV'),
+                ValidationUtils.get_secret(scope=env_mode, key='CLIENT-ID-APPLICATION-KV'),
+                ValidationUtils.get_secret(scope=env_mode, key='CLIENT-SECRET-APPLICATION-KV'),
+                table_name,
+                SendAutomatedEmail.Event.WARNING.value if error_type.lower() == "warning"
+                else SendAutomatedEmail.Event.FAILURE.value
+            )
+
+            df = self.to_dataframe(record_payload)
+
+            # Convert the DataFrame to HTML for the email body
+            body = f"""
+                <h2>{error_type.upper()} Notification</h2>
+                <p><b>Workflow Name:</b> wf_{table_name}</p>
+                <p><b>Table:</b> {table_name}</p>
+                <p><b>Event Code:</b> {event_code}</p>
+                <p><b>Message:</b> {error_message}</p>
+                <p><b>Timestamp:</b> {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}</p>
+                <p><b>Invalid Records:</b></p>
+                {df.to_html(index=False)}
+            """
+
+            section_type = (
+                SendAutomatedEmail.Section.WARNINGS.value
+                if error_type.lower() == "warning"
+                else SendAutomatedEmail.Section.ERRORS.value
+            )
+
+            send_email.addHTML(section_type, body)
+            send_email.sendEmail()
+            self.globallog.info("[HANDLE_FAILURE] Notification sent successfully", ignore=False)
+            # Inline notification end
+        except Exception as e:
+            print(f"step 40:{table_name}, {event_code}, {error_type} , {str(e)}")
+            self.globallog.info(f"[HANDLE_FAILURE] Failed to send notification: {str(e)}", ignore=False)
+
 
     def _handle_failure(
         self,
@@ -53,6 +175,22 @@ class ValidationUtils:
             self.globallog.info("[HANDLE_FAILURE] Data event logged successfully", ignore=False)
         except Exception as e:
             self.globallog.info(f"[HANDLE_FAILURE] Failed to log data event: {str(e)}", ignore=False)
+
+        # ---  Send Notification (both for warning and error) ---
+        try:
+            self.globallog.info("[HANDLE_FAILURE] Sending notification...", ignore=False)
+            self.send_notification(
+                job_name=f"wf_{table_name}",
+                error_type="failure" if error_type == "error" else error_type,
+                event_code=event_code,
+                table_name=table_name,
+                error_message=error_message,
+                record_payload=record_payload
+            )
+        except Exception as e:
+            print(f"step 40:{table_name}, {event_code}, {error_type} , {str(e)}")
+            self.globallog.info(f"[HANDLE_FAILURE] Failed to send notification: {str(e)}", ignore=False)
+
 
         # If it's a warning, stop here → log and move on
         if error_type.lower() == "warning":
@@ -97,6 +235,69 @@ class ValidationUtils:
 
 
     def check_duplicates(
+        self,
+        df: DataFrame,
+        key_columns: list,
+        task_execution_id: str,
+        workflow_execution_id: str,
+        table_name: str
+        ) -> DataFrame:
+
+        self.globallog.info(f"[CHECK_DUPLICATES] Running duplicate check on {table_name} using keys {key_columns}", ignore=False)
+
+        sample_record_limit = int(100)
+
+        dup_groups = (
+            df.groupBy([F.col(c) for c in key_columns])
+            .count()
+            .filter(F.col("count") > 1)
+        )
+
+        dup_count = dup_groups.count()
+        self.globallog.info(f"[CHECK_DUPLICATES] Duplicate count = {dup_count}", ignore=False)
+
+        if dup_count > 0:
+
+            # get duplicate keys
+            duplicate_keys_df = dup_groups.select(*key_columns).distinct()
+
+            # ✔ NEW: limit to 10 sample records only
+            duplicate_keys_df = duplicate_keys_df.limit(10)
+
+            # sanitize data types
+            unsafe_types = ("decimal", "timestamp", "date")
+            sanitize_cols = [
+                f.name for f in duplicate_keys_df.schema.fields
+                if f.dataType.typeName() in unsafe_types
+            ]
+            duplicate_keys_df = duplicate_keys_df.select([
+                F.col(c).cast("string").alias(c) if c in sanitize_cols else F.col(c)
+                for c in duplicate_keys_df.columns
+            ])
+
+            # convert to list-of-JSON-records
+            sample_list = duplicate_keys_df.toPandas().to_dict(orient="records")
+            sample_payload = sample_list if sample_list else {}
+
+            error_message = f"Duplicate check failed: {dup_count} duplicate groups found on keys {key_columns} in {table_name}"
+            event_code = "ERR_DUPLICATES"
+
+            self._handle_failure(
+                df=df,
+                event_code=event_code,
+                error_message=error_message,
+                task_execution_id=task_execution_id,
+                workflow_execution_id=workflow_execution_id,
+                table_name=table_name,
+                column_names=key_columns,
+                record_payload=sample_payload
+            )
+
+        self.globallog.info(f"[CHECK_DUPLICATES] Passed. No duplicates found on {key_columns} for {table_name}", ignore=False)
+        return df
+
+
+    def check_duplicates1(
         self,
         df: DataFrame,
         key_columns: list,
@@ -162,88 +363,6 @@ class ValidationUtils:
 
         self.globallog.info(f"[CHECK_DUPLICATES] Passed. No duplicates found on {key_columns} for {table_name}", ignore=False)
         return df
-
-
-
-    # def check_duplicates(
-    #     self,
-    #     df: DataFrame,
-    #     key_columns: list,
-    #     task_execution_id: str,
-    #     workflow_execution_id: str,
-    #     table_name: str
-    # ) -> DataFrame:
-    #     """
-    #     Checks for duplicate rows based on key_columns.
-    #     If duplicates found, logs error & fails workflow with:
-    #     - event_code
-    #     - columns used
-    #     - sample record payload
-    #     Returns df if valid.
-    #     """
-    #     self.globallog.info(f"[CHECK_DUPLICATES] Running duplicate check on {table_name} using keys {key_columns}", ignore=False)
-
-    #     dup_groups = (
-    #         df.groupBy([F.col(c) for c in key_columns])
-    #         .count()
-    #         .filter(F.col("count") > 1)
-    #     )
-
-    #     dup_count = dup_groups.count()
-    #     self.globallog.info(f"[CHECK_DUPLICATES] Duplicate count = {dup_count}", ignore=False)
-
-    #     if dup_count > 0:
-    #         # get a sample duplicate group key
-    #         sample_keys = dup_groups.limit(1).collect()
-    #         sample_key_values = {}
-    #         if sample_keys:
-    #             row = sample_keys[0]
-    #             for c in key_columns:
-    #                 sample_key_values[c] = row[c] if c in row else None
-
-    #         # get a sample full record matching those keys
-    #         if sample_key_values:
-    #             # build a combined condition expression
-    #             cond_expr = None
-    #             for c in key_columns:
-    #                 expr = (F.col(c) == sample_key_values[c])
-    #                 cond_expr = expr if cond_expr is None else (cond_expr & expr)
-
-    #             if cond_expr is not None:
-    #                 mismatch_df = df.filter(cond_expr).limit(1)
-
-    #                 # --- SANITIZE unsafe data types for JSON serialization ---
-    #                 unsafe_types = ("decimal", "timestamp", "date")
-    #                 sanitize_cols = [
-    #                     f.name for f in mismatch_df.schema.fields
-    #                     if f.dataType.typeName() in unsafe_types
-    #                 ]
-    #                 mismatch_df = mismatch_df.select([
-    #                     F.col(c).cast("string").alias(c) if c in sanitize_cols else F.col(c)
-    #                     for c in mismatch_df.columns
-    #                 ])
-
-    #                 sample_list = mismatch_df.toPandas().to_dict(orient="records")
-    #                 if sample_list:
-    #                     sample_payload = sample_list[0]
-
-    #         error_message = f"Duplicate check failed: {dup_count} duplicate groups found on keys {key_columns} in {table_name}"
-    #         event_code = "ERR_DUPLICATES"
-
-    #         self._handle_failure(
-    #             df=df,
-    #             event_code=event_code,
-    #             error_message=error_message,
-    #             task_execution_id=task_execution_id,
-    #             workflow_execution_id=workflow_execution_id,
-    #             table_name=table_name,
-    #             column_names=key_columns,
-    #             record_payload=sample_payload
-    #         )
-
-    #     self.globallog.info(f"[CHECK_DUPLICATES] Passed. No duplicates found on {key_columns} for {table_name}", ignore=False)
-    #     return df
-
 
 
         
@@ -339,7 +458,6 @@ class ValidationUtils:
 
             # -------------------- 🔹 Step 1: Read overrides if present --------------------
             try:
-
                 override_query = f"""
                     SELECT severity_level, filter_condition
                     FROM beliv_prd.synexis.validation_rule_overrides
@@ -387,6 +505,8 @@ class ValidationUtils:
                 ignore=False
             )
 
+            print("step 2")
+
             # Load and prepare reference table
             ref_df = self.spark.table(ref_table_name).select(*table_cols).distinct()    
             sample_record_limit = int(100)
@@ -400,14 +520,6 @@ class ValidationUtils:
             df_prefixed = df.select([F.col(c).alias(f"df_{c}") for c in df.columns])
             ref_prefixed = ref_df.select([F.col(c).alias(f"ref_{c}") for c in ref_df.columns])
 
-            # # Case-insensitive join condition
-            # join_cond = [
-            #     F.lower(F.col(f"df_{c}")) == F.lower(F.col(f"ref_{c}")) for c in df_cols
-            # ]
-
-            # # Identify mismatched rows using left_anti join
-            # mismatch_df = df_prefixed.join(ref_prefixed, on=join_cond, how="left_anti")
-            # mismatch_count = mismatch_df.count()
 
             # Case-insensitive join condition
             join_cond = [
@@ -458,12 +570,6 @@ class ValidationUtils:
                     for c in mismatch_df.columns
                 ])
 
-                # Get sample mismatched record
-                # sample_payload = {}
-                # sample_row = mismatch_df.limit(1).toPandas().to_dict(orient="records")
-                # if sample_row:
-                #     sample_payload = {k.replace("df_", ""): v for k, v in sample_row[0].items()}
-
                 # === Modified part: collect all distinct key columns of invalid references ===
                 key_cols_prefixed = [f"df_{c}" for c in df_cols]
                 distinct_keys = mismatch_df.select(*key_cols_prefixed).distinct().limit(50)
@@ -472,148 +578,6 @@ class ValidationUtils:
                 for row in distinct_keys.collect()
                 ]
                 # ===========================================================================
-
-    from pyspark.sql import DataFrame
-import pandas as pd
-import io
-
-class ValidationUtils:
-    def __init__(self, spark, globallog, azure_conn, settings):
-        self.spark = spark
-        self.globallog = globallog
-        self.azure_conn = azure_conn
-        self.settings = settings
-
-    def _handle_failure(
-        self,
-        df,
-        event_code,
-        error_message,
-        task_execution_id,
-        workflow_execution_id,
-        table_name,
-        column_names,
-        record_payload
-    ):
-        """Handles validation failure consistently."""
-        self.globallog.error(f"[{event_code}] {error_message}", ignore=False)
-        raise Exception(error_message)
-
-    def check_file_integrity(
-        self,
-        source_path: str,
-        file_name: str,
-        schema,
-        sheet_name: str,
-        skiprows: int = 0,
-        task_execution_id: str = None,
-        workflow_execution_id: str = None,
-        table_name: str = None
-    ) -> pd.DataFrame:
-        """
-        Validation for file integrity before Silver Reader processing.
-
-        Checks performed:
-        - File exists in Azure blob storage
-        - Sheet name exists in Excel file
-        - File schema matches expected Spark schema
-
-        Returns:
-        - A pandas DataFrame if all validations pass.
-        """
-        self.globallog.info(f"[CHECK_FILE_INTEGRITY] Starting validation for file '{file_name}'", ignore=False)
-
-        try:
-            # Verify file existence in blob storage
-            files = self.azure_conn.lista_blobs(
-                self.settings.CRUDOS_CONTAINER_NAME, 
-                basePath=source_path, 
-                extension=".xlsx"
-            )
-            expected_file_path = source_path + file_name
-
-            if expected_file_path not in files:
-                error_message = f"File '{file_name}' not found in '{source_path}'. Files found: {files}"
-                event_code = "ERR_FILE_NOT_FOUND"
-                self._handle_failure(
-                    df=None,
-                    event_code=event_code,
-                    error_message=error_message,
-                    task_execution_id=task_execution_id,
-                    workflow_execution_id=workflow_execution_id,
-                    table_name=table_name,
-                    column_names=[],
-                    record_payload={}
-                )
-
-            # Download Excel file bytes
-            excel_bytes = self.azure_conn.download_file_to_bytes(
-                container=self.settings.CRUDOS_CONTAINER_NAME,
-                path=expected_file_path
-            )
-            excel_file = pd.ExcelFile(io.BytesIO(excel_bytes))
-            available_sheets = excel_file.sheet_names
-
-            # Validate sheet name
-            if sheet_name not in available_sheets:
-                error_message = (
-                    f"Sheet '{sheet_name}' not found in file '{file_name}'. "
-                    f"Available sheets: {available_sheets}"
-                )
-                event_code = "ERR_SHEET_NOT_FOUND"
-                self._handle_failure(
-                    df=None,
-                    event_code=event_code,
-                    error_message=error_message,
-                    task_execution_id=task_execution_id,
-                    workflow_execution_id=workflow_execution_id,
-                    table_name=table_name,
-                    column_names=[],
-                    record_payload={}
-                )
-
-            # Load sheet into pandas DataFrame
-            df = pd.read_excel(io.BytesIO(excel_bytes), sheet_name=sheet_name, skiprows=2)
-            df.columns = [col.strip() for col in df.columns]
-
-            # Schema validation
-            expected_cols = [field.name for field in schema.fields]
-            actual_cols = list(df.columns)
-            missing_cols = [c for c in expected_cols if c not in actual_cols]
-            extra_cols = [c for c in actual_cols if c not in expected_cols]
-
-            if missing_cols or extra_cols:
-                error_message = (
-                    f"Schema mismatch in '{file_name}'. "
-                    f"Missing columns: {missing_cols or 'None'}. "
-                    f"Unexpected columns: {extra_cols or 'None'}."
-                )
-                event_code = "ERR_SCHEMA_MISMATCH"
-                self._handle_failure(
-                    df=None,
-                    event_code=event_code,
-                    error_message=error_message,
-                    task_execution_id=task_execution_id,
-                    workflow_execution_id=workflow_execution_id,
-                    table_name=table_name,
-                    column_names=actual_cols,
-                    record_payload={}
-                )
-
-            self.globallog.info(f"[CHECK_FILE_INTEGRITY] Validation passed for file '{file_name}'", ignore=False)
-            return df
-
-        except Exception as e:
-            self.globallog.error(
-                f"[CHECK_FILE_INTEGRITY] Unexpected error validating '{file_name}': {str(e)}",
-                ignore=False
-            )
-            raise e
-
-
-
-
-
                 # Prepare common error message
                 message = (
                     f"Reference mismatch (filter={'yes' if filter_rows else 'no'}): {mismatch_count}/{total_count} rows in {table_name} "
@@ -675,4 +639,56 @@ class ValidationUtils:
                 )
 
             return df
+
+
+# ------------------------------------------------------
+# MAIN EXECUTION
+# ------------------------------------------------------
+# def main():
+#     # 1️⃣ Initialize settings
+#     settings = Settings()
+
+#     # 2️⃣ Install the private repo and import GlobalLog
+#     # SecretManager.install_private_repo(settings.env_mode)
+#     from librarytools import GlobalLog
+
+#     # 3️⃣ Initialize global log object
+#     GLOBALLOG = GlobalLog(
+#         filename="gold_HDA",
+#         fuente="gold_HDA",
+#         dl_connection=settings.DLBELIVDATA_CONNECTION,
+#         log_container=settings.LOG_CONTAINER,
+#         log_file=settings.LOG_FILE,
+#         zona="zona-procesados",
+#         origen="zona-crudos"
+#     )
+
+#     # inside ETLPipeline transform/load stage
+#     validator = ValidationUtils(
+#         spark=spark,
+#         globallog=GLOBALLOG,
+#         env_mode=settings.env_mode,
+#         batch_execution_id="batch_execution_id",
+#         workflow_name="workflow_name"
+#     )
+
+
+
+#     # 5️⃣ Example call
+#     validator.send_notification(
+#         job_name="wf_"+"gold_customer_master",
+#         error_type="failure",
+#         event_code="ERR_REFERENCE",
+#         table_name="gold_customer_master",
+#         error_message="Reference mismatch (filter=no): 92/92 rows in gold_customer_master have no matching records in beliv_prd.synexis.gold_site_master for mapping [('sitevalue_name', 'value')].",
+#         record_payload='[{"name": "BA022799", "sitevalue_name": "KASIM_66377"}, {"name": "BA017890", "sitevalue_name": "THE_TESALIA_30001"}, {"name": "BA010942", "sitevalue_name": "RECINOS_66624"}, {"name": "BA019174", "sitevalue_name": "CORRIPIO_66274"}, {"name": "AA577601", "sitevalue_name": "PENTRADE DUTY FREE B V_68472"}, {"name": "BA013074", "sitevalue_name": "EMBOTELLADORA_LA_REYNA_66332"}, {"name": "AA577392", "sitevalue_name": "UNIDEX_68195"}]'
+#     )
+
+
+
+# # Run main when executed directly
+# if __name__ == "__main__":
+#     main()
+
+
 
