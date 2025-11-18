@@ -1,3 +1,10 @@
+%pip install azure-functions
+%pip install databricks-sql-connector
+%pip install dotenv
+%pip install dotenv
+# %restart_python
+
+
 import os
 import json
 import logging
@@ -61,7 +68,7 @@ def get_job_id_for_workflow(workflow_name: str):
         # Truncate the target table
         truncate_query = f"TRUNCATE TABLE {full_table_name}"
         cursor.execute(truncate_query)
-        conn.commit()
+        # conn.commit()
 
         print(f"✅ Table {full_table_name} truncated successfully.")
         return job_id
@@ -137,6 +144,48 @@ def get_params_from_view(workflow_id: str, env: str, task_name: str = None):
 
         # task_name → params map
         return {row[0]: row[1] for row in rows}
+
+
+
+# --------------------------- Batch Starter -----------------------------
+
+import uuid
+import json
+from datetime import datetime
+
+def start_batch(batch_json):
+    # Generate unique batch_id
+    batch_id = f"BATCH_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+    batch_name = "DAILY-LOAD-12345"   # hardcoded as per requirement
+    workflows = batch_json["workflows"]
+
+    with get_db_connection() as conn, conn.cursor() as cursor:
+        # Insert batch record only
+        cursor.execute("""
+            INSERT INTO beliv_prd.synexis.batch_execution_log
+            (batch_execution_id, batch_name, start_time, status,
+             total_workflows, successful_workflows, failed_workflows,
+             skipped_workflows, last_updated_at)
+            VALUES (?, ?, current_timestamp(), 'Running', ?, 0, 0, 0, current_timestamp())
+        """, (batch_id, batch_name, len(workflows)))
+        # conn.commit()
+
+    # Enrich workflow params with batch info
+    enriched_workflows = []
+    for wf in workflows:
+        enriched_params = {
+            "workflow_id": wf["workflow_id"],
+            "env": wf["env"],
+            "batch_id": batch_id,
+            "batch_name": batch_name
+        }
+        enriched_workflows.append(enriched_params)
+
+    return enriched_workflows
+
+import time
+import logging
+
 
 
 # --------------------------- Trigger Databricks Job -----------------------------
@@ -222,46 +271,6 @@ def trigger_databricks_job(workflow_name: str, env: str, task_params: dict, batc
 
 
 #=======================================================
-
-# --------------------------- Batch Starter -----------------------------
-
-import uuid
-import json
-from datetime import datetime
-
-def start_batch(batch_json):
-    # Generate unique batch_id
-    batch_id = f"BATCH_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
-    batch_name = "DAILY-LOAD-12345"   # hardcoded as per requirement
-    workflows = batch_json["workflows"]
-
-    with get_db_connection() as conn, conn.cursor() as cursor:
-        # Insert batch record only
-        cursor.execute("""
-            INSERT INTO beliv_prd.synexis.batch_execution_log
-            (batch_execution_id, batch_name, start_time, status,
-             total_workflows, successful_workflows, failed_workflows,
-             skipped_workflows, last_updated_at)
-            VALUES (?, ?, current_timestamp(), 'Running', ?, 0, 0, 0, current_timestamp())
-        """, (batch_id, batch_name, len(workflows)))
-        conn.commit()
-
-    # Enrich workflow params with batch info
-    enriched_workflows = []
-    for wf in workflows:
-        enriched_params = {
-            "workflow_id": wf["workflow_id"],
-            "env": wf["env"],
-            "batch_id": batch_id,
-            "batch_name": batch_name
-        }
-        enriched_workflows.append(enriched_params)
-
-    return enriched_workflows
-
-import time
-import logging
-
 
 
 # --------------------------- Iterate Over Workflows -----------------------------
@@ -379,7 +388,7 @@ if __name__ == "__main__":
             # "wf_bronze_schedule_receipt_requisition"
             # "wf_bronze_sku_producing_plant",
             # "wf_bronze_synaxis_cost_per_unit",
-            # "wf_silver_bill_of_material",
+            "wf_silver_bill_of_material"
             # "wf_silver_work_holidays",
             # "wf_silver_calendar",
             # "wf_silver_id_pricing",
@@ -389,7 +398,7 @@ if __name__ == "__main__":
             # "wf_silver_schedule_receipt_requisition",
             # "wf_silver_sku_producing_plant",
             # "wf_silver_synaxis_cost_per_unit",
-            "wf_gold_part_master",
+            # "wf_gold_part_master",
             # "wf_gold_site_master",
             # "wf_gold_customer_master"
             # "wf_gold_part_uom_conversion",
@@ -435,99 +444,4 @@ if __name__ == "__main__":
     except Exception as e:
         logging.error(f"❌ Workflow orchestration failed: {str(e)}", exc_info=True)
         sys.exit(1)
-
-
-#
-#
-# if __name__ == "__main__":
-#     print("hi")
-#
-#     # ---------------- Configurable Parameters ----------------
-#     workflow_list = [
-#         "wf_gold_customer_master",
-#         "wf_gold_CustomerPrice",
-#         "wf_gold_partcustomer"
-#         # "wf_gold_site_master",
-#         # "wf_gold_unit_of_measure",
-#         # "wf_gold_part_master"
-#     ]
-#     env = "dev"  # Configurable environment
-#     wait_time = 120  # seconds gap between each workflow execution
-#
-#     # ---------------- Build batch_json dynamically ----------------
-#     batch_json = {
-#         "workflows": [{"workflow_id": wf, "env": env} for wf in workflow_list]
-#     }
-#
-#     # ---------------- Start Batch ----------------
-#     enriched_ip = start_batch(batch_json)
-#     print(f"Enriched Input: {json.dumps(enriched_ip, indent=2)}")
-#
-#     resp = trigger_all_workflows(enriched_ip)
-#
-#     # ---------------- Trigger Workflows Sequentially ----------------
-#     # Normalize enriched_ip
-#     # if isinstance(enriched_ip, list):
-#     #     enriched_ip = {"workflows": enriched_ip}
-#
-#     # responses = []
-#     # for wf in batch_json["workflows"]:
-#     #     single_batch_json = {"workflows": [wf]}
-#     #     enriched_ip = start_batch(single_batch_json)
-#     #
-#     #     print(f"--- Executing {wf['workflow_id']} ---")
-#     resp = trigger_all_workflows(enriched_ip)
-#         # responses.extend(resp)
-#         # print(f"Waiting {wait_time} seconds before next workflow...")
-#         # time.sleep(wait_time)
-#
-#     # ---------------- Final Output ----------------
-#     print("Final responses:")
-#     print(json.dumps(responses, indent=2))
-#
-# if __name__ == "__main__":
-#     print("hi")
-#
-#     workflow_list = [
-#         "wf_gold_customer_master",
-#         "wf_gold_CustomerPrice",
-#         "wf_gold_partcustomer",
-#         "wf_gold_site_master",
-#         "wf_gold_unit_of_measure"
-#     ]
-#
-#     batch_json= {"workflows": [
-#         {
-#             "workflow_id": "wf_gold_CustomerPrice",
-#             "env": "dev",
-#         }
-#         # ,
-#         # {
-#         #     "workflow_id": "wf_gold_currency_conversion_actual",
-#         #     "env": "prod",
-#         # }
-#     ]}
-#
-#     enriched_ip = start_batch(batch_json)
-#     print(enriched_ip)
-#
-#     responses = trigger_all_workflows(enriched_ip)
-#     print(json.dumps(responses, indent=2))
-
-    # class DummyRequest:
-    #     def __init__(self, body=None):
-    #         self._body = json.dumps(body or {}).encode()
-    #     def get_json(self):
-    #         return json.loads(self._body.decode())
-    # print("before test")
-    #
-    # test_input = {
-    #     "workflow_id": "wf_gold_unit_of_measure",
-    #     "env": "prod"
-    #     # "task_name": "task1_load_gold"   # comment for full workflow
-    # }
-    # dummy_req = DummyRequest(body=test_input)
-    # resp = main(dummy_req)
-    # print("Status Code:", resp.status_code)
-    # print("Body:", resp.get_body().decode())
 
