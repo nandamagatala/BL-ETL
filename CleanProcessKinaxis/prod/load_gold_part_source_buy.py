@@ -3,6 +3,7 @@ dbutils.widgets.text("batch_execution_id", "")
 dbutils.widgets.text("table_name", "")
 dbutils.widgets.text("sku_table", "")
 dbutils.widgets.text("bom_table", "")
+dbutils.widgets.text("part_table", "")
 dbutils.widgets.text("client_equivalence_matrix", "")
 dbutils.widgets.text("sku_equivalence_matrix", "")
 dbutils.widgets.text("customer_table", "")
@@ -18,6 +19,7 @@ batch_execution_id = dbutils.widgets.get("batch_execution_id")
 table_name = dbutils.widgets.get("table_name")
 sku_table = dbutils.widgets.get("sku_table")
 bom_table = dbutils.widgets.get("bom_table")
+part_table = dbutils.widgets.get("part_table")
 client_equivalence_matrix = dbutils.widgets.get("client_equivalence_matrix")
 sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 customer_table = dbutils.widgets.get("customer_table")
@@ -432,7 +434,8 @@ def Gold_transformer(
             col("umb").alias("supplier_uom"),
             col("rounding_unit").alias("multipleqty"),
             col("moq").alias("minimumqty"),
-            format_string("$%.2f",regexp_replace(col("unit_cost").cast("string"), "[$]", "").cast("double")).alias("unitcost"),
+            #format_string("$%.2f",regexp_replace(col("unit_cost").cast("string"), "[$]", "").cast("double")).alias("unitcost"),
+            format_string("%.2f", regexp_replace(col("unit_cost").cast("string"), "[$]", "").cast("double")).alias("unitcost"),
             col("lead_time").alias("fixedleadtime")
         ).withColumn(
             "type", lit("buy")
@@ -483,7 +486,7 @@ def Gold_transformer(
         validated_df = validator.check_reference(
             df=df,                              # Your DataFrame to validate
             df_cols=["partname","partsite"],     # Columns in the main DataFrame
-            ref_table_name= "beliv_prd.synexis.gold_part_master", # Reference table in your catalog
+            ref_table_name= part_table, # Reference table in your catalog
             table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
             task_execution_id=task_execution_id,   # Current task execution ID
             workflow_execution_id=workflow_execution_id,   # Current workflow execution ID

@@ -52,7 +52,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+sys.path.append("/Workspace/Users/nsira@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
 import os
@@ -303,8 +303,9 @@ def Gold_transformer(
         part_df = spark.table(part_table)
         site_df = (
         spark.table(site_table)
-        .filter(F.col("site_type") == "PRODUCTIONPLANT")
-        .select("value"))
+        .filter(F.col("site_type").isin("SUPPLIER", "PRODUCTIONPLANT"))
+        .select("value")
+        )
 
  
         FG_df = (
@@ -387,8 +388,8 @@ def Gold_transformer(
             (F.col("partsite") == F.col("sitevalue_name")) &
             (F.col("partname") == F.col("part_partname"))
         )
-        #.withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
-        .withColumn("suppliersite", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
+        .withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
+        #.withColumn("suppliersite", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
         .withColumn("transfersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
         .withColumn("source_id", F.concat_ws("_", F.col("sku_code"), F.col("client_code")))
         .withColumn("supplier_id", F.col("id_producing_plant"))
@@ -404,7 +405,8 @@ def Gold_transformer(
             "basekey", "partname", "transferpartname", "partsite", "suppliersite", "transfersite",
             "source_id", "supplier_id", "multipleqty", "minimumqty", "fixedleadtime", "business_model", "type", "table",
             "execution_id", "workflow_execution_id"
-        ).join(site_df, F.col("partsite") == F.col("value"), "left_anti"))
+            ).join(site_df, F.col("partsite") == F.col("value"), "left_anti")
+        )
 
 
         #==============================================================================================================#

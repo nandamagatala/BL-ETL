@@ -48,7 +48,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 # COMMAND ----------
 
 import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+sys.path.append("/Workspace/Users/nsira@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
 import os
@@ -387,31 +387,34 @@ def Gold_transformer(
             how="inner"
         )
 
-        result_df = transformed_df1.select(
-            col("sku_code").alias("partname"),
-            concat_ws("_", col("cust.site_name"), col("client_code")).alias("partsite"),
-            concat_ws("_", col("cust.site_name"), col("id_supplier")).alias("suppliersite"),  
-            col("id_supplier").alias("supplier_id")
-        ).withColumn(
-            "integration_id", lit(None).cast("string")
-        ).withColumn(
-            "execution_id", lit(task_execution_id)
-        ).withColumn(
-            "workflow_execution_id", lit(workflow_execution_id)
-        ).withColumn(
-            "create_timestamp", current_timestamp()
-        ).withColumn(
-            "last_updated_timestamp", current_timestamp()
-        ).withColumn(
-            "record_key_hash", sha2(
-                concat_ws("~",
-                    col("partname"),
-                    col("partsite"),
-                    col("suppliersite"),
-                    col("supplier_id")
-                ), 256
-            )
-        ).distinct()
+        result_df = (
+         transformed_df1
+         .select(
+        col("sku_code").alias("partname"),
+        concat_ws("_", col("cust.site_name"), col("client_code")).alias("partsite"),
+        concat_ws("_", col("cust.site_name"), col("id_supplier")).alias("suppliersite"),
+        col("id_supplier").alias("supplier_id")
+         )
+         .withColumn("integration_id", lit(None).cast("string"))
+         .withColumn("execution_id", lit(task_execution_id))
+         .withColumn("workflow_execution_id", lit(workflow_execution_id))
+         .withColumn("create_timestamp", current_timestamp())
+         .withColumn("last_updated_timestamp", current_timestamp())
+         .withColumn(
+        "record_key_hash",
+        sha2(
+            concat_ws(
+                "~",
+                col("partname"),
+                col("partsite"),
+                col("suppliersite"),
+                col("supplier_id")
+            ),
+            256
+        )
+          )
+         .distinct()
+        )
 
         
         #final_union_df = final_union_df.withColumn("site_value", lit(9999))
