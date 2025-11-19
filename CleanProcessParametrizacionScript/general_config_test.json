@@ -1,52 +1,87 @@
 {
-  "DemandData.tab": {
-        "DATA": {
+    "OBZ 2.0": {
+        "OBZ 2.0": {
             "in_container": "zona-crudos",
-            "in_path": "synexys/from_maestro/",
+            "in_path": "creado_interno/base_obz_beliv/",
             "in_date": true,
-            "in_file_name": "DemandData.tab",
-            "format": "tab",
-            "rename_columns": [
-                ["Part Name", "sku_code_custom", "string"],
-                ["Part Description", "sku_description", "string"],
-                ["Category Id", "category", "string"],
-                ["Sub-Category Id", "subcategory", "string"],
-                ["Brand Id", "brand", "string"],
-                ["Size Id", "size", "string"],
-                ["Container Id", "package", "string"],
-                ["Flavor Id", "flavor", "string"],
-                ["Cell Id", "cell", "string"],
-                ["Customer Name", "client_name", "string"],
-                ["Cluster Id", "cluster", "string"],
-                ["Commercial Id", "commercial_region", "string"],
-                ["Region Id", "region", "string"],
-                ["Country Id", "country", "string"],
-                ["Financial Type Id", "financial_type", "string"],
-                ["Category Value", "category_type", "string"],
-                ["ConsensusQuantity", "consensus_quantity", "double"],
-                ["DistributorQuantity", "distributor_quantity", "double"],
-                ["MarketingQuantity", "marketing_quantity", "double"],
-                ["SalesQuantity", "sales_quantity", "double"],
-                ["StatisticalQuantity", "statistical_quantity", "double"],
-                ["Date", "demand_date", "bigint"]
+            "in_file_name": "OBZ 2.0.xlsx",
+            "format": "xlsx",
+            "sheet": "OBZ 2.0",
+            "read_options": {
+                "skiprows":[0]
+            },
+            "rename_columns":[
+              ["[R3]\n Cost Center - Order", "r3_cost_center_order", "string"],
+              ["[PS4] \nCost Center - Order", "ps4_cost_center_order", "string"],
+              ["Ceco nuevos \"x\"", "ceco_new_x", "string"],
+              ["Ordenes nuevas \"x\"", "order_new_x", "string"],
+              ["Nombre ceco nuevo", "new_ceco_name", "string"],
+              ["Nombre orden nueva", "new_order_name", "string"],
+              ["Espejo Ops", "mirror_ops", "string"],
+              ["Company code", "organization_code", "string"],
+              ["[R3] Company Entity", "r3_company_entity", "string"],
+              ["[PS4] Company Entity", "ps4_company_entity", "string"],
+              ["Currency", "currency", "string"],
+              ["Co. Invoice name", "co_invoice_name", "string"],
+              ["Company country", "company_country", "string"],
+              ["Business Unit", "businnes_unit", "string"],
+              ["Type", "type", "string"],
+              ["Area", "area", "string"],
+              ["Sub-area", "sub_area", "string"],
+              ["Cliente code", "client_code_custom", "string"],
+              ["Material (sku)", "sku_code_custom", "string"],
+              ["ID", "id", "string"],
+              ["Comentario", "comment", "string"],
+              ["Uso", "use", "string"]
             ],
             "select_columns": true,
             "historical": false,
             "out_container": "zona-procesados",
-            "out_path": "synexys/from_maestro/",
+            "out_path": "creado_interno/base_obz_beliv/obz/",
             "out_date": true,
-            "out_name": "demand_data.parquet",
+            "out_name": "obz2.parquet",
             "required_columns": true,
-            "table": "beliv_dev.synexis.outbound_demand_data",
-            "primary_columns": "",
+            "table": "beliv_prd.financial.obz",
+            "primary_columns": "id",
             "write_mode": "overwrite",
-            "pipeline_name": "OutboundDemandData",
+            "pipeline_name": "OBZ",
             "sql_scs": [
                 [
-                    "Se cargaron nuevos registros: ",
-                    "SELECT COUNT(*) AS Registros FROM beliv_prd.catalogs_private.financial_client;"
+                    "Se crearon los siguientes registros: ",
+                    "SELECT * FROM beliv_prd.financial.obz LIMIT 10;"
                 ]
             ]
-        } 
+        },
+        "Cecos nuevos": {
+            "in_container": "zona-crudos",
+            "in_path": "creado_interno/base_obz_beliv/",
+            "in_date": true,
+            "in_file_name": "OBZ 2.0.xlsx",
+            "format": "xlsx",
+            "sheet": "Cecos nuevos",
+            "rename_columns":[
+              ["Sociedad", "organization_code", "string"],
+              ["Descripción", "description", "string"],
+              ["Ceco", "ceco", "string"],
+              ["Cebe", "cebe", "string"]
+            ],
+            "select_columns": true,
+            "historical": false,
+            "out_container": "zona-procesados",
+            "out_path": "creado_interno/base_obz_beliv/cecos/",
+            "out_date": true,
+            "out_name": "cecos.parquet",
+            "required_columns": true,
+            "table": "beliv_prd.financial.centro_costos",
+            "primary_columns": "id",
+            "write_mode": "overwrite",
+            "pipeline_name": "Centro costos",
+            "sql_scs": [
+                [
+                    "Se crearon los siguientes registros: ",
+                    "SELECT * FROM beliv_prd.financial.centro_costos LIMIT 10;"
+                ]
+            ]
+        }
     }
 }
