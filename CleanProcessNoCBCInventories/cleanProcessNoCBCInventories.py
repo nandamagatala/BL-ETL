@@ -61,7 +61,7 @@ class Settings():
     transmundi          = f"{DIRECCION_ALMACENAMIENTO}/transmundi/"
     impadoel            = f"{DIRECCION_ALMACENAMIENTO}/impadoel/"
     feduro              = f"{DIRECCION_ALMACENAMIENTO}/feduro/"
-    iberia              = f"{DIRECCION_ALMACENAMIENTO_INV}/iberia/"
+    iberia              = f"{DIRECCION_ALMACENAMIENTO}/iberia/"
     kasim               = f"{DIRECCION_ALMACENAMIENTO_INV}/kasim/"
     corripio            = f"{DIRECCION_ALMACENAMIENTO_INV}/corripio/"
     refresco            = f"{DIRECCION_ALMACENAMIENTO_INV}/refresco/"
@@ -844,7 +844,7 @@ def main(filename, df_entrada, fechaPath=None):
 # COMMAND ----------
 
 # Definición de cuantos días de lectura se procesaran
-Dias = 5
+Dias = 10
 
 # COMMAND ----------
 
@@ -945,13 +945,14 @@ for file in lista:
         allCompanies=pd.DataFrame([])
     print('________   ' + file+ '   ________')
     lecture = azureConnection.download_file_to_dataframe(container=settings.CRUDOS_CONTAINER_NAME,path=file)
-    df_nocbc = main(file,lecture,fechaPath)
+    df_nocbc = main(file, lecture, fechaPath)
     allCompanies=pd.concat([allCompanies,df_nocbc],ignore_index=True)
     if 'external_sku' in allCompanies.columns: allCompanies["external_sku"] = allCompanies["external_sku"].replace("",np.nan)
     file=file.replace(file.split('/')[-1],'allCompanies').replace('reporte_de_ventas/','reporte_de_inventarios/')
     df = spark.createDataFrame(allCompanies)
     display(df)
-    azureConnection.upload_dataframe(allCompanies,file.replace(file.split('/')[-1],'allCompanies'),settings.PROCESADOS_CONTAINER_NAME)
+    print(allCompanies, file.replace(file.split('/')[-1], "allCompanies"))
+    azureConnection.upload_dataframe(allCompanies, file.replace(file.split('/')[-1], 'allCompanies'), settings.PROCESADOS_CONTAINER_NAME)
     fechaA=fechaPath
 
 # COMMAND ----------
