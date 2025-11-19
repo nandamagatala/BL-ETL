@@ -248,6 +248,15 @@ diccionario_kasim={
     'business_days':['business_days',int],                # sales_date          # exist
 }
 
+diccionario_kasim_v2 = {
+    "sku code": ["external_sku", str],
+    "sku description": ["external_sku_description", str],
+    "sales date": ["sales_date", "datetime64[ns]"],
+    "sales cases": ["cases_distributor", float],
+    "client code": ["external_client_code", str],
+    "client name": ["external_client_name", str],
+}
+
 diccionario_iberia={
     'report_date':['report_date','datetime64[ns]'],         # report_date       # exist
     'distributor':['distributor',str],                      # distributor       # exist
