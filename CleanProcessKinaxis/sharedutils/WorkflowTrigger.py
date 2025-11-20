@@ -388,20 +388,20 @@ if __name__ == "__main__":
             # "wf_bronze_schedule_receipt_requisition"
             # "wf_bronze_sku_producing_plant",
             # "wf_bronze_synaxis_cost_per_unit",
-            "wf_silver_bill_of_material"
+            # "wf_silver_bill_of_material",
             # "wf_silver_work_holidays",
             # "wf_silver_calendar",
             # "wf_silver_id_pricing",
-            # "wf_silver_initial_inventory"
+            # "wf_silver_initial_inventory",
             # "wf_silver_inventory_policy",
-            # "wf_silver_masterplan_procurement"
+            # "wf_silver_masterplan_procurement",
             # "wf_silver_schedule_receipt_requisition",
             # "wf_silver_sku_producing_plant",
             # "wf_silver_synaxis_cost_per_unit",
             # "wf_gold_part_master",
             # "wf_gold_site_master",
             # "wf_gold_customer_master"
-            # "wf_gold_part_uom_conversion",
+            "wf_gold_part_uom_conversion",
             # "wf_gold_currency_conversion_actual",
             # "wf_gold_currency_conversion_forecast",
             # "wf_gold_unit_of_measure",

@@ -37,23 +37,18 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+branch = 'test_synexis'
 
-%pip install azure-storage-blob
-%pip install pandas
-%pip install fsspec
-%pip install pyarrow
-%pip install openpyxl
-%pip install fastparquet
+%pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
 import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+import os
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
-import os
+
 
 # COMMAND ----------
 
