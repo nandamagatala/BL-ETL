@@ -31,6 +31,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 
 import sys
 import os
+import re
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
 
@@ -174,7 +175,7 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
             table_cols=["value"],
             task_execution_id=task_execution_id,
             workflow_execution_id=workflow_execution_id,
-            table_name="gold_customer_master",
+            table_name=re.search(r'([^\.]+)$', target_table).group(1),  
             report_type="error",
             filter_rows=False
         )
