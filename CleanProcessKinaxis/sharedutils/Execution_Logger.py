@@ -18,13 +18,15 @@ class ExecutionLogger():
                 "batch_execution_log":       "beliv_dev.synexis.batch_execution_log",
                 "workflow_execution_log":    "beliv_dev.synexis.workflow_execution_log",
                 "workflow_task_execution_log": "beliv_dev.synexis.workflow_task_execution_log",
-                "data_event_log":            "beliv_dev.synexis.data_event_log"
+                "data_event_log":            "beliv_dev.synexis.data_event_log",
+                "event_catalog":            "beliv_dev.synexis.event_catalog"
             },
             "kvBelivDataProd": {
                 "batch_execution_log":       "beliv_prd.synexis.batch_execution_log",
                 "workflow_execution_log":    "beliv_prd.synexis.workflow_execution_log",
                 "workflow_task_execution_log": "beliv_prd.synexis.workflow_task_execution_log",
-                "data_event_log":            "beliv_prd.synexis.data_event_log"
+                "data_event_log":            "beliv_prd.synexis.data_event_log",
+                "event_catalog":            "beliv_prd.synexis.event_catalog"
             }
         }
 
@@ -36,6 +38,7 @@ class ExecutionLogger():
         self.workflow_execution_log = self.TABLES["workflow_execution_log"]
         self.workflow_task_execution_log = self.TABLES["workflow_task_execution_log"]
         self.data_event_log = self.TABLES["data_event_log"]
+        self.event_catalog = self.TABLES["event_catalog"]
 
         self.EVENT_CATALOG_PATH = "/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils/event_catalog.json"
         self.ETL_EVENT_CATALOG = self._load_event_catalog(self.EVENT_CATALOG_PATH)

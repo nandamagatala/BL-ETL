@@ -43,7 +43,7 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 import sys
 sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
-from validation_utils_test import ValidationUtils
+from validation_utils import ValidationUtils
 import os
 # from sendautomatedemail import SendAutomatedEmail
 

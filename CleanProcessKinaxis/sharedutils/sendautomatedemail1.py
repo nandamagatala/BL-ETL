@@ -1,5 +1,3 @@
-
-
 import os
 import json
 import msal
@@ -40,7 +38,7 @@ class SendAutomatedEmail():
 
         self.pipeline_name = pipeline_name
         self.event = event
-        print(f"pipeline_name information: {self.pipeline_name}, {self.event}")
+
         
 
         # Secrets de Azure necesarios para el envío de correos
@@ -82,6 +80,8 @@ class SendAutomatedEmail():
             self.table_name = None
             self.flow = None
             self.origin = None
+            self.origin_type = None
+            self.salute = None
         else:
             r = row[0]
             self.recipients = r["recipients"]
@@ -93,6 +93,8 @@ class SendAutomatedEmail():
             self.table_name = r["table_name"]
             self.flow = r["flow"]
             self.origin = r["origin"]
+            self.origin_type = r["origin_type"]
+            self.salute = r["salute"]
 
         # Instancia de más información para el correo
         self.body = None
@@ -146,17 +148,21 @@ class SendAutomatedEmail():
             bcc_recipients = self.bcc_recipients
             flow = self.flow
             origin = self.origin
+            origin_type = self.origin_type
+            salute = self.salute
             if self.errors is None:
                 error = self.warnings
             else:
                 error = self.errors
             notification_date = datetime.now().date()
-            datos = [(ingest_date, flow, origin, error, recipients, cc_recipients, bcc_recipients, notification_date)]
+            datos = [(ingest_date, flow, origin, origin_type, salute, error, recipients, cc_recipients, bcc_recipients, notification_date)]
 
             schema = StructType([
                 StructField("ingest_date", TimestampType(), True),
                 StructField("flow", StringType(), True),
                 StructField("origin", StringType(), True),
+                StructField("origin_type", StringType(), True),
+                StructField("salute", StringType(), True),
                 StructField("error", StringType(), True),
                 StructField("recipients", StringType(), True),
                 StructField("cc_recipients", StringType(), True),
@@ -166,7 +172,11 @@ class SendAutomatedEmail():
 
             df = self.spark.createDataFrame(datos, schema)
             
-            df.write.mode("append").saveAsTable("beliv_prd.synexis.logs_notification")
+            if salute == "Equipo Beliv":
+                df.write.mode("append").saveAsTable("beliv_prd.synexis.logs_notification")
+            else:
+                print("Nada que guardar aqui")
+                
         except Exception as e:
             print(f"Error al guardar logs: {e}")
 
@@ -215,7 +225,6 @@ class SendAutomatedEmail():
         
         # Construcción de ToRecipients a partir de self.recipients (separados por ;)
         to_recipients = []
-        print(f'recipients is - {self.recipients}')
         for recipient in str(self.recipients).split(";"):
             email = recipient.strip()
             if email:
@@ -296,9 +305,6 @@ class SendAutomatedEmail():
             self.saveLogs()
             return f"""
                 <hr style="width: 50%; text-align: left; margin-left:0;">
-                <p style="font-family: 'Montserrat', sans-serif; mso-line-height-rule: exactly; margin-top: 0; font-size: 20px; font-weight: 700; color: #EC3E39;">
-                    Errores
-                </p>
                 <ul style="margin-bottom: 24px;">
                     {self.errors}
                 </ul>
@@ -313,9 +319,6 @@ class SendAutomatedEmail():
             self.saveLogs()
             return f"""
                 <hr style="width: 50%; text-align: left; margin-left:0;">
-                <p style="font-family: 'Montserrat', sans-serif; mso-line-height-rule: exactly; margin-top: 0; font-size: 20px; font-weight: 700; color: #FF9100;">
-                    Advertencias
-                </p>
                 <ul style="margin-bottom: 24px;">
                     {self.warnings}
                 </ul>
@@ -329,9 +332,6 @@ class SendAutomatedEmail():
         else:
             return f"""
                 <hr style="width: 50%; text-align: left; margin-left:0;">
-                <p style="font-family: 'Montserrat', sans-serif; mso-line-height-rule: exactly; margin-top: 0; font-size: 20px; font-weight: 700; color: #6918FFC4;">
-                    Sugerencias
-                </p>
                 <ul style="margin-bottom: 24px;">
                     {self.suggestions}
                 </ul>
@@ -429,13 +429,9 @@ class SendAutomatedEmail():
                                                 <table style="width: 100%;" cellpadding="0" cellspacing="0" role="presentation">
                                                     <tr>
                                                         <td class="sm-px-24" style="mso-line-height-rule: exactly; border-radius: 4px; background-color: #ffffff; padding: 48px; text-align: left; font-family: Montserrat, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 24px; color: #626262;">
-                                                            <p style="font-family: 'Montserrat', sans-serif; mso-line-height-rule: exactly; margin-bottom: 0; font-size: 20px; font-weight: 600;">
-                                                                Hola 👋
-                                                            </p>
                                                             <p style="font-family: 'Montserrat', sans-serif; mso-line-height-rule: exactly; margin-top: 0; font-size: 24px; font-weight: 700; color: #50b0ff;">
                                                                 {self.salute}
                                                             </p>
-                                                                {self.generateFirstMessage()}
                                                                 {self.generateErrors()}
                                                                 {self.generateWarnings()}
                                                                 {self.generateSuggestions()}
