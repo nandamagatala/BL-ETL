@@ -3,6 +3,7 @@ dbutils.widgets.text("batch_execution_id", "")
 dbutils.widgets.text("table_name", "")
 dbutils.widgets.text("sku_table", "")
 dbutils.widgets.text("bom_table", "")
+dbutils.widgets.text("part_table", "")
 dbutils.widgets.text("client_equivalence_matrix", "")
 dbutils.widgets.text("sku_equivalence_matrix", "")
 dbutils.widgets.text("customer_table", "")
@@ -18,6 +19,7 @@ batch_execution_id = dbutils.widgets.get("batch_execution_id")
 table_name = dbutils.widgets.get("table_name")
 sku_table = dbutils.widgets.get("sku_table")
 bom_table = dbutils.widgets.get("bom_table")
+part_table = dbutils.widgets.get("part_table")
 client_equivalence_matrix = dbutils.widgets.get("client_equivalence_matrix")
 sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 customer_table = dbutils.widgets.get("customer_table")
@@ -35,7 +37,7 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-branch = 'test_synexis'
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
@@ -273,6 +275,7 @@ from pyspark.sql.functions import col, concat_ws, sha2, lit, current_timestamp, 
 from pyspark.sql.window import Window
 from pyspark.sql.functions import count as spark_count
 from pyspark.sql import functions as F
+import re
 
 def Gold_transformer(
     df, 
@@ -426,11 +429,11 @@ def Gold_transformer(
         df = validator.check_reference(
                 df=df,
                 df_cols=["partname","partsite"],
-                ref_table_name="beliv_prd.synexis.gold_part_master",
+                ref_table_name=part_table,
                 table_cols=["name","sitevalue_name"],
                 task_execution_id=task_execution_id,
                 workflow_execution_id=workflow_execution_id,
-                table_name="gold_part_supplier_mapping",
+                table_name=re.search(r'([^\.]+)$', target_table).group(1),
                 report_type="error",
                 filter_rows=False
         )

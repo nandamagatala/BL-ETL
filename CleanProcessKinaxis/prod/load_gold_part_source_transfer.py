@@ -39,7 +39,7 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-branch = 'test_synexis'
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
@@ -275,6 +275,7 @@ def apply_client_sku_equivalence_debug(
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
 from pyspark.sql.functions import lower, trim, concat_ws, lit, col, count as spark_count
+import re
 
 def Gold_transformer(
     df, 
@@ -654,7 +655,7 @@ def Gold_transformer(
             table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
             task_execution_id=task_execution_id,   # Current task execution ID
             workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
-            table_name="gold_part_source_transfer",
+            table_name=re.search(r'([^\.]+)$', target_table).group(1),
             report_type="error",
             filter_rows=False
         )
@@ -666,7 +667,7 @@ def Gold_transformer(
             table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
             task_execution_id=task_execution_id,   # Current task execution ID
             workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
-            table_name="gold_part_source_transfer",
+            table_name=re.search(r'([^\.]+)$', target_table).group(1),
             report_type="error",
             filter_rows=False
         )
@@ -678,7 +679,7 @@ def Gold_transformer(
             table_cols=["name", "sitevalue_name"],   
             task_execution_id=task_execution_id,   
             workflow_execution_id=workflow_execution_id,  
-            table_name="gold_part_source_transfer",
+            table_name=re.search(r'([^\.]+)$', target_table).group(1),
             report_type="error",
             filter_rows=False
         )
