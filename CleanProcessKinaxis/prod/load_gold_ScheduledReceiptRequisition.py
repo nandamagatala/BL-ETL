@@ -33,7 +33,7 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-branch = 'test_synexis'
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
@@ -269,6 +269,7 @@ def apply_client_sku_equivalence_debug(
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
 from pyspark.sql.functions import col, count as spark_count, regexp_replace, format_string
+import re
 
 def Gold_transformer(
     df,
@@ -470,11 +471,11 @@ def Gold_transformer(
         validated_df = validator.check_reference(
             df=df,                              # Your DataFrame to validate
             df_cols=["partname", "site"],     # Columns in the main DataFrame
-            ref_table_name= "beliv_prd.synexis.gold_part_master", # Reference table in your catalog
+            ref_table_name= part_table, # Reference table in your catalog
             table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
             task_execution_id=task_execution_id,   # Current task execution ID
             workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
-            table_name="gold_scheduledreceiptrequisition",
+            table_name=re.search(r'([^\.]+)$', target_table).group(1),
             report_type="error",
             filter_rows=False
         )

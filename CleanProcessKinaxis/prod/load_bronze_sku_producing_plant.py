@@ -26,14 +26,13 @@ sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
-
 %pip install azure-storage-blob
 %pip install pandas
 %pip install fsspec
 %pip install pyarrow
 %pip install openpyxl
 %pip install fastparquet
-%pip install git+https://{token}@dev.azure.com/{repo}@{branch}
+%pip install git+https://{token}@dev.azure.com/{repo}@{branch} 
 
 # COMMAND ----------
 
@@ -56,7 +55,6 @@ pd.set_option('display.max_columns', None)
 # COMMAND ----------
 
 import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
 from ETLReusable import ETLPipeline
 import os
 
@@ -221,6 +219,11 @@ sku_producing_plant_schema = (
     .add("producing_plant", StringType(), True)
     .add("required_receiptrequisition_pt", StringType(), True)
     .add("Buy-Sell ", StringType(), True)
+    .add("File", StringType(), True)
+    .add("Tipo", StringType(), True)
+    .add("Combinación", StringType(), True)
+    .add("Conca.1", StringType(), True)
+    .add("Conca.2", StringType(), True)
 )
 
 

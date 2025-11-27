@@ -32,7 +32,7 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-branch = 'test_synexis'
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
 %pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
@@ -94,7 +94,6 @@ from datetime import datetime
 from pyspark.sql.types import StructType
 from pyspark.sql.utils import AnalysisException
 from pandas_methods import uniformidad_tipos_pd
-from azureconnection import AzureConnection
 from librarytools import GlobalLog
 from pyspark.sql.functions import (
     col, lit, concat_ws, sha2, sum, when, expr
@@ -107,8 +106,8 @@ from pyspark.sql.functions import *
 # COMMAND ----------
 
 settings = Settings()
-azure_conn=AzureConnection(settings.DLBELIVDATA_CONNECTION)
-azure_conn.connect()
+#azure_conn=AzureConnection(settings.DLBELIVDATA_CONNECTION)
+#azure_conn.connect()
 GLOBALLOG = GlobalLog(filename="gold_part_source",
                       fuente='gold_part_source',
                       dl_connection=settings.DLBELIVDATA_CONNECTION,
@@ -152,6 +151,7 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
 from pyspark.sql.types import DecimalType
 from pyspark.sql.functions import round
 from pyspark.sql.functions import sum as _sum, first
+import re
 
 def Gold_transformer(df,tbl_partsourcemake: str = None,tbl_partsourcetransfer: str = None,task_execution_id: str = None, workflow_execution_id: str = None):
     GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process started', ignore=False)
@@ -195,7 +195,7 @@ def Gold_transformer(df,tbl_partsourcemake: str = None,tbl_partsourcetransfer: s
                 table_cols=["id"],
                 task_execution_id=task_execution_id,
                 workflow_execution_id=workflow_execution_id,
-                table_name="gold_part_source",
+                table_name=re.search(r'([^\.]+)$', target_table).group(1),
                 report_type="error",
                 filter_rows=False
         )
