@@ -25,7 +25,8 @@ sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+# branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+branch = "test_synexis"
 
 %pip install azure-storage-blob
 %pip install pandas
@@ -33,7 +34,16 @@ branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH'
 %pip install pyarrow
 %pip install openpyxl
 %pip install fastparquet
+%pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
+
+# COMMAND ----------
+
+import sys
+import os
+import re
+from ETLReusable import ETLPipeline
+from validation_utils import ValidationUtils
 
 # COMMAND ----------
 
@@ -55,10 +65,10 @@ pd.set_option('display.max_columns', None)
 
 # COMMAND ----------
 
-import sys
-sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
-from ETLReusable import ETLPipeline
-import os
+# import sys
+# sys.path.append("/Workspace/Repos/kinaxis_consultor1@be-liv-externos.com/DBCleanProcessBelivDataDev/CleanProcessKinaxis/sharedutils")
+# from ETLReusable import ETLPipeline
+# import os
 
 
 # COMMAND ----------
