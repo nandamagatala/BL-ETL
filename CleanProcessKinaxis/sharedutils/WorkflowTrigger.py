@@ -386,7 +386,7 @@ if __name__ == "__main__":
         # ---------------- Configurable Parameters ----------------
         workflow_list = [
             # "wf_bronze_schedule_receipt_requisition"
-            "wf_bronze_sku_producing_plant"
+            # "wf_bronze_sku_producing_plant"
             # "wf_bronze_synaxis_cost_per_unit",
             # "wf_silver_bill_of_material",
             # "wf_silver_work_holidays",
@@ -406,7 +406,7 @@ if __name__ == "__main__":
             # "wf_gold_currency_conversion_forecast",
             # "wf_gold_unit_of_measure",
             # "wf_gold_CustomerPrice",
-            # "wf_gold_partcustomer"
+            "wf_gold_partcustomer"
             # "wf_gold_historical_demand_actual",
             # "wf_gold_sellin_nocbc"
             # "wf_gold_onhand",
