@@ -23,6 +23,12 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+# test_branch = "test_synexis"
+
+try:
+    branch = test_branch if test_branch else branch
+except NameError:
+    pass
 
 %pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
