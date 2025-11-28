@@ -5,6 +5,7 @@ dbutils.widgets.text("workflow_name", "")
 dbutils.widgets.text("task_name", "")
 dbutils.widgets.text("file_name", "")
 dbutils.widgets.text("target_table", "")
+dbutils.widgets.text("site_table", "")
 dbutils.widgets.dropdown("is_first_task", "false", ["true", "false"])
 dbutils.widgets.dropdown("is_last_task", "false", ["true", "false"])
 
@@ -15,6 +16,7 @@ workflow_name = dbutils.widgets.get("workflow_name")
 task_name = dbutils.widgets.get("task_name")
 file_name = dbutils.widgets.get("file_name")
 target_table = dbutils.widgets.get("target_table")
+site_table = dbutils.widgets.get("site_table")
 is_first_task = dbutils.widgets.get("is_first_task") == "true"
 is_last_task = dbutils.widgets.get("is_last_task") == "true"
 
@@ -27,10 +29,10 @@ import os
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
-
+ 
 test_branch = os.environ.get("TEST_BRANCH")
 branch = test_branch or branch
-
+ 
 %pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
@@ -177,7 +179,7 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
         df = validator.check_reference(
             df=df,
             df_cols=["sitevalue_name"],
-            ref_table_name="beliv_prd.synexis.gold_site_master",
+            ref_table_name= site_table,
             table_cols=["value"],
             task_execution_id=task_execution_id,
             workflow_execution_id=workflow_execution_id,

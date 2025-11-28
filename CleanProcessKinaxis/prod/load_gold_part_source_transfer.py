@@ -37,17 +37,23 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 
 # COMMAND ----------
 
+import os
+
+# COMMAND ----------
+
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
-
+ 
+test_branch = os.environ.get("TEST_BRANCH")
+branch = test_branch or branch
+ 
 %pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
 import sys
-import os
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
 
