@@ -4,6 +4,7 @@ dbutils.widgets.text("table_name", "")
 dbutils.widgets.text("sku_table", "")
 dbutils.widgets.text("bom_table", "")
 dbutils.widgets.text("part_table", "")
+dbutils.widgets.text("rr_table", "")
 dbutils.widgets.text("client_equivalence_matrix", "")
 dbutils.widgets.text("sku_equivalence_matrix", "")
 dbutils.widgets.text("customer_table", "")
@@ -20,6 +21,7 @@ table_name = dbutils.widgets.get("table_name")
 sku_table = dbutils.widgets.get("sku_table")
 bom_table = dbutils.widgets.get("bom_table")
 part_table = dbutils.widgets.get("part_table")
+rr_table = dbutils.widgets.get("rr_table")
 client_equivalence_matrix = dbutils.widgets.get("client_equivalence_matrix")
 sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 customer_table = dbutils.widgets.get("customer_table")
@@ -35,17 +37,23 @@ is_last_task = dbutils.widgets.get("is_last_task") == "true"
 
 # COMMAND ----------
 
+import os
+
+# COMMAND ----------
+
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
-
+ 
+test_branch = os.environ.get("TEST_BRANCH")
+branch = test_branch or branch
+ 
 %pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
 
 import sys
-import os
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
 
@@ -280,6 +288,7 @@ def Gold_transformer(
     df, 
     sku_table: str = None, 
     bom_table: str = None,
+    rr_table: str = None,
     client_equivalence_matrix: str = None,
     sku_equivalence_matrix: str = None,
     customer_table: str = None,
@@ -292,6 +301,7 @@ def Gold_transformer(
         sku_df = spark.table(sku_table)
         bom_df = spark.table(bom_table)
         customer_df = spark.table(customer_table)
+        rr_df = spark.table(rr_table)
 
         
         bom_filtered = bom_df.filter(
@@ -372,6 +382,31 @@ def Gold_transformer(
         F.col("spp.client_code"), #originalclientcode
         F.col("joined.approved_supplier"),
     )
+        
+    sku_filtered = bom_df.filter(
+            lower(trim(col("Requirement"))) == "x"
+        )
+    
+    step4_df = (
+    sku_df.alias("sku")
+    .join(
+        rr_df.alias("rr"),
+        (col("sku.sku_code") == col("rr.sku_code")) &
+        (col("sku.id_producing_plant") == col("rr.id_producing_plant")),
+        how="left"
+    ).select(
+        col("rr.sku_code").alias("sku_code"),
+        col("rr.id_producing_plant"),
+        col("rr.producing_plant"),
+        col("rr.umb"),
+        col("rr.rounding_unit"),
+        col("rr.moq"), 
+        col("rr.unit_cost"), 
+        col("rr.lead_time"), 
+        col("rr.approved_supplier"),
+    ))
+
+
         display(step3_df)
           
 
