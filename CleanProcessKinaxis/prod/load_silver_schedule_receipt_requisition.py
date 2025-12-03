@@ -154,11 +154,11 @@ def silver_reader(spark, source_path, file_name, schema, incremental_column=None
             # display(df)
             return df
     except FileNotFoundError as fnf_err:
-        GLOBALLOG.error(msg=f'File not found error: {fnf_err}', optExcInfo=True)
+        # GLOBALLOG.error(msg=f'File not found error: {fnf_err}', optExcInfo=True)
         raise fnf_err
 
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error reading file {source_path} / {file_name} :  ' + str(e), optExcInfo=True)
+        # GLOBALLOG.error(msg=f'Error reading file {source_path} / {file_name} :  ' + str(e), optExcInfo=True)
         raise e
 
 # COMMAND ----------
@@ -267,55 +267,8 @@ def silver_transformer(df,client_equivalence_matrix:str = None ,sku_equivalence_
         GLOBALLOG.info(f'{GLOBALLOG.filename} Silver Transormation Process completed', ignore=False)
         return df
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error in Transormation of target table {target_table} :  ' + str(e),optExcInfo=True)
+        # GLOBALLOG.error(msg=f'Error in Transormation of target table {target_table} :  ' + str(e),optExcInfo=True)
         raise e
-
-# COMMAND ----------
-
-# def delta_writer(df,
-#                  target_table,
-#                  task_execution_id: str | None = None,
-#                  workflow_execution_id: str | None = None,
-#                  mode: str = "overwrite"):
-#     GLOBALLOG.info(f'{GLOBALLOG.filename} Silver Writer Process started', ignore=False)
-
-#     try:
-#         # ── Register view ────────────────────────────────────────────────
-#         df.createOrReplaceTempView("updates")
-
-#         # ── DEBUG: show duplicates that would break MERGE ───────────────
-#         dup_df = spark.sql("""
-#             SELECT record_key_hash, COUNT(*) AS cnt
-#             FROM updates
-#             GROUP BY record_key_hash
-#             HAVING cnt > 1
-#         """)
-#         if dup_df.count() > 0:
-#             print("⚠️  Duplicate record_key_hash rows in source (top 20):")
-#             dup_df.show(20, truncate=False)
-
-#         # ── MERGE operation ──────────────────────────────────────────────
-#         spark.sql(f"""
-#             MERGE INTO {target_table} AS target
-#             USING updates AS source
-#             ON target.record_key_hash = source.record_key_hash
-#             WHEN MATCHED AND NOT (target.price <=> source.price) THEN
-#               UPDATE SET
-#                 target.price                 = source.price,
-#                 target.last_updated_timestamp= current_timestamp(),
-#                 target.execution_id          = source.execution_id
-#             WHEN NOT MATCHED THEN
-#               INSERT *
-#         """)
-
-#     except Exception as e:
-#         GLOBALLOG.error(
-#             msg=f'Error writing to target table {target_table}: {e}',
-#             optExcInfo=True
-#         )
-#         raise
-#     GLOBALLOG.info(f'{GLOBALLOG.filename} Silver Writer Process completed', ignore=False)
-
 
 # COMMAND ----------
 
@@ -345,9 +298,8 @@ def delta_writer(df, target_table, task_execution_id: str = None, workflow_execu
                     INSERT *
             """)
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+        # GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
         raise e
-    GLOBALLOG.info(f'{GLOBALLOG.filename} Silver Writer Process completed', ignore=False)
 
 # COMMAND ----------
 
