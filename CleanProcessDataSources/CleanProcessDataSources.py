@@ -149,7 +149,7 @@ rename_dict = {
     "Contacto Funcional": "functional_contact",
     "Comment": "comment",
     "URL FLUJO": "url_flow",
-    "Recomendacion": "recommendation",
+    "RecomendacionTecnica": "recommendation",
     "Dashboard/Modelo": "dashboard_or_model",
 }
 
