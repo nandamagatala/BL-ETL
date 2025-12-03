@@ -151,11 +151,11 @@ def bronze_reader(spark, source_path, file_name, schema, incremental_column=None
             GLOBALLOG.info(f'{GLOBALLOG.filename} bronze Reader Process of completed', ignore=False)
             return df
     except FileNotFoundError as fnf_err:
-        GLOBALLOG.error(msg=f'File not found error: {fnf_err}', optExcInfo=True)
+        # GLOBALLOG.error(msg=f'File not found error: {fnf_err}', optExcInfo=True)
         raise fnf_err
 
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error reading file {source_path} / {file_name} :  ' + str(e), optExcInfo=True)
+        # GLOBALLOG.error(msg=f'Error reading file {source_path} / {file_name} :  ' + str(e), optExcInfo=True)
         raise e
 
 
@@ -194,7 +194,7 @@ def bronze_transformer(df,client_equivalence_matrix:str = None ,sku_equivalence_
         return df
 
     except Exception as e:
-        GLOBALLOG.error(f'{GLOBALLOG.filename} Error during transformation of sku_producing_plant: {str(e)}', ignore=False)
+        # GLOBALLOG.error(f'{GLOBALLOG.filename} Error during transformation of sku_producing_plant: {str(e)}', ignore=False)
         raise e
 
 
@@ -206,7 +206,7 @@ def delta_writer(df, target_table,task_execution_id:str =None,workflow_execution
                 df.write.format("delta").option("overwriteSchema", "true").mode(mode).saveAsTable(target_table)
                 GLOBALLOG.info(f'{GLOBALLOG.filename} Bronze Writer Process completed for {file_name}', ignore=False)
         except Exception as e:
-                GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+                # GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
                 raise e
 
 # COMMAND ----------

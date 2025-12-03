@@ -1,0 +1,73 @@
+[
+  {
+    "layer": "SILVER",
+    "jobs": [
+      {
+        "job_id": 953430844988616,
+        "workflow_name": "wf_silver_work_holidays"
+      },
+      {
+        "job_id": 286895381596248,
+        "workflow_name": "wf_silver_calendar"
+      }
+    ]
+  },
+  {
+    "layer": "GOLD_MASTER",
+    "jobs": [
+      {
+        "job_id": 791765044547810,
+        "workflow_name": "wf_gold_calendar_date_dim"
+      },
+      {
+        "job_id": 880200725522953,
+        "workflow_name": "wf_gold_currency_conversion_actual"
+      },
+      {
+        "job_id": 292396691365634,
+        "workflow_name": "wf_gold_currency_conversion_forecast"
+      },
+      {
+        "job_id": 471603129664655,
+        "workflow_name": "wf_gold_supplier"
+      }
+    ]
+  },
+  {
+    "layer": "GOLD_TXN",
+    "jobs": [
+      {
+        "job_id": 540033879836015,
+        "workflow_name": "wf_gold_historical_demand_actual"
+      },
+      {
+        "job_id": 65073055768898,
+        "workflow_name": "wf_gold_sellin_nocbc"
+      },
+      {
+        "job_id": 1050005173895920,
+        "workflow_name": "wf_gold_part_supplier_mapping"
+      },
+      {
+        "job_id": 245368066493166,
+        "workflow_name": "wf_gold_part_source_make"
+      },
+      {
+        "job_id": 775632455910372,
+        "workflow_name": "wf_gold_part_source_buy"
+      },
+      {
+        "job_id": 1040122872095691,
+        "workflow_name": "wf_gold_part_source_transfer"
+      },
+      {
+        "job_id": 610268748648100,
+        "workflow_name": "wf_load_gold_bill_of_material"
+      },
+      {
+        "job_id": 483946622815596,
+        "workflow_name": "wf_gold_ScheduledReceiptRequisition"
+      }
+    ]
+  }
+]
