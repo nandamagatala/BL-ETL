@@ -204,7 +204,7 @@ class ExecutionLogger():
             self._log_event(
                 self.workflow_task_execution_log,
                 payload,
-                "insert",
+                "update",
                 ["task_execution_id"],
                 ["start_time", "records_inserted", "records_updated", "workflow_execution_id", "batch_execution_id", "task_name"]
             )
@@ -233,7 +233,7 @@ class ExecutionLogger():
             self._log_event(
                 table_name=self.workflow_task_execution_log,
                 payload=payload,
-                mode="insert",
+                mode="update",
                 match_keys=["task_execution_id"],
                 exclude_columns=["start_time", "error_message", "workflow_execution_id", "batch_execution_id", "task_name"]
             )
@@ -294,7 +294,7 @@ class ExecutionLogger():
             self._log_event(
                 table_name=self.workflow_execution_log,
                 payload=payload,
-                mode="insert",
+                mode="update",
                 match_keys=["batch_execution_id", "workflow_execution_id"],
                 exclude_columns=["start_time", "workflow_name", "dependency_check_summary", "is_skipped_due_to_staleness"]
             )
@@ -319,7 +319,7 @@ class ExecutionLogger():
             self._log_event(
                 table_name=self.workflow_execution_log,
                 payload=payload,
-                mode="insert",
+                mode="update",
                 match_keys=["workflow_execution_id"],
                 exclude_columns=["start_time", "batch_execution_id", "error_message", "workflow_name", "dependency_check_summary", "is_skipped_due_to_staleness"]
             )
