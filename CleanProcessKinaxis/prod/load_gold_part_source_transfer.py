@@ -7,6 +7,7 @@ dbutils.widgets.text("sku_equivalence_matrix", "")
 dbutils.widgets.text("customer_table", "")
 dbutils.widgets.text("bom_table", "")
 dbutils.widgets.text("part_table", "")
+dbutils.widgets.text("rr_table", "")
 dbutils.widgets.text("site_table", "")
 dbutils.widgets.text("workflow_name", "")
 dbutils.widgets.text("task_name", "")
@@ -24,6 +25,7 @@ sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 customer_table = dbutils.widgets.get("customer_table")
 bom_table = dbutils.widgets.get("bom_table")
 part_table = dbutils.widgets.get("part_table")
+rr_table = dbutils.widgets.get("rr_table")
 site_table = dbutils.widgets.get("site_table")
 workflow_name = dbutils.widgets.get("workflow_name")
 task_name = dbutils.widgets.get("task_name")
@@ -291,6 +293,7 @@ def Gold_transformer(
     customer_table: str = None,
     bom_table: str = None,
     part_table: str = None,
+    rr_table: str = None,
     site_table: str = None,
     task_execution_id: str = None, 
     workflow_execution_id: str = None
@@ -303,6 +306,7 @@ def Gold_transformer(
         customer_df = spark.table(customer_table)
         bom_df = spark.table(bom_table)
         part_df = spark.table(part_table)
+        rr_df = spark.table(rr_table)
         site_df = (
         spark.table(site_table)
         .filter(F.col("site_type").isin("SUPPLIER", "PRODUCTIONPLANT"))
@@ -448,7 +452,7 @@ def Gold_transformer(
 
 
 
-        RM_df = step2_df.select(
+        step3_df = step2_df.select(
         F.col("joined.sku_code"),
         F.col("joined.component"),
         F.col("joined.id_producing_plant"),
@@ -459,6 +463,31 @@ def Gold_transformer(
         F.col("joined.moq"), 
         F.col("joined.lead_time"), 
         )
+
+        sku_filtered = sku_df.filter(lower(col("`Buy-Sell`")) == "x")
+
+        step4_df = (
+            sku_filtered.alias("sku")
+            .join(
+                rr_df.alias("rr"),
+                (col("sku.sku_code") == col("rr.sku_code")) &
+                (col("sku.id_producing_plant") == col("rr.id_producing_plant")),
+                how="left"
+            )
+            .select(
+                col("rr.sku_code").alias("sku_code"),
+                col("rr.sku_code").alias("component"),
+                col("rr.id_producing_plant"),
+                col("rr.id_producing_plant").alias("id_supplier"),
+                col("rr.client_code"),
+                col("rr.producing_plant").alias("approved_supplier"),
+                (col("rr.moq") * col("rr.ratio")).alias("rounding_unit"), 
+                col("rr.moq").alias("moq"),
+                col("rr.lead_time").alias("lead_time"),   
+            )
+                )
+        
+        RM_df = step3_df.unionByName(step4_df)
 
         # Apply client & SKU equivalence mapping (debug)
         debug_df = apply_client_sku_equivalence_debug(
@@ -724,7 +753,7 @@ pipeline = ETLPipeline(
     transformer=Gold_transformer,
     writer=delta_writer,
     reader_kwargs={"table_name":table_name},
-    transformer_kwargs={"sku_table": sku_table,"client_equivalence_matrix": client_equivalence_matrix, "customer_table": customer_table,"sku_equivalence_matrix": sku_equivalence_matrix,"bom_table": bom_table,"part_table": part_table,"site_table": site_table},
+    transformer_kwargs={"sku_table": sku_table,"client_equivalence_matrix": client_equivalence_matrix, "customer_table": customer_table,"sku_equivalence_matrix": sku_equivalence_matrix,"bom_table": bom_table,"part_table": part_table,"site_table": site_table,"rr_table": rr_table},
     writer_kwargs={"target_table": target_table, "mode": "overwrite"},
     is_first_task=is_first_task,
     is_last_task=is_last_task

@@ -385,6 +385,8 @@ def Gold_transformer(
         )
         )
 
+        
+
         print("step3_df count:", step3_df.count())
         step3_df.show(5, truncate=False)
 
