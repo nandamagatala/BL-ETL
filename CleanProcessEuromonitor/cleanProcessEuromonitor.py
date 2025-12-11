@@ -349,6 +349,8 @@ for file in lista:
         df_melted['channel_level_description'] = df_melted['channel_level_description'].str.strip()
         df_melted = pd.merge(df_melted, nivels_euromonitor, how='left', on = 'level_description')
         df_melted = pd.merge(df_melted, channels_levels, how='left', on = 'channel_level_description')
+        # Eliminar las filas cuando channel_level_num sea null
+        df_melted = df_melted[df_melted['channel_level_num'].notnull()]
         df_melted = df_melted[[col for col in columnas_channels if col in df_melted.columns]]
     else:
         df_melted = rename_dataframe_columns(df_melted, rename_economies_consumers)
