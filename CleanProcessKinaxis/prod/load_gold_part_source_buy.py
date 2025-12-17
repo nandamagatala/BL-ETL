@@ -148,7 +148,7 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
+      #  GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
         raise e
 
 
@@ -366,28 +366,38 @@ def Gold_transformer(
 
         sku_filtered = sku_df.filter(lower(col("`Buy-Sell`")) == "x")
 
+        display(sku_filtered)
+        display(rr_df)
+
         step4_df = (
-            sku_filtered.alias("sku")
-            .join(
-                rr_df.alias("rr"),
-                (col("sku.sku_code") == col("rr.sku_code")) &
-                (col("sku.id_producing_plant") == col("rr.id_producing_plant")),
-                how="left"
-            )
-            .select(
-                col("rr.sku_code").alias("sku_code"),
-                col("rr.sku_code").alias("component"),
-                col("rr.id_producing_plant"),
-                col("rr.id_producing_plant").alias("id_supplier"),
-                lit("").alias("umb"), 
-                #(col("rr.moq") * col("rr.ratio")).alias("rounding_unit"), 
-                (col("rr.moq") * col("rr.ratio")).cast("int").alias("rounding_unit"),
-                col("rr.moq").alias("moq"),
-                col("rr.lead_time").alias("lead_time"),
-                col("rr.client_code"),
-                col("rr.producing_plant").alias("approved_supplier"),
-            )
+        sku_filtered
+        .withColumn("sku_code", trim(col("sku_code")))
+        .withColumn("id_producing_plant", trim(col("id_producing_plant")))
+        .alias("sku")
+        .join(
+        rr_df
+            .withColumn("sku_code", trim(col("sku_code")))
+            .withColumn("id_producing_plant", trim(col("id_producing_plant")))
+            .alias("rr"),
+        (col("sku.sku_code") == col("rr.sku_code")) &
+        (col("sku.id_producing_plant") == col("rr.id_producing_plant")),
+        how="left"
         )
+        .select(
+        col("rr.sku_code").alias("sku_code"),
+        col("rr.sku_code").alias("component"),
+        col("rr.id_producing_plant"),
+        col("rr.id_producing_plant").alias("id_supplier"),
+        lit("").alias("umb"),
+        (col("rr.moq") * col("rr.ratio")).cast("int").alias("rounding_unit"),
+        col("rr.moq").alias("moq"),
+        col("rr.lead_time").alias("lead_time"),
+        col("rr.client_code"),
+        col("rr.producing_plant").alias("approved_supplier"),
+         )
+            )
+
+        display(step4_df)
 
         # current month for cost lookup
         current_month = F.month(F.current_date())
@@ -398,7 +408,8 @@ def Gold_transformer(
         .groupBy("material", "cod_cliente", "id_producing_plant")
         .agg(F.sum("valor").alias("total_cost"))
         )
-
+        
+        display(cost_agg_df)
 
         step5_df = (
         step4_df.alias("joined")
@@ -415,8 +426,12 @@ def Gold_transformer(
         )
         )
 
+        display(step5_df)
+
 
         basket_df = step3_df.unionByName(step5_df) 
+
+        display(basket_df)
 
         debug_df = apply_client_sku_equivalence_debug(
             spark,
@@ -526,7 +541,7 @@ def Gold_transformer(
             task_execution_id=task_execution_id,
             workflow_execution_id=workflow_execution_id,
             table_name=re.search(r'([^\.]+)$', target_table).group(1),
-            report_type="error",
+            report_type="Error",
             filter_rows=False
         )
 
@@ -534,7 +549,7 @@ def Gold_transformer(
         return validated_df
 
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
+       # GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
         raise e
 
 # COMMAND ----------
@@ -569,7 +584,7 @@ def gold_writer(df, target_table, task_execution_id: str = None, workflow_execut
                 """)
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Writer Process completed', ignore=False)
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+     #   GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
         raise e
 
     

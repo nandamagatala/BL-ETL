@@ -145,7 +145,7 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
+       # GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
         raise e
 
 
@@ -421,8 +421,6 @@ def Gold_transformer(
         )
 
         
-        #final_union_df = final_union_df.withColumn("site_value", lit(9999))
-        # final_union_df= final_union_df.union(final_union_df.limit(10))
         # Example: duplicate check
         df = validator.check_duplicates(
                 df=result_df,
@@ -448,7 +446,7 @@ def Gold_transformer(
         return df
 
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
+        #GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
         raise e
 
 
@@ -460,7 +458,7 @@ def delta_writer(result_df, target_table, task_execution_id: str = None, workflo
         result_df.write.format("delta").mode(mode).saveAsTable(target_table)
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Writer Process completed', ignore=False)
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+        #GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
         raise e
 
 

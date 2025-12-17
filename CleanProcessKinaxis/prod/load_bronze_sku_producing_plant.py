@@ -25,7 +25,6 @@ sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-# branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 branch = "test_synexis"
 
 %pip install azure-storage-blob

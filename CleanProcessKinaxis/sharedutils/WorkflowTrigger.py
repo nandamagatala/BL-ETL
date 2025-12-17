@@ -386,13 +386,13 @@ if __name__ == "__main__":
         # ---------------- Configurable Parameters ----------------
         workflow_list = [
             # "wf_bronze_schedule_receipt_requisition"
-            #"wf_bronze_sku_producing_plant"
+            # "wf_bronze_sku_producing_plant"
             # "wf_bronze_synaxis_cost_per_unit",
             # "wf_silver_bill_of_material",
             # "wf_silver_work_holidays",
             # "wf_silver_calendar",
             # "wf_silver_id_pricing",
-            "wf_silver_initial_inventory",
+            # "wf_silver_initial_inventory",
             # "wf_silver_inventory_policy",
             # "wf_silver_masterplan_procurement",
             # "wf_silver_schedule_receipt_requisition",
@@ -418,7 +418,7 @@ if __name__ == "__main__":
             # "wf_gold_part_source_transfer",
             # "wf_gold_part_source",
             # "wf_gold_part_supplier_mapping",
-            # "wf_gold_ScheduledReceiptRequisition",
+            "wf_gold_ScheduledReceiptRequisition",
             # "wf_gold_bill_of_material"
 
         ]
