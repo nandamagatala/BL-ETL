@@ -7,6 +7,7 @@ dbutils.widgets.text("sku_equivalence_matrix", "")
 dbutils.widgets.text("customer_table", "")
 dbutils.widgets.text("bom_table", "")
 dbutils.widgets.text("part_table", "")
+dbutils.widgets.text("rr_table", "")
 dbutils.widgets.text("site_table", "")
 dbutils.widgets.text("workflow_name", "")
 dbutils.widgets.text("task_name", "")
@@ -24,6 +25,7 @@ sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 customer_table = dbutils.widgets.get("customer_table")
 bom_table = dbutils.widgets.get("bom_table")
 part_table = dbutils.widgets.get("part_table")
+rr_table = dbutils.widgets.get("rr_table")
 site_table = dbutils.widgets.get("site_table")
 workflow_name = dbutils.widgets.get("workflow_name")
 task_name = dbutils.widgets.get("task_name")
@@ -146,7 +148,7 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
+       # GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
         raise e
 
 
@@ -291,6 +293,7 @@ def Gold_transformer(
     customer_table: str = None,
     bom_table: str = None,
     part_table: str = None,
+    rr_table: str = None,
     site_table: str = None,
     task_execution_id: str = None, 
     workflow_execution_id: str = None
@@ -303,6 +306,7 @@ def Gold_transformer(
         customer_df = spark.table(customer_table)
         bom_df = spark.table(bom_table)
         part_df = spark.table(part_table)
+        rr_df = spark.table(rr_table)
         site_df = (
         spark.table(site_table)
         .filter(F.col("site_type").isin("SUPPLIER", "PRODUCTIONPLANT"))
@@ -390,8 +394,8 @@ def Gold_transformer(
             (F.col("partsite") == F.col("sitevalue_name")) &
             (F.col("partname") == F.col("part_partname"))
         )
+        .filter(F.col("business_model") != "PROFIT_SPLIT")
         .withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
-        #.withColumn("suppliersite", F.concat_ws("_", F.col("cust.site_name"), F.col("client_code")))
         .withColumn("transfersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
         .withColumn("source_id", F.concat_ws("_", F.col("sku_code"), F.col("client_code")))
         .withColumn("supplier_id", F.col("id_producing_plant"))
@@ -448,7 +452,7 @@ def Gold_transformer(
 
 
 
-        RM_df = step2_df.select(
+        step3_df = step2_df.select(
         F.col("joined.sku_code"),
         F.col("joined.component"),
         F.col("joined.id_producing_plant"),
@@ -459,6 +463,31 @@ def Gold_transformer(
         F.col("joined.moq"), 
         F.col("joined.lead_time"), 
         )
+
+        sku_filtered = sku_df.filter(lower(col("`Buy-Sell`")) == "x")
+
+        step4_df = (
+            sku_filtered.alias("sku")
+            .join(
+                rr_df.alias("rr"),
+                (col("sku.sku_code") == col("rr.sku_code")) &
+                (col("sku.id_producing_plant") == col("rr.id_producing_plant")),
+                how="left"
+            )
+            .select(
+                col("rr.sku_code").alias("sku_code"),
+                col("rr.sku_code").alias("component"),
+                col("rr.id_producing_plant"),
+                col("rr.id_producing_plant").alias("id_supplier"),
+                col("rr.client_code"),
+                col("rr.producing_plant").alias("approved_supplier"),
+                (col("rr.moq") * col("rr.ratio")).alias("rounding_unit"), 
+                col("rr.moq").alias("moq"),
+                col("rr.lead_time").alias("lead_time"),   
+            )
+                )
+        
+        RM_df = step3_df.unionByName(step4_df)
 
         # Apply client & SKU equivalence mapping (debug)
         debug_df = apply_client_sku_equivalence_debug(
@@ -626,7 +655,7 @@ def Gold_transformer(
         Scen3_df.show(5, truncate=False)
 
         basket_df = (Scen1_df.unionByName(Scen2_df).unionByName(Scen3_df))
-        #basket_df = Scen1_df.unionByName(Scen2_df) 
+    
     
         # Step 8: Integration ID and record key hash
         integration_id_expr = F.concat_ws(
@@ -652,7 +681,7 @@ def Gold_transformer(
         print("result_df count:", result_df.count())
         result_df.show(5, truncate=False)
 
-        df = result_df#.withColumn("site", lit(9999))
+        df = result_df
 
         validated_df = validator.check_reference(
             df=df,                              # Your DataFrame to validate
@@ -674,7 +703,7 @@ def Gold_transformer(
             task_execution_id=task_execution_id,   # Current task execution ID
             workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
             table_name=re.search(r'([^\.]+)$', target_table).group(1),
-            report_type="error",
+            report_type="Error",
             filter_rows=False
         )
 
@@ -686,7 +715,7 @@ def Gold_transformer(
             task_execution_id=task_execution_id,   
             workflow_execution_id=workflow_execution_id,  
             table_name=re.search(r'([^\.]+)$', target_table).group(1),
-            report_type="error",
+            report_type="Error",
             filter_rows=False
         )
 
@@ -695,7 +724,7 @@ def Gold_transformer(
         return validated_df
 
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
+       # GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
         raise e
 
 
@@ -707,7 +736,7 @@ def delta_writer(df, target_table,task_execution_id:str =None,workflow_execution
         df.write.format("delta").mode("overwrite").saveAsTable(target_table)
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Writer Process completed', ignore=False)
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+     #   GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
         raise e
 
 # COMMAND ----------
@@ -724,7 +753,7 @@ pipeline = ETLPipeline(
     transformer=Gold_transformer,
     writer=delta_writer,
     reader_kwargs={"table_name":table_name},
-    transformer_kwargs={"sku_table": sku_table,"client_equivalence_matrix": client_equivalence_matrix, "customer_table": customer_table,"sku_equivalence_matrix": sku_equivalence_matrix,"bom_table": bom_table,"part_table": part_table,"site_table": site_table},
+    transformer_kwargs={"sku_table": sku_table,"client_equivalence_matrix": client_equivalence_matrix, "customer_table": customer_table,"sku_equivalence_matrix": sku_equivalence_matrix,"bom_table": bom_table,"part_table": part_table,"site_table": site_table,"rr_table": rr_table},
     writer_kwargs={"target_table": target_table, "mode": "overwrite"},
     is_first_task=is_first_task,
     is_last_task=is_last_task
@@ -734,17 +763,3 @@ pipeline = ETLPipeline(
 # COMMAND ----------
 
 pipeline.run()
-
-# COMMAND ----------
-
-from pyspark.sql.functions import col, sum, when
-
-# Load the table
-df = spark.table("beliv_dev.synexis.gold_part_source_transfer")
-
-# Generate NULL count for each column
-null_counts = df.select([sum(when(col(c).isNull(), 1).otherwise(0)).alias(c) for c in df.columns])
-
-#null_counts.show(truncate=False)
-display(null_counts)
-print(df.count())

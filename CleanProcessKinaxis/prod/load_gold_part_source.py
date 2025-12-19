@@ -147,7 +147,7 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
+     #   GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
         raise e
     
 
@@ -211,7 +211,7 @@ def Gold_transformer(df,tbl_partsourcemake: str = None,tbl_partsourcetransfer: s
 
 
     except Exception as e:
-       GLOBALLOG.error(f"Error in Gold Transformation: {str(e)}", ignore=False)
+   #    GLOBALLOG.error(f"Error in Gold Transformation: {str(e)}", ignore=False)
        raise
 
 
@@ -223,7 +223,7 @@ def delta_writer(df, target_table,task_execution_id:str =None,workflow_execution
         df.write.format("delta").mode("overwrite").saveAsTable(target_table)
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Writer Process completed', ignore=False)
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+     #   GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
         raise e
 
 # COMMAND ----------
@@ -250,27 +250,3 @@ pipeline = ETLPipeline(
 # COMMAND ----------
 
 pipeline.run()
-
-# COMMAND ----------
-
-print("Saurabh2")
-
-# COMMAND ----------
-
-ddl_query = "SHOW CREATE TABLE beliv_dev.synexis.gold_stockout"
-ddl_df = spark.sql(ddl_query)
-display(ddl_df)
-
-# COMMAND ----------
-
-from pyspark.sql.functions import col, sum, when
-
-# Load the table
-df = spark.table("beliv_dev.synexis.gold_part_source")
-
-# Generate NULL count for each column
-null_counts = df.select([sum(when(col(c).isNull(), 1).otherwise(0)).alias(c) for c in df.columns])
-
-#null_counts.show(truncate=False)
-display(null_counts)
-print(df.count())

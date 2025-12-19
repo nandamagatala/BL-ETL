@@ -5,6 +5,7 @@ dbutils.widgets.text("sku_table", "")
 dbutils.widgets.text("bom_table", "")
 dbutils.widgets.text("part_table", "")
 dbutils.widgets.text("rr_table", "")
+dbutils.widgets.text("cost_table", "")
 dbutils.widgets.text("client_equivalence_matrix", "")
 dbutils.widgets.text("sku_equivalence_matrix", "")
 dbutils.widgets.text("customer_table", "")
@@ -22,6 +23,7 @@ sku_table = dbutils.widgets.get("sku_table")
 bom_table = dbutils.widgets.get("bom_table")
 part_table = dbutils.widgets.get("part_table")
 rr_table = dbutils.widgets.get("rr_table")
+cost_table = dbutils.widgets.get("cost_table")
 client_equivalence_matrix = dbutils.widgets.get("client_equivalence_matrix")
 sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 customer_table = dbutils.widgets.get("customer_table")
@@ -146,7 +148,7 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
+      #  GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
         raise e
 
 
@@ -278,21 +280,25 @@ def apply_client_sku_equivalence_debug(
 
 # COMMAND ----------
 
-from pyspark.sql.functions import col, concat_ws, sha2, lit, current_timestamp, lower, trim, regexp_replace, format_string
+from pyspark.sql.functions import (
+    col, concat_ws, sha2, lit, current_timestamp, lower, trim,
+    regexp_replace, format_string
+)
 from pyspark.sql.window import Window
 from pyspark.sql.functions import count as spark_count
 from pyspark.sql import functions as F
 import re
 
 def Gold_transformer(
-    df, 
-    sku_table: str = None, 
+    df,
+    sku_table: str = None,
     bom_table: str = None,
     rr_table: str = None,
+    cost_table: str = None,
     client_equivalence_matrix: str = None,
     sku_equivalence_matrix: str = None,
     customer_table: str = None,
-    task_execution_id: str = None, 
+    task_execution_id: str = None,
     workflow_execution_id: str = None
 ):
     GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process started', ignore=False)
@@ -302,64 +308,41 @@ def Gold_transformer(
         bom_df = spark.table(bom_table)
         customer_df = spark.table(customer_table)
         rr_df = spark.table(rr_table)
+        cost_df = spark.table(cost_table)
 
-        
-        bom_filtered = bom_df.filter(
-            lower(trim(col("Requirement"))) == "x"
-        )
-
-        
-        #step1_df = bom_filtered.alias("bom").join(
-        #    master_df.alias("mpp"),
-        #    (col("bom.sku_code") == col("mpp.sku_code")) &
-        #    (col("bom.component") == col("mpp.component")) &
-        #    (col("bom.id_producing_plant") == col("mpp.id_producing_plant")),
-        #    how="left"
-        #).select(
-        #    col("mpp.sku_code").alias("sku_code"),
-        #    col("mpp.component").alias("component"),
-        #    col("mpp.id_producing_plant"),
-        #    col("mpp.id_supplier"),
-        #    col("mpp.umb"),
-        #    col("mpp.rounding_unit"),
-        #    col("mpp.moq"), 
-        #    col("mpp.unit_cost"), 
-        #    col("mpp.lead_time"), 
-        #    col("mpp.approved_supplier"), 
-        #)
+        # filter BOM where Requirement == "x"
+        bom_filtered = bom_df.filter(lower(trim(col("Requirement"))) == "x")
 
         step1_df = (
-    bom_filtered.alias("bom")
-    .join(
-        master_df.alias("mpp"),
-        (col("bom.sku_code") == col("mpp.sku_code")) &
-        (col("bom.component") == col("mpp.component")) &
-        (col("bom.id_producing_plant") == col("mpp.id_producing_plant")),
-        how="left"
-    ).select(
-        col("mpp.sku_code").alias("sku_code"),
-        col("mpp.component").alias("component"),
-        col("mpp.id_producing_plant"),
-        col("mpp.id_supplier"),
-        col("mpp.umb"),
-        col("mpp.rounding_unit"),
-        col("mpp.moq"), 
-        col("mpp.unit_cost"), 
-        col("mpp.lead_time"), 
-        col("mpp.approved_supplier"),
-    )
-)
+            bom_filtered.alias("bom")
+            .join(
+                master_df.alias("mpp"),
+                (col("bom.sku_code") == col("mpp.sku_code")) &
+                (col("bom.component") == col("mpp.component")) &
+                (col("bom.id_producing_plant") == col("mpp.id_producing_plant")),
+                how="left"
+            )
+            .select(
+                col("mpp.sku_code").alias("sku_code"),
+                col("mpp.component").alias("component"),
+                col("mpp.id_producing_plant"),
+                col("mpp.id_supplier"),
+                col("mpp.umb"),
+                col("mpp.rounding_unit"),
+                col("mpp.moq"),
+                col("mpp.unit_cost"),
+                col("mpp.lead_time"),
+                col("mpp.approved_supplier"),
+            )
+        )
 
         print("step1_df count:", step1_df.count())
         step1_df.show(5, truncate=False)
 
-        
-
-        
         step2_df = step1_df.alias("joined").join(
             sku_df.alias("spp"),
             (col("joined.component") == col("spp.sku_code")) &
-            (col("joined.id_producing_plant") == col("spp.client_code"))&
+            (col("joined.id_producing_plant") == col("spp.client_code")) &
             (col("joined.id_supplier") == col("spp.id_producing_plant")),
             how="left"
         )
@@ -367,55 +350,95 @@ def Gold_transformer(
         print("step2_df count:", step2_df.count())
         step2_df.show(5, truncate=False)
 
-
-
         step3_df = step2_df.select(
-        F.col("joined.sku_code"),
-        F.col("joined.component"),
-        F.col("joined.id_producing_plant"),
-        F.col("joined.id_supplier"), #idsupplierclientcode
-        F.col("joined.umb"),
-        F.col("joined.rounding_unit"),
-        F.col("joined.moq"), 
-        F.col("joined.unit_cost"), 
-        F.col("joined.lead_time"),
-        F.col("spp.client_code"), #originalclientcode
-        F.col("joined.approved_supplier"),
-    )
-        
-    sku_filtered = bom_df.filter(
-            lower(trim(col("Requirement"))) == "x"
+            F.col("joined.sku_code"),
+            F.col("joined.component"),
+            F.col("joined.id_producing_plant"),
+            F.col("joined.id_supplier"),
+            F.col("joined.umb"),
+            F.col("joined.rounding_unit"),
+            F.col("joined.moq"),
+            F.col("joined.unit_cost"),
+            F.col("joined.lead_time"),
+            F.col("spp.client_code"),         # originalclientcode
+            F.col("joined.approved_supplier"),
         )
-    
-    step4_df = (
-    sku_df.alias("sku")
-    .join(
-        rr_df.alias("rr"),
+
+        sku_filtered = sku_df.filter(lower(col("`Buy-Sell`")) == "x")
+
+        display(sku_filtered)
+        display(rr_df)
+
+        step4_df = (
+        sku_filtered
+        .withColumn("sku_code", trim(col("sku_code")))
+        .withColumn("id_producing_plant", trim(col("id_producing_plant")))
+        .alias("sku")
+        .join(
+        rr_df
+            .withColumn("sku_code", trim(col("sku_code")))
+            .withColumn("id_producing_plant", trim(col("id_producing_plant")))
+            .alias("rr"),
         (col("sku.sku_code") == col("rr.sku_code")) &
         (col("sku.id_producing_plant") == col("rr.id_producing_plant")),
         how="left"
-    ).select(
+        )
+        .select(
         col("rr.sku_code").alias("sku_code"),
+        col("rr.sku_code").alias("component"),
         col("rr.id_producing_plant"),
-        col("rr.producing_plant"),
-        col("rr.umb"),
-        col("rr.rounding_unit"),
-        col("rr.moq"), 
-        col("rr.unit_cost"), 
-        col("rr.lead_time"), 
-        col("rr.approved_supplier"),
-    ))
+        col("rr.id_producing_plant").alias("id_supplier"),
+        lit("").alias("umb"),
+        (col("rr.moq") * col("rr.ratio")).cast("int").alias("rounding_unit"),
+        col("rr.moq").alias("moq"),
+        col("rr.lead_time").alias("lead_time"),
+        col("rr.client_code"),
+        col("rr.producing_plant").alias("approved_supplier"),
+         )
+            )
+
+        display(step4_df)
+
+        # current month for cost lookup
+        current_month = F.month(F.current_date())
+
+        cost_agg_df = (
+        cost_df
+        .filter(F.col("Mes") == current_month)
+        .groupBy("material", "cod_cliente", "id_producing_plant")
+        .agg(F.sum("valor").alias("total_cost"))
+        )
+        
+        display(cost_agg_df)
+
+        step5_df = (
+        step4_df.alias("joined")
+        .join(
+        cost_agg_df.alias("cost"),
+        (F.col("joined.sku_code") == F.col("cost.material")) &
+        (F.col("joined.client_code") == F.col("cost.cod_cliente")) &
+        (F.col("joined.id_producing_plant") == F.col("cost.id_producing_plant")),
+        how="left"
+        )
+        .select(
+        "joined.*",
+        F.coalesce(F.col("cost.total_cost"), F.lit(0)).alias("unit_cost")
+        )
+        )
+
+        display(step5_df)
 
 
-        display(step3_df)
-          
+        basket_df = step3_df.unionByName(step5_df) 
+
+        display(basket_df)
 
         debug_df = apply_client_sku_equivalence_debug(
             spark,
-            df=step3_df,
+            df=basket_df,
             client_matrix_table=client_equivalence_matrix,
             sku_matrix_table=sku_equivalence_matrix,
-            client_col="client_code",#originalclientcode
+            client_col="client_code",
             sku_col="sku_code",
             enable_sku_equivalence=True
         )
@@ -435,37 +458,37 @@ def Gold_transformer(
 
         transformed_df = apply_client_sku_equivalence(
             spark,
-            df=step3_df,
+            df=basket_df,
             client_matrix_table=client_equivalence_matrix,
             sku_matrix_table=sku_equivalence_matrix,
-            client_col="client_code",#originalclientcode
+            client_col="client_code",
             sku_col="sku_code",
             enable_sku_equivalence=True
         ).dropDuplicates()
 
-
-        
-
         transformed_df1 = transformed_df.alias("transform").join(
             customer_df.alias("cust"),
-            col("transform.client_code") == col("cust.site_value"),#idsupplierclientcode
+            col("transform.client_code") == col("cust.site_value"),
             how="inner"
         )
 
+        # integration id that will be materialized in result_df
+        integration_id_expr = concat_ws("~",
+            col("basekey"), col("partname"), col("partsite"), col("suppliersite"),
+            col("source_id"), col("supplier_id"), col("supplier_uom"),
+            col("multipleqty"), col("minimumqty"), col("unitcost"), col("fixedleadtime")
+        )
 
-        integration_id_expr = concat_ws("~", col("basekey"),col("partname"), col("partsite"), col("suppliersite"), col("source_id"), col("supplier_id"), col("supplier_uom"), col("multipleqty") , col("minimumqty"), col("unitcost"), col("fixedleadtime"))
-    
         result_df = transformed_df1.select(
             lit(None).cast("string").alias("basekey"),
             col("component").alias("partname"),
-            concat_ws("_", col("approved_supplier"), col("id_supplier")).alias("partsite"),#idsupplierclientcode
-            concat_ws("_", col("approved_supplier"), col("id_supplier")).alias("suppliersite"), #Beliv says this is right
+            concat_ws("_", col("approved_supplier"), col("id_supplier")).alias("partsite"),
+            concat_ws("_", col("approved_supplier"), col("id_supplier")).alias("suppliersite"),
             concat_ws("_", col("component"), col("client_code")).alias("source_id"),
             col("id_supplier").alias("supplier_id"),
             col("umb").alias("supplier_uom"),
             col("rounding_unit").alias("multipleqty"),
             col("moq").alias("minimumqty"),
-            #format_string("$%.2f",regexp_replace(col("unit_cost").cast("string"), "[$]", "").cast("double")).alias("unitcost"),
             format_string("%.2f", regexp_replace(col("unit_cost").cast("string"), "[$]", "").cast("double")).alias("unitcost"),
             col("lead_time").alias("fixedleadtime")
         ).withColumn(
@@ -493,7 +516,7 @@ def Gold_transformer(
                     col("multipleqty"),
                     col("minimumqty"),
                     col("unitcost"),
-                    col("fixedleadtime"),
+                    col("fixedleadtime")
                 ), 256
             )
         ).distinct()
@@ -501,39 +524,33 @@ def Gold_transformer(
         print("result_df count:", result_df.count())
         result_df.show(5, truncate=False)
 
-        #final_union_df = final_union_df.withColumn("site_value", lit(9999))
-        # final_union_df= final_union_df.union(final_union_df.limit(10))
-        # Example: duplicate check
-        df = validator.check_duplicates(
-              df=result_df,
-              key_columns=["partname", "partsite","suppliersite","source_id","supplier_id","supplier_uom"],
-              task_execution_id=task_execution_id,
-              workflow_execution_id=workflow_execution_id,
-              table_name="gold_part_source_buy"
-          )
-        
-        df = result_df#.withColumn("site", lit(9999))
+
+        df_checked = validator.check_duplicates(
+            df=result_df,
+            key_columns=["partname", "partsite", "suppliersite", "source_id", "supplier_id", "supplier_uom"],
+            task_execution_id=task_execution_id,
+            workflow_execution_id=workflow_execution_id,
+            table_name=re.search(r'([^\.]+)$', target_table).group(1),
+        )
 
         validated_df = validator.check_reference(
-            df=df,                              # Your DataFrame to validate
-            df_cols=["partname","partsite"],     # Columns in the main DataFrame
-            ref_table_name= part_table, # Reference table in your catalog
-            table_cols=["name", "sitevalue_name"],   # Matching columns in the reference table
-            task_execution_id=task_execution_id,   # Current task execution ID
-            workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
+            df=df_checked,
+            df_cols=["partname", "partsite"],
+            ref_table_name=part_table,  
+            table_cols=["name", "sitevalue_name"],
+            task_execution_id=task_execution_id,
+            workflow_execution_id=workflow_execution_id,
             table_name=re.search(r'([^\.]+)$', target_table).group(1),
-            report_type="error",
+            report_type="Error",
             filter_rows=False
-        ) 
-        
+        )
 
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process completed', ignore=False)
         return validated_df
 
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
+       # GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
         raise e
-
 
 # COMMAND ----------
 
@@ -567,7 +584,7 @@ def gold_writer(df, target_table, task_execution_id: str = None, workflow_execut
                 """)
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Writer Process completed', ignore=False)
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+     #   GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
         raise e
 
     
@@ -587,7 +604,7 @@ pipeline = ETLPipeline(
     transformer=Gold_transformer,
     writer=gold_writer,
     reader_kwargs={"table_name":table_name},
-    transformer_kwargs={"sku_table": sku_table, "bom_table": bom_table,"client_equivalence_matrix": client_equivalence_matrix, "customer_table": customer_table,"sku_equivalence_matrix": sku_equivalence_matrix},
+    transformer_kwargs={"sku_table": sku_table, "bom_table": bom_table,"client_equivalence_matrix": client_equivalence_matrix, "customer_table": customer_table,"sku_equivalence_matrix": sku_equivalence_matrix,"rr_table": rr_table,"cost_table": cost_table},
     writer_kwargs={"target_table": target_table, "mode": "overwrite"},
     is_first_task=is_first_task,
     is_last_task=is_last_task

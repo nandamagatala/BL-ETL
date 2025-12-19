@@ -140,7 +140,7 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
+       # GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
         raise e
 
 
@@ -347,58 +347,6 @@ def Gold_transformer(
         .select("inv.*", "pr.price")
         )
 
-        ## Step 3: Join with sku table
-        #step3_df = inv_price_df.alias("joined").join(
-        #    sku_df.alias("sku"),
-        #    (F.col("joined.sku_code_custom") == F.col("sku.sku_code")) &
-        #    (F.col("joined.client_code_custom") == F.col("sku.client_code")),
-        #    how="inner"
-        #).select("joined.*", "sku.id_producing_plant")
-
-        ## Step 4: Join with original df (rr_df)
-        #step4_df = step3_df.alias("join").join(
-        #    rr_df.alias("rr"),
-        #    (F.col("join.sku_code_custom") == F.col("rr.sku_code")) &
-        #    (F.col("join.client_code_custom") == F.col("rr.client_code")),
-        #    how="left"
-        #).select("join.*", "rr.lead_time")
-
-        
-
-        ## Apply client & SKU equivalence mapping (debug)
-        #debug_df = apply_client_sku_equivalence_debug(
-        #    spark,
-        #    df=step4_df,
-        #    client_matrix_table=client_equivalence_matrix,
-        #    sku_matrix_table=sku_equivalence_matrix,
-        #    client_col="client_code_custom",
-        #    sku_col="sku_code_custom",
-        #    enable_sku_equivalence=True
-        #)
-#
-        #window_spec = Window.partitionBy(
-        #    col("sku_code_final"),
-        #    col("client_code_final"),
-        #    col("id_producing_plant")
-        #)
-        #duplicate_rows = debug_df.withColumn(
-        #    "dup_count", spark_count("*").over(window_spec)
-        #).filter(col("dup_count") > 1)
-#
-        ## Apply final equivalence mapping
-        #transformed_df = apply_client_sku_equivalence(
-        #    spark,
-        #    df=step4_df,
-        #    client_matrix_table=client_equivalence_matrix,
-        #    sku_matrix_table=sku_equivalence_matrix,
-        #    client_col="client_code_custom",
-        #    sku_col="sku_code_custom",
-        #    enable_sku_equivalence=True
-        #).select("join.*", "rr.lead_time").dropDuplicates()
-#
-        #print("transformed_df count:", transformed_df.count())
-        #transformed_df.show(5, truncate=False)
-
         mapped_df = (part_df.alias("p").join(
         inv_price_df.alias("t"),
         F.col("p.name") == F.col("t.sku_code_custom"),
@@ -469,9 +417,8 @@ def Gold_transformer(
               task_execution_id=task_execution_id,
               workflow_execution_id=workflow_execution_id,
               table_name="gold_scheduledreceiptrequisition"
-          )
+          ) 
         
-        #df_final = result_df.union(result_df.limit(5).withColumn("header_site", lit("9999")))
         df = result_df#.withColumn("site", lit(9999))
 
         validated_df = validator.check_reference(
@@ -491,7 +438,7 @@ def Gold_transformer(
         return validated_df
 
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
+     #   GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
         raise e
 
 # COMMAND ----------
@@ -528,7 +475,7 @@ def gold_writer(df, target_table, task_execution_id: str = None, workflow_execut
                 """)
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Writer Process completed', ignore=False)
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+     #   GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
         raise e
 
     
@@ -558,17 +505,3 @@ pipeline = ETLPipeline(
 # COMMAND ----------
 
 pipeline.run()
-
-# COMMAND ----------
-
-#from pyspark.sql.functions import col, sum, when
-#
-## Load the table
-#df = spark.table("beliv_dev.synexis.gold_scheduledreceiptrequisitionnn")
-#
-## Generate NULL count for each column
-#null_counts = df.select([sum(when(col(c).isNull(), 1).otherwise(0)).alias(c) for c in df.columns])
-#
-##null_counts.show(truncate=False)
-#display(null_counts)
-#print(df.count())
