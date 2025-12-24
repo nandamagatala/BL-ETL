@@ -140,26 +140,12 @@ def Gold_reader(spark,table_name:str = None, task_execution_id: str = None, work
     GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process started', ignore=False)
     try:
         df=spark.table(table_name)
-        #df=None
-        #df = spark.table("beliv_prd.synexis.error_test")
-
-
-        #df = validator.check_read_status(
-        #   df=df,
-        #   table_name="gold_part_source_make",
-        #   task_execution_id=task_execution_id,
-        #   workflow_execution_id=workflow_execution_id
-        #
-        
+  
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Reader Process completed', ignore=False)
         return df
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
+     #   GLOBALLOG.error(f'Error in Gold  Reader Process: {str(e)}', ignore=False)
         raise e
-
-
-# COMMAND ----------
-
 
 
 # COMMAND ----------
@@ -275,13 +261,6 @@ def apply_client_sku_equivalence_debug(
                 f"{sku_col}_final",
                 coalesce(col("sku_code_custom_principal"), col(sku_col))
             )
-            # .drop(
-            #     "sku_code_custom_principal",
-            #     "sku_code_custom_alternative",
-            #     "client_code_custom",
-            #     sku_col
-            # )
-            # .withColumnRenamed(f"{sku_col}_final", sku_col)
         )
         return df2
 
@@ -349,21 +328,7 @@ def Gold_transformer(
 
         print("step2_df count:", step2_df.count())
         step2_df.show(5, truncate=False)
-
-        # Step 3: Join with cost table
-        #step3_df = step2_df.alias("joined").join(
-        #    cost_df.alias("cost"),
-        #    (F.col("joined.sku_code") == F.col("cost.material")) &
-        #    (F.col("joined.client_code") == F.col("cost.cod_cliente")) &
-        #    (F.col("joined.id_producing_plant") == F.col("cost.id_producing_plant")),
-        #    how="left"
-        #).filter(
-        #F.col("cost.Mes") == F.month(F.current_date())
-        #).select(
-        #    "joined.*",
-        #    "cost.tipo_costo",
-        #    "cost.valor"
-        #) 
+ 
 
         
         current_month = F.month(F.current_date())
@@ -384,6 +349,8 @@ def Gold_transformer(
         F.coalesce(F.col("cost.valor"), F.lit(0)).alias("valor")  
         )
         )
+
+        
 
         print("step3_df count:", step3_df.count())
         step3_df.show(5, truncate=False)
@@ -438,8 +405,7 @@ def Gold_transformer(
             .withColumn("basekey", F.lit(None).cast("string"))
             .withColumn("partname", F.col("sku_code"))
             .withColumn("partsite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
-            #.withColumn("suppliersite", F.concat_ws("_", F.col("client_code"), F.col("cust.site_name")))
-            .withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))#Should work
+            .withColumn("suppliersite", F.concat_ws("_", F.col("producing_plant"), F.col("id_producing_plant")))
             .withColumn("source_id", F.lit("Internal"))
             .withColumn("supplier_id", F.col("id_producing_plant"))
             .withColumn("minimumqty", F.col("moq") * F.col("ratio"))
@@ -500,8 +466,8 @@ def Gold_transformer(
               table_name="gold_part_source_make"
           )
         
-        #df_final = result_df.union(result_df.limit(5).withColumn("header_site", lit("9999")))
-        df = result_df#.withColumn("site", lit(9999))
+
+        df = result_df
 
         validated_df = validator.check_reference(
             df=df,                              # Your DataFrame to validate
@@ -520,7 +486,7 @@ def Gold_transformer(
         return validated_df
 
     except Exception as e:
-        GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
+     #   GLOBALLOG.error(f'Error in Gold Transformation Process: {str(e)}', ignore=False)
         raise e
 
 
@@ -558,7 +524,7 @@ def gold_writer(df, target_table, task_execution_id: str = None, workflow_execut
                 """)
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Writer Process completed', ignore=False)
     except Exception as e:
-        GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+     #   GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
         raise e
 
     
