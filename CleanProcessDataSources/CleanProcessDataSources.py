@@ -144,7 +144,7 @@ rename_dict = {
     "Dependecia flujo Apex": "apex_flow_dependency",
     "Obsoleta": "obsolete",
     "Tipo de Fuente": "source_type",
-    "FLAG GOBERNADO": "governed_flag",
+    "Governance Quality": "governance_quality",
     "Contacto Tecnico": "technical_contact",
     "Contacto Funcional": "functional_contact",
     "Comment": "comment",
