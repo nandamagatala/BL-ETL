@@ -413,12 +413,12 @@ if __name__ == "__main__":
             # "wf_gold_stockout",
             # "wf_gold_calendar_date_dim",
             # "wf_gold_supplier",
-            # "wf_gold_part_source_make",
+            #"wf_gold_part_source_make",
             # "wf_gold_part_source_buy",
             # "wf_gold_part_source_transfer",
-            # "wf_gold_part_source",
+            "wf_gold_part_source",
             # "wf_gold_part_supplier_mapping",
-            "wf_gold_ScheduledReceiptRequisition",
+            # "wf_gold_ScheduledReceiptRequisition",
             # "wf_gold_bill_of_material"
 
         ]
