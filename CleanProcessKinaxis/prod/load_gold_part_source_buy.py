@@ -287,6 +287,7 @@ from pyspark.sql.functions import (
 from pyspark.sql.window import Window
 from pyspark.sql.functions import count as spark_count
 from pyspark.sql import functions as F
+from pyspark.sql.types import DoubleType
 import re
 
 def Gold_transformer(
@@ -336,38 +337,61 @@ def Gold_transformer(
             )
         )
 
-        print("step1_df count:", step1_df.count())
-        step1_df.show(5, truncate=False)
 
-        step2_df = step1_df.alias("joined").join(
-            sku_df.alias("spp"),
-            (col("joined.component") == col("spp.sku_code")) &
-            (col("joined.id_producing_plant") == col("spp.client_code")) &
-            (col("joined.id_supplier") == col("spp.id_producing_plant")),
-            how="left"
+        step2_df = (
+    step1_df.alias("joined")
+    .join(
+        sku_df.alias("spp"),
+        (F.col("joined.component") == F.col("spp.sku_code")) &
+        (F.col("joined.id_producing_plant") == F.col("spp.client_code")) &
+        (F.col("joined.id_supplier") == F.col("spp.id_producing_plant")),
+        how="left"
+    )
+    .select(
+        F.col("joined.sku_code"),
+        F.col("joined.component"),
+        F.col("joined.id_producing_plant"),
+        F.col("joined.id_supplier"),
+        F.col("spp.client_code").alias("client_code"),
+        F.col("joined.umb"),
+        F.col("joined.rounding_unit"),
+        F.col("joined.moq"),
+        F.col("joined.unit_cost"),
+        F.col("joined.lead_time"),
+        F.col("joined.approved_supplier")
+    )
+)
+
+
+
+        step3_df = (
+        step2_df.alias("joined")
+         .join(
+        rr_df.alias("rr"),
+        (F.col("joined.component") == F.col("rr.sku_code")) &
+        (F.col("joined.id_producing_plant") == F.col("rr.client_code")) &
+        (F.col("joined.id_supplier") == F.col("rr.id_producing_plant")),
+        how="left"
+    )
+    .select(
+        F.col("joined.sku_code"),
+        F.col("joined.component"),
+        F.col("joined.id_producing_plant"),
+        F.col("joined.id_supplier"),
+        F.col("joined.client_code").alias("client_code"),
+        F.col("joined.approved_supplier"),
+        F.col("joined.umb"),
+        F.col("joined.rounding_unit"),
+        F.col("joined.moq"),
+        F.col("joined.unit_cost"),
+        F.col("joined.lead_time"),
+        F.coalesce(F.col("rr.ratio"), F.lit(0.0)).cast(DoubleType()).alias("ratio")
+     )
         )
 
-        print("step2_df count:", step2_df.count())
-        step2_df.show(5, truncate=False)
-
-        step3_df = step2_df.select(
-            F.col("joined.sku_code"),
-            F.col("joined.component"),
-            F.col("joined.id_producing_plant"),
-            F.col("joined.id_supplier"),
-            F.col("joined.umb"),
-            F.col("joined.rounding_unit"),
-            F.col("joined.moq"),
-            F.col("joined.unit_cost"),
-            F.col("joined.lead_time"),
-            F.col("spp.client_code"),         # originalclientcode
-            F.col("joined.approved_supplier"),
-        )
+      #--------------FINISHED GOODS--------------#  
 
         sku_filtered = sku_df.filter(lower(col("`Buy-Sell`")) == "x")
-
-        display(sku_filtered)
-        display(rr_df)
 
         step4_df = (
         sku_filtered
@@ -394,10 +418,10 @@ def Gold_transformer(
         col("rr.lead_time").alias("lead_time"),
         col("rr.client_code"),
         col("rr.producing_plant").alias("approved_supplier"),
+        col("rr.ratio").alias("ratio"),
          )
             )
 
-        display(step4_df)
 
         # current month for cost lookup
         current_month = F.month(F.current_date())
@@ -409,7 +433,6 @@ def Gold_transformer(
         .agg(F.sum("valor").alias("total_cost"))
         )
         
-        display(cost_agg_df)
 
         step5_df = (
         step4_df.alias("joined")
@@ -426,12 +449,9 @@ def Gold_transformer(
         )
         )
 
-        display(step5_df)
-
 
         basket_df = step3_df.unionByName(step5_df) 
 
-        display(basket_df)
 
         debug_df = apply_client_sku_equivalence_debug(
             spark,
@@ -490,7 +510,8 @@ def Gold_transformer(
             col("rounding_unit").alias("multipleqty"),
             col("moq").alias("minimumqty"),
             format_string("%.2f", regexp_replace(col("unit_cost").cast("string"), "[$]", "").cast("double")).alias("unitcost"),
-            col("lead_time").alias("fixedleadtime")
+            col("lead_time").alias("fixedleadtime"),
+            col("ratio").alias("target")
         ).withColumn(
             "type", lit("buy")
         ).withColumn(
@@ -520,9 +541,6 @@ def Gold_transformer(
                 ), 256
             )
         ).distinct()
-
-        print("result_df count:", result_df.count())
-        result_df.show(5, truncate=False)
 
 
         df_checked = validator.check_duplicates(
@@ -576,6 +594,7 @@ def gold_writer(df, target_table, task_execution_id: str = None, workflow_execut
                         target.minimumqty = source.minimumqty,
                         target.unitcost = source.unitcost,
                         target.fixedleadtime = source.fixedleadtime,
+                        target.target = source.target,
                         target.last_updated_timestamp = current_timestamp(),
                         target.execution_id = '{task_execution_id}',
                         target.workflow_execution_id = '{workflow_execution_id}'
