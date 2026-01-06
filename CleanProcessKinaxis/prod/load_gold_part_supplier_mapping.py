@@ -438,7 +438,7 @@ def Gold_transformer(
                 task_execution_id=task_execution_id,
                 workflow_execution_id=workflow_execution_id,
                 table_name=re.search(r'([^\.]+)$', target_table).group(1),
-                report_type="error",
+                report_type="Error",
                 filter_rows=False
         )
 

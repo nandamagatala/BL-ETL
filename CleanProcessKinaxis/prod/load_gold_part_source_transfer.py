@@ -314,7 +314,7 @@ def Gold_transformer(
         )
 
  
-        FG_df = (
+        Step1_df = (
         sku_df
         .filter(F.lower(F.col("required_receiptrequisition_pt")) == "x")
         .filter(F.lower(F.col("Buy-Sell")) != "x")
@@ -327,7 +327,20 @@ def Gold_transformer(
         "id_producing_plant",
         F.col("client_code").alias("client_code"),
         "producing_plant"
-        ))
+        )) 
+
+        display(Step1_df)
+
+        FG_df = Step1_df.alias("join").join(
+            rr_df.alias("rr"),
+            (F.col("join.sku_code") == F.col("rr.sku_code")) &
+            (F.col("join.id_producing_plant") == F.col("rr.id_producing_plant")) &
+            (F.col("join.client_code") == F.col("rr.client_code")),
+            how="left"
+        ).select(
+            "join.*",
+            "rr.ratio"
+        )
 
         
         # Apply client & SKU equivalence mapping (debug)
@@ -373,8 +386,13 @@ def Gold_transformer(
         F.col("t.producing_plant"),
         F.col("p.business_model"),
         F.col("p.sitevalue_name"),
-        F.col("p.name").alias("part_partname")
-        ))
+        F.col("p.name").alias("part_partname"),
+        F.when(
+            F.col("p.site_value") == F.col("t.client_code"),
+            F.col("t.ratio")
+        ).otherwise(F.lit(0)).alias("ratio")
+    )) 
+    
 
         # Step 5: Join with customer table
         transformed_dfFG1 = mapped_dfFG.alias("transform").join(
@@ -383,8 +401,10 @@ def Gold_transformer(
             how="inner"
         )
 
+        
+
         # Step 6: Add identifiers
-        Scen1_df = (
+        Scen1_row_df = (
         transformed_dfFG1
         .withColumn("basekey", F.lit(None).cast("string"))
         .withColumn("partname", F.col("sku_code"))
@@ -402,17 +422,48 @@ def Gold_transformer(
         .withColumn("multipleqty", F.lit(0))
         .withColumn("minimumqty", F.lit(0))
         .withColumn("fixedleadtime", F.lit(0))
+        .withColumn("target", F.col("ratio"))
         .withColumn("business_model", F.col("business_model"))
         .withColumn("type", F.lit("Transfer"))
         .withColumn("table", F.lit("Scen1").cast("string"))
+        .withColumn("client_code", F.col("client_code"))
         .withColumn("execution_id", F.lit(task_execution_id))
         .withColumn("workflow_execution_id", F.lit(workflow_execution_id))
         .select(
             "basekey", "partname", "transferpartname", "partsite", "suppliersite", "transfersite",
-            "source_id", "supplier_id", "multipleqty", "minimumqty", "fixedleadtime", "business_model", "type", "table",
+            "source_id", "supplier_id", "multipleqty", "minimumqty", "fixedleadtime", "target", "business_model", "type", "table","client_code",
             "execution_id", "workflow_execution_id"
             ).join(site_df, F.col("partsite") == F.col("value"), "left_anti")
         )
+
+        business_keys = [
+          "partname",
+          "partsite",
+          "suppliersite",
+          "transfersite",
+          "source_id",
+          "supplier_id",
+          "type",
+          "table"
+          ]
+ 
+
+
+        Scen1_df = (
+      Scen1_row_df
+     .groupBy(*business_keys)
+         .agg(
+        F.max("target").alias("target"),
+        F.first("basekey").alias("basekey"),
+        F.first("transferpartname").alias("transferpartname"),
+        F.first("multipleqty").alias("multipleqty"),
+        F.first("minimumqty").alias("minimumqty"),
+        F.first("fixedleadtime").alias("fixedleadtime"),
+        F.first("business_model").alias("business_model"),
+        F.first("execution_id").alias("execution_id"),
+        F.first("workflow_execution_id").alias("workflow_execution_id")
+         ))
+
 
 
         #==============================================================================================================#
@@ -439,32 +490,73 @@ def Gold_transformer(
         )
 
         
-        step2_df = step1_df.alias("joined").join(
-            sku_df.alias("spp"),
-            (col("joined.component") == col("spp.sku_code")) &
-            (col("joined.id_producing_plant") == col("spp.client_code"))&
-            (col("joined.id_supplier") == col("spp.id_producing_plant")),
-            how="left"
+        step2_df = (
+        step1_df.alias("j")
+       .join(
+        sku_df.alias("spp"),
+        (F.col("j.component") == F.col("spp.sku_code")) &
+        (F.col("j.id_producing_plant") == F.col("spp.client_code")) &
+        (F.col("j.id_supplier") == F.col("spp.id_producing_plant")),
+        how="left"
+         )
+         .select(
+        F.col("j.sku_code"),
+        F.col("j.component"),
+        F.col("j.id_producing_plant"),
+        F.col("j.id_supplier"),
+        F.col("spp.client_code").alias("client_code"),
+        F.col("j.approved_supplier"),
+        F.col("j.rounding_unit"),
+        F.col("j.moq"),
+        F.col("j.lead_time")
+         )
         )
+
 
         print("step2_df count:", step2_df.count())
         step2_df.show(5, truncate=False)
 
-
-
-        step3_df = step2_df.select(
+        step3_df = (
+    step2_df.alias("joined")
+    .join(
+        rr_df.alias("rr"),
+        (F.col("joined.component") == F.col("rr.sku_code")) &
+        (F.col("joined.id_producing_plant") == F.col("rr.client_code")) &
+        (F.col("joined.id_supplier") == F.col("rr.id_producing_plant")),
+        how="left"
+    )
+    .select(
         F.col("joined.sku_code"),
         F.col("joined.component"),
         F.col("joined.id_producing_plant"),
-        F.col("joined.id_supplier"), 
-        F.col("spp.client_code"),
+        F.col("joined.id_supplier"),
+        F.col("joined.client_code").alias("client_code"),
         F.col("joined.approved_supplier"),
-        F.col("joined.rounding_unit"), 
-        F.col("joined.moq"), 
-        F.col("joined.lead_time"), 
-        )
+        F.col("joined.rounding_unit"),
+        F.col("joined.moq"),
+        F.col("joined.lead_time"),
+        F.coalesce(F.col("rr.ratio"), F.lit(0.0)).cast(DoubleType()).alias("ratio")
+    )
+)
 
-        sku_filtered = sku_df.filter(lower(col("`Buy-Sell`")) == "x")
+
+
+      # step3_df = step2_df.select(
+      # F.col("joined.sku_code"),
+      # F.col("joined.component"),
+      # F.col("joined.id_producing_plant"),
+      # F.col("joined.id_supplier"), 
+      # F.col("spp.client_code"),
+      # F.col("joined.approved_supplier"),
+      # F.col("joined.rounding_unit"), 
+      # F.col("joined.moq"), 
+      # F.col("joined.lead_time"), 
+      # F.lit(0).cast(DoubleType()).alias("ratio")
+      # )
+
+        
+
+        sku_filtered = sku_df.filter(lower(col("Buy-Sell")) == "x")
 
         step4_df = (
             sku_filtered.alias("sku")
@@ -484,6 +576,7 @@ def Gold_transformer(
                 (col("rr.moq") * col("rr.ratio")).alias("rounding_unit"), 
                 col("rr.moq").alias("moq"),
                 col("rr.lead_time").alias("lead_time"),   
+                col("rr.ratio").alias("ratio")
             )
                 )
         
@@ -540,9 +633,13 @@ def Gold_transformer(
         F.col("t.lead_time"),
         F.col("p.business_model").alias("business_model"),
         F.col("p.sitevalue_name"),
-        F.col("p.name").alias("part_partname")
-            )
-        )
+        F.col("p.name").alias("part_partname"),
+        F.when(
+            F.col("p.site_value") == F.col("t.client_code"),
+            F.col("t.ratio")
+        ).otherwise(F.lit(0)).alias("ratio")
+    )) 
+
 
         
 
@@ -562,7 +659,7 @@ def Gold_transformer(
         transformed_df1.show(5, truncate=False)
 
         
-        Scen2_df = (
+        Scen2_row_df = (
         transformed_df1
         .withColumn("basekey", F.lit(None).cast("string"))
         .withColumn("partname", F.col("component"))
@@ -575,6 +672,7 @@ def Gold_transformer(
         .withColumn("multipleqty", F.col("rounding_unit"))
         .withColumn("minimumqty", F.col("moq"))
         .withColumn("fixedleadtime", F.col("lead_time"))
+        .withColumn("target", F.col("ratio"))
         .withColumn("business_model", F.col("business_model"))
         .withColumn("type", F.lit("Transfer"))
         .withColumn("table", F.lit("Scen2").cast("string"))
@@ -586,14 +684,39 @@ def Gold_transformer(
         )
         .select(
         "basekey", "partname", "transferpartname", "partsite", "suppliersite", "transfersite",
-        "source_id", "supplier_id","multipleqty", "minimumqty", "fixedleadtime", "business_model", "type", "table",
+        "source_id", "supplier_id","multipleqty", "minimumqty", "fixedleadtime","target", "business_model", "type", "table",
         "execution_id", "workflow_execution_id"
         )
         .distinct()
         )
+
+        business_keys = [
+          "partname",
+          "partsite",
+          "suppliersite",
+          "transfersite",
+          "source_id",
+          "supplier_id",
+          "type",
+          "table"
+          ]
         
-        print("Scen2_df count:", Scen2_df.count())
-        Scen2_df.show(5, truncate=False)
+
+        Scen2_df = (
+        Scen2_row_df
+        .groupBy(*business_keys)
+        .agg(
+        F.max("target").alias("target"),
+        F.first("basekey").alias("basekey"),
+        F.first("transferpartname").alias("transferpartname"),
+        F.first("multipleqty").alias("multipleqty"),
+        F.first("minimumqty").alias("minimumqty"),
+        F.first("fixedleadtime").alias("fixedleadtime"),
+        F.first("business_model").alias("business_model"),
+        F.first("execution_id").alias("execution_id"),
+        F.first("workflow_execution_id").alias("workflow_execution_id")
+         ))
+
 
 
 
@@ -639,6 +762,7 @@ def Gold_transformer(
        .withColumn("multipleqty", F.lit(0))
         .withColumn("minimumqty", F.lit(0))
         .withColumn("fixedleadtime", F.lit(0))
+        .withColumn("target", F.lit(0))
        .withColumn("business_model", F.col("business_model"))
        .withColumn("type", F.lit("Transfer"))
        .withColumn("table", F.lit("Scen3").cast("string"))
@@ -647,7 +771,7 @@ def Gold_transformer(
        .filter(F.col("business_model") == "PROFIT_SPLIT")   
        .select(
        "basekey", "partname", "transferpartname", "partsite", "suppliersite", "transfersite", 
-       "source_id", "supplier_id","multipleqty", "minimumqty", "fixedleadtime", "business_model", "type", "table",
+       "source_id", "supplier_id","multipleqty", "minimumqty", "fixedleadtime","target", "business_model", "type", "table",
        "execution_id", "workflow_execution_id"
         ))
 
@@ -655,7 +779,31 @@ def Gold_transformer(
         Scen3_df.show(5, truncate=False)
 
         basket_df = (Scen1_df.unionByName(Scen2_df).unionByName(Scen3_df))
-    
+
+        dedup_keys = [
+         "partname",
+          "partsite",
+          "suppliersite",
+          "transfersite",
+         "source_id",
+         "supplier_id",
+          "type"
+        ]
+
+        priority_window = Window.partitionBy(*dedup_keys).orderBy(
+         F.when(F.col("table") == "Scen2", 1)
+         .when(F.col("table") == "Scen1", 2)
+         .otherwise(3)
+        )
+
+        basket_df = (
+          basket_df
+          .withColumn("rn", F.row_number().over(priority_window))
+           .filter(F.col("rn") == 1)
+          .drop("rn")
+        )
+
+
     
         # Step 8: Integration ID and record key hash
         integration_id_expr = F.concat_ws(
@@ -665,7 +813,7 @@ def Gold_transformer(
         )
 
         final_columns = [
-            "basekey", "partname","transferpartname", "partsite", "suppliersite","transfersite", "source_id", "supplier_id", "multipleqty", "minimumqty", "fixedleadtime", "type", "business_model", "table", "integration_id","execution_id", "workflow_execution_id","create_timestamp", "last_updated_timestamp", "record_key_hash"
+            "basekey", "partname","transferpartname", "partsite", "suppliersite","transfersite", "source_id", "supplier_id", "multipleqty", "minimumqty", "fixedleadtime","target", "type", "business_model", "table", "integration_id","execution_id", "workflow_execution_id","create_timestamp", "last_updated_timestamp", "record_key_hash"
         ]
 
         result_df = (
@@ -703,7 +851,7 @@ def Gold_transformer(
             task_execution_id=task_execution_id,   # Current task execution ID
             workflow_execution_id=workflow_execution_id,   # Current workflow execution ID
             table_name=re.search(r'([^\.]+)$', target_table).group(1),
-            report_type="Error",
+            report_type="True",
             filter_rows=False
         )
 
