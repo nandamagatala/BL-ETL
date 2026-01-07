@@ -62,7 +62,7 @@
       },
       {
         "job_id": 610268748648100,
-        "workflow_name": "wf_load_gold_bill_of_material"
+        "workflow_name": "wf_gold_bill_of_material"
       },
       {
         "job_id": 483946622815596,
