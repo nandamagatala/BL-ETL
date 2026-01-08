@@ -35,6 +35,20 @@ SET
 WHERE batch_id = 'Synexis_Daily_Batch_3_7_7';
 
 
+UPDATE beliv_prd.synexis.workflow_params
+SET params_json = to_json(
+    transform_values(
+        from_json(params_json, 'map<string,string>'),
+        (k, v) -> CASE
+                    WHEN v LIKE '%beliv_prd%' 
+                    THEN regexp_replace(v, 'beliv_prd', 'beliv_qa')
+                    ELSE v
+                  END
+    )
+)
+WHERE env = 'qa'
+  AND is_current = 'true';
+
 
 UPDATE beliv_prd.synexis.workflow_params
 SET params_json = to_json(
