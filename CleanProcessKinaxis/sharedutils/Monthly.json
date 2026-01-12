@@ -45,6 +45,10 @@
         "workflow_name": "wf_gold_sellin_nocbc"
       },
       {
+        "job_id": 610268748648100,
+        "workflow_name": "wf_gold_bill_of_material"
+      },
+      {
         "job_id": 1050005173895920,
         "workflow_name": "wf_gold_part_supplier_mapping"
       },
@@ -61,8 +65,8 @@
         "workflow_name": "wf_gold_part_source_transfer"
       },
       {
-        "job_id": 610268748648100,
-        "workflow_name": "wf_gold_bill_of_material"
+        "job_id": 690159663656437,
+        "workflow_name": "wf_gold_part_source"
       },
       {
         "job_id": 483946622815596,
