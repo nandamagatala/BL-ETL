@@ -153,22 +153,23 @@ import uuid
 import json
 from datetime import datetime
 
+
 def start_batch(batch_json):
     # Generate unique batch_id
-    batch_id = f"BATCH_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
-    batch_name = "DAILY-LOAD-12345"   # hardcoded as per requirement
+    batch_id = f"ADHOC_BATCH_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+    batch_name = "BATCH-LOAD-ADHOC"   # hardcoded as per requirement
     workflows = batch_json["workflows"]
 
-    with get_db_connection() as conn, conn.cursor() as cursor:
-        # Insert batch record only
-        cursor.execute("""
-            INSERT INTO beliv_prd.synexis.batch_execution_log
-            (batch_execution_id, batch_name, start_time, status,
-             total_workflows, successful_workflows, failed_workflows,
-             skipped_workflows, last_updated_at)
-            VALUES (?, ?, current_timestamp(), 'Running', ?, 0, 0, 0, current_timestamp())
-        """, (batch_id, batch_name, len(workflows)))
-        # conn.commit()
+    # with get_db_connection() as conn, conn.cursor() as cursor:
+    #     # Insert batch record only
+    #     cursor.execute("""
+    #         INSERT INTO beliv_prd.synexis.batch_execution_log
+    #         (batch_execution_id, batch_name, start_time, status,
+    #          total_workflows, successful_workflows, failed_workflows,
+    #          skipped_workflows, last_updated_at)
+    #         VALUES (?, ?, current_timestamp(), 'Running', ?, 0, 0, 0, current_timestamp())
+    #     """, (batch_id, batch_name, len(workflows)))
+    #     conn.commit()
 
     # Enrich workflow params with batch info
     enriched_workflows = []

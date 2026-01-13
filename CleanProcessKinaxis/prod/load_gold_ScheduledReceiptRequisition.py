@@ -332,7 +332,8 @@ def Gold_transformer(
         )
 
         # Step 1c: Extract month from report_date
-        inventory_df = inventory_df.withColumn("report_month", F.month("report_date"))
+        inventory_df = inventory_df.withColumn("report_month", F.month("report_date")) \
+                        .withColumn("report_year", F.year("report_date"))
 
         # Step 2: Join with pricing_df, including month match
         inv_price_df = (
@@ -341,7 +342,8 @@ def Gold_transformer(
         pricing_df.alias("pr"),
         (F.col("inv.sku_code_custom") == F.col("pr.material")) &
         (F.col("inv.client_code_custom") == F.col("pr.client_code")) &
-        (F.col("inv.report_month") == F.col("pr.month_number")),
+        (F.col("inv.report_month") == F.col("pr.month_number")) &
+        (F.col("inv.report_year") == F.col("pr.year")),
         how="left"
         )
         .select("inv.*", "pr.price")
