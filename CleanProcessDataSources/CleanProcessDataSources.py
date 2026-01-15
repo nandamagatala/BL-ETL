@@ -150,7 +150,7 @@ rename_dict = {
     "Comment": "comment",
     "URL FLUJO": "url_flow",
     "RecomendacionTecnica": "recommendation",
-    "Dashboard/Modelo": "dashboard_or_model",
+    "USO Oficial": "official_use"
 }
 
 # COMMAND ----------
