@@ -111,19 +111,11 @@ import os
 # DBTITLE 1,Install Required Python Libraries and Azure Tools
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-# branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-test_branch = os.environ.get("TEST_BRANCH") #TEST_SYNEXIS_TAB_FILE  TEST_BRANCH
+test_branch = os.environ.get("TEST_BRANCH")
 branch = test_branch or branch
 
-%pip install azure-storage-blob
-%pip install paramiko 
-%pip install pandas
-%pip install fsspec
-%pip install pyarrow
-%pip install openpyxl
-%pip install fastparquet
-%pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
 # COMMAND ----------
