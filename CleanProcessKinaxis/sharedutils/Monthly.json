@@ -34,7 +34,7 @@
     ]
   },
   {
-    "layer": "GOLD_TXN",
+    "layer": "GOLD_TXN1",
     "jobs": [
       {
         "job_id": 540033879836015,
@@ -51,7 +51,12 @@
       {
         "job_id": 1050005173895920,
         "workflow_name": "wf_gold_part_supplier_mapping"
-      },
+      }
+    ]
+  },
+  {
+    "layer": "GOLD_TXN",
+    "jobs": [
       {
         "job_id": 245368066493166,
         "workflow_name": "wf_gold_part_source_make"
