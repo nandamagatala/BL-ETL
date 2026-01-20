@@ -404,8 +404,8 @@ def Gold_transformer(
         result_df = (
             enriched_df
             .withColumn("integration_id", integration_id_expr)
-            .withColumn("create_timestamp", F.current_timestamp())
-            .withColumn("last_updated_timestamp", F.current_timestamp())
+            .withColumn("create_timestamp", lit(validator.get_gt_tz_now()))
+            .withColumn("last_updated_timestamp", lit(validator.get_gt_tz_now()))
             .withColumn("record_key_hash", F.sha2(integration_id_expr, 256))
             .select(final_columns)
             .distinct()
@@ -469,7 +469,7 @@ def gold_writer(df, target_table, task_execution_id: str = None, workflow_execut
                         target.unitprice = source.unitprice,
                         target.ordersupplierId = source.ordersupplierId,
                         --target.fixedleadtime = source.fixedleadtime,
-                        target.last_updated_timestamp = current_timestamp(),
+                        target.last_updated_timestamp = convert_timezone('America/Guatemala', current_timestamp()),
                         target.execution_id = '{task_execution_id}',
                         target.workflow_execution_id = '{workflow_execution_id}'
                 WHEN NOT MATCHED THEN
