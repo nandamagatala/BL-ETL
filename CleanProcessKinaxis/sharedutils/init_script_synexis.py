@@ -10,9 +10,9 @@ def pip_install(package):
     """Install a package using pip"""
     subprocess.check_call([sys.executable, "-m", "pip", "install"] + package.split())
 
-
-# Install required libraries
-pip_install("azure-functions")
+pip_install("databricks-cli")
+# # Install required libraries
+# pip_install("azure-functions")
 # pip_install("databricks-sql-connector")
 # pip_install("python-dotenv")
 # pip_install("azure-storage-blob")
@@ -50,36 +50,32 @@ pip_install("azure-functions")
 # # 2. Grant Key Vault access to the managed identity
 # # 3. Set KEYVAULT_URL environment variable
 
-# try:
-#     token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
-#     repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
-#     branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
+try:
 
-#     test_branch = os.environ.get("TEST_BRANCH") #TEST_SYNEXIS_TAB_FILE  TEST_BRANCH
-#     branch = test_branch or branch
+    # from azure.identity import DefaultAzureCredential
+    # from azure.keyvault.secrets import SecretClient
+    
+    # keyvault_url = os.environ.get("KEYVAULT_URL", "https://kvBelivDataProd.vault.azure.net/")
+    # credential = os.environ.get("AZURE_KEY")
+    
+    # # credential = DefaultAzureCredential(exclude_shared_token_cache_credential=True, exclude_visual_studio_code_credential=True)
+    # client = SecretClient(vault_url=keyvault_url, credential=DefaultAzureCredential())
+    
+    # token = client.get_secret("LIBRARY-TOOLS-TOKEN").value
+    # repo = client.get_secret("LIBRARY-TOOLS-REPO").value
+    # branch = client.get_secret("LIBRARY-TOOLS-BRANCH").value
+    # test_branch = os.environ.get("TEST_BRANCH")
+    
+    token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
+    repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+    branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-#     %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
+    test_branch = os.environ.get("TEST_BRANCH") #TEST_SYNEXIS_TAB_FILE  TEST_BRANCH
+    branch = test_branch or branch
 
-#     # from azure.identity import DefaultAzureCredential
-#     # from azure.keyvault.secrets import SecretClient
-    
-#     # keyvault_url = os.environ.get("KEYVAULT_URL", "https://kvBelivDataProd.vault.azure.net/")
-    
-#     # credential = DefaultAzureCredential()
-#     # client = SecretClient(vault_url=keyvault_url, credential=credential)
-    
-#     # token = client.get_secret("LIBRARY-TOOLS-TOKEN").value
-#     # repo = client.get_secret("LIBRARY-TOOLS-REPO").value
-#     # branch = client.get_secret("LIBRARY-TOOLS-BRANCH").value
-#     # test_branch = os.environ.get("TEST_BRANCH")
-    
-#     # branch = test_branch or branch
-    
-#     # print(f"Installing custom library from repository: {repo}, branch: {branch}")
-#     # pip_install(f"git+https://{token}@dev.azure.com/{repo}@{branch}")
-#     # print("Custom library installed successfully!")
-    
-# except Exception as e:
-#     print(f"Error during custom library installation with Key Vault: {e}")
+    subprocess.check_call([sys.executable, "-m", "pip", "install", f"git+https://{token}@dev.azure.com/{repo}@{branch}"])
+   
+except Exception as e:
+    print(f"Error during custom library installation with Key Vault: {e}")
 
 print("Library installation script completed!")

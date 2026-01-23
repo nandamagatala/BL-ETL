@@ -37,8 +37,8 @@
     "layer": "GOLD_TXN1",
     "jobs": [
       {
-        "job_id": 540033879836015,
-        "workflow_name": "wf_gold_historical_demand_actual"
+        "job_id": 483946622815596,
+        "workflow_name": "wf_gold_ScheduledReceiptRequisition"
       },
       {
         "job_id": 65073055768898,
@@ -55,7 +55,7 @@
     ]
   },
   {
-    "layer": "GOLD_TXN",
+    "layer": "GOLD_TXN2",
     "jobs": [
       {
         "job_id": 245368066493166,
@@ -74,8 +74,8 @@
         "workflow_name": "wf_gold_part_source"
       },
       {
-        "job_id": 483946622815596,
-        "workflow_name": "wf_gold_ScheduledReceiptRequisition"
+        "job_id": 540033879836015,
+        "workflow_name": "wf_gold_historical_demand_actual"
       }
     ]
   }
