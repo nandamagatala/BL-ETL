@@ -140,6 +140,12 @@ def bronze_reader(spark, source_path, file_name, schema, incremental_column=None
                 skiprows=4
             )
 
+            if pdf is None:
+                raise RuntimeError(
+                    f"Reader returned None for file: {file_path}. "
+                    f"Check file existence, sheet name, or permissions."
+                )
+
             # Fix header: make sure all column names are strings
             pdf.columns = [str(col) for col in pdf.columns]
 
