@@ -399,7 +399,7 @@ if __name__ == "__main__":
             # "wf_silver_schedule_receipt_requisition",
             # "wf_silver_sku_producing_plant",
             # "wf_silver_synaxis_cost_per_unit",
-            "wf_gold_part_master",
+            # "wf_gold_part_master",
             # "wf_gold_site_master",
             # "wf_gold_customer_master"
             # "wf_gold_part_uom_conversion",
@@ -410,7 +410,7 @@ if __name__ == "__main__":
             # "wf_gold_partcustomer"
             # "wf_gold_historical_demand_actual",
             # "wf_gold_sellin_nocbc"
-            # "wf_gold_onhand",
+            "wf_gold_onhand",
             # "wf_gold_stockout",
             # "wf_gold_calendar_date_dim",
             # "wf_gold_supplier",
@@ -423,7 +423,7 @@ if __name__ == "__main__":
             # "wf_gold_bill_of_material"
 
         ]
-        env = "qa"             # Configurable environment
+        env = "prd"             # Configurable environment
         wait_time = 0         # Seconds gap between workflow executions
 
         # ---------------- Build batch_json dynamically ----------------
