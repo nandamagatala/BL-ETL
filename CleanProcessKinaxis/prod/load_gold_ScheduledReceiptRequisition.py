@@ -312,14 +312,23 @@ def Gold_transformer(
 
         # Step 1a: Filter for report_date between 1st and 20th of the month 
 
+        #inventory_df = (
+        # inventory_df
+        #.filter(F.dayofmonth("report_date").between(1, 20))
+        #.filter(
+        #(F.month("report_date") == F.month(F.current_date())) &
+        #(F.year("report_date") == F.year(F.current_date()))
+        # )
+        #    )
+
         inventory_df = (
          inventory_df
-        .filter(F.dayofmonth("report_date").between(1, 20))
-        .filter(
-        (F.month("report_date") == F.month(F.current_date())) &
-        (F.year("report_date") == F.year(F.current_date()))
-         )
-            )
+         .filter(F.dayofmonth("report_date").between(1, 20))
+         .filter(
+        (F.col("report_date") >= F.trunc(F.add_months(F.current_date(), -12), "YEAR")) &
+        (F.col("report_date") <= F.current_date())
+        )
+        )
 
 
         # Step 1b: Keep only latest record per Part-Site combination
@@ -369,7 +378,7 @@ def Gold_transformer(
             .filter(F.col("site") == F.col("site_value_name")) 
             .withColumn("new_type", F.lit("PO").cast("string"))
             .withColumn("line", F.lit(None).cast("string"))
-            .withColumn("status", F.lit("Planned").cast("string"))
+            .withColumn("status", F.lit("Ignore").cast("string"))
             .withColumn("partname", F.col("sku_code_custom"))
             .withColumn("requestdate", F.date_format(F.col("report_date"), "yyyyMMdd"))
             .withColumn("id", F.concat_ws("_", F.col("sku_code_custom"), F.col("client_code_custom"), F.col("requestdate")))
