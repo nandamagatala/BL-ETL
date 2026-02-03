@@ -525,9 +525,9 @@ def Gold_transformer(
         ).withColumn(
             "workflow_execution_id", lit(workflow_execution_id)
         ).withColumn(
-            "create_timestamp", current_timestamp()
+            "create_timestamp", lit(validator.get_gt_tz_now())
         ).withColumn(
-            "last_updated_timestamp", current_timestamp()
+            "last_updated_timestamp", lit(validator.get_gt_tz_now())
         ).withColumn(
             "record_key_hash", sha2(
                 concat_ws("~",
@@ -599,7 +599,7 @@ def gold_writer(df, target_table, task_execution_id: str = None, workflow_execut
                         target.unitcost = source.unitcost,
                         target.fixedleadtime = source.fixedleadtime,
                         target.target = source.target,
-                        target.last_updated_timestamp = current_timestamp(),
+                        target.last_updated_timestamp = convert_timezone('America/Guatemala', current_timestamp()),
                         target.execution_id = '{task_execution_id}',
                         target.workflow_execution_id = '{workflow_execution_id}'
                 WHEN NOT MATCHED THEN

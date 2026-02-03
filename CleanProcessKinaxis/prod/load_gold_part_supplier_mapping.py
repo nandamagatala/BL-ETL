@@ -406,8 +406,8 @@ def Gold_transformer(
          .withColumn("integration_id", lit(None).cast("string"))
          .withColumn("execution_id", lit(task_execution_id))
          .withColumn("workflow_execution_id", lit(workflow_execution_id))
-         .withColumn("create_timestamp", current_timestamp())
-         .withColumn("last_updated_timestamp", current_timestamp())
+         .withColumn("create_timestamp", lit(validator.get_gt_tz_now()))
+         .withColumn("last_updated_timestamp", lit(validator.get_gt_tz_now()))
          .withColumn(
         "record_key_hash",
         sha2(

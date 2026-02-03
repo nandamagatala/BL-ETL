@@ -136,10 +136,7 @@ def Gold_reader(spark,table_name: str = None, task_execution_id:str =None,workfl
         print("local_task_execution_id:str ", task_execution_id)
         return df
     except Exception as e:
-        GLOBALLOG.error(
-            f'{GLOBALLOG.filename} Error in Gold Reader Process of {file_name} : {str(e)}', 
-            ignore=False
-        )
+        #GLOBALLOG.error(f'{GLOBALLOG.filename} Error in Gold Reader Process of {file_name} : {str(e)}', ignore=False)
         raise e
 
 # COMMAND ----------
@@ -160,7 +157,7 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
             col("type_financial").alias("financial_type")
             ).withColumn(
                 "integration_id", col("sitevalue_name")
-            ).withColumn("execution_id", lit(task_execution_id)).withColumn("workflow_execution_id", lit(workflow_execution_id)).withColumn("create_timestamp", current_timestamp()).withColumn("last_updated_timestamp",current_timestamp()).withColumn(
+            ).withColumn("execution_id", lit(task_execution_id)).withColumn("workflow_execution_id", lit(workflow_execution_id)).withColumn("create_timestamp", lit(validator.get_gt_tz_now())).withColumn("last_updated_timestamp",lit(validator.get_gt_tz_now())).withColumn(
                 "record_key_hash", sha2(
                     concat_ws("~", "id", "sitevalue_name", "name", "cluster", "region_comercial", "region", "country", "financial_type"),
                     256
@@ -196,7 +193,7 @@ def Gold_transformer(df,task_execution_id:str =None,workflow_execution_id:str =N
         GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Transformation Process of {file_name} completed', ignore=False)
         return df
     except Exception as e:
-        GLOBALLOG.error(f'{GLOBALLOG.filename} Error during Gold transformation of {file_name}: {str(e)}', ignore=False)
+        #GLOBALLOG.error(f'{GLOBALLOG.filename} Error during Gold transformation of {file_name}: {str(e)}', ignore=False)
         raise e
 
 # COMMAND ----------
@@ -207,7 +204,7 @@ def delta_writer(df, target_table,task_execution_id:str =None,workflow_execution
                 df.write.format("delta").mode("overwrite").saveAsTable(target_table)
                 GLOBALLOG.info(f'{GLOBALLOG.filename} Gold Writer Process completed for {file_name}', ignore=False)
         except Exception as e:
-                GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
+                #GLOBALLOG.error(msg=f'Error writing to target table {target_table} :  ' + str(e), optExcInfo=True)
                 raise e
 
 # COMMAND ----------

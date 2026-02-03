@@ -823,8 +823,8 @@ def Gold_transformer(
         result_df = (
             basket_df
             .withColumn("integration_id", integration_id_expr)
-            .withColumn("create_timestamp", F.current_timestamp())
-            .withColumn("last_updated_timestamp", F.current_timestamp())
+            .withColumn("create_timestamp", lit(validator.get_gt_tz_now()))
+            .withColumn("last_updated_timestamp", lit(validator.get_gt_tz_now()))
             .withColumn("record_key_hash", F.sha2(integration_id_expr, 256))
             .select(final_columns)
             .distinct()
