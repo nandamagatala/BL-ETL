@@ -31,16 +31,11 @@ import os
 
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
+branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
  
-test_branch = os.environ.get("TEST_BRANCH")
+test_branch = None
 branch = test_branch or branch
 
-%pip install azure-storage-blob
-%pip install pandas
-%pip install fsspec
-%pip install pyarrow
-%pip install openpyxl
-%pip install fastparquet
 %pip install azure-identity azure-keyvault-secrets
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch} 
 
