@@ -27,7 +27,8 @@ def get_db_connection():
 
     server_hostname = 'adb-2702793180102599.19.azuredatabricks.net'
     http_path = '/sql/1.0/warehouses/87c4789c76dbf319'
-    token = 'dapi101b6c0e7574af7ab141618e41225e4c-3'
+    token = 'dapi709b982551df86e7f889280250839dc8-3'
+    
 
     return sql.connect(server_hostname=server_hostname, http_path=http_path, access_token=token)
 
@@ -192,7 +193,7 @@ import logging
 # --------------------------- Trigger Databricks Job -----------------------------
 def trigger_databricks_job(workflow_name: str, env: str, task_params: dict, batch_id: str):
     databricks_instance = 'https://adb-2702793180102599.19.azuredatabricks.net'
-    databricks_token = 'dapi101b6c0e7574af7ab141618e41225e4c-3'
+    databricks_token = 'dapi709b982551df86e7f889280250839dc8-3'
 
     if not databricks_instance or not databricks_token:
         raise ValueError("Databricks instance or token is missing")
@@ -386,7 +387,7 @@ if __name__ == "__main__":
     try:
         # ---------------- Configurable Parameters ----------------
         workflow_list = [
-            # "wf_bronze_schedule_receipt_requisition"
+            "wf_bronze_schedule_receipt_requisition"
             # "wf_bronze_sku_producing_plant"
             # "wf_bronze_synaxis_cost_per_unit",
             # "wf_silver_bill_of_material",
@@ -410,7 +411,7 @@ if __name__ == "__main__":
             # "wf_gold_partcustomer"
             # "wf_gold_historical_demand_actual",
             # "wf_gold_sellin_nocbc"
-            "wf_gold_onhand",
+            # "wf_gold_onhand",
             # "wf_gold_stockout",
             # "wf_gold_calendar_date_dim",
             # "wf_gold_supplier",
@@ -423,7 +424,7 @@ if __name__ == "__main__":
             # "wf_gold_bill_of_material"
 
         ]
-        env = "prd"             # Configurable environment
+        env = "qa"             # Configurable environment
         wait_time = 0         # Seconds gap between workflow executions
 
         # ---------------- Build batch_json dynamically ----------------
