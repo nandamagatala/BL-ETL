@@ -44,7 +44,7 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
  
-test_branch = None
+test_branch = os.environ.get("TEST_BRANCH")
 branch = test_branch or branch
  
 %pip install azure-identity azure-keyvault-secrets
