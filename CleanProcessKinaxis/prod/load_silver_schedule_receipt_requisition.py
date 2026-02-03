@@ -25,6 +25,10 @@ sku_equivalence_matrix = dbutils.widgets.get("sku_equivalence_matrix")
 
 # COMMAND ----------
 
+import os
+
+# COMMAND ----------
+
 token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
@@ -37,7 +41,6 @@ branch = test_branch or branch
 # COMMAND ----------
 
 import sys
-import os
 import re
 from ETLReusable import ETLPipeline
 from validation_utils import ValidationUtils
