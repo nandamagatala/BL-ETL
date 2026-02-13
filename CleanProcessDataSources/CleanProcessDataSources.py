@@ -58,7 +58,7 @@ log_file = os.environ.get("LOG_FILE")
 # COMMAND ----------
 
 # Path a la información extraída por la Logic App
-base_path = "creado_interno/fuentes_oficiales/"
+base_path = os.environ.get("BASE_PATH")
 
 # COMMAND ----------
 
@@ -120,12 +120,18 @@ report_date = report_date.strftime("%Y-%m-%d")
 
 # COMMAND ----------
 
+# Nombre de la hoja a leer o escribir del listado de fuentes oficiales
+sheet_name = os.environ.get("SHEET_NAME")
+
+# COMMAND ----------
+
 # Descarga del dataframe desde el blob
-df = azure_connection.download_file_to_dataframe(in_container, dataset_path, sheet_name="TotalBeliv")
+df = azure_connection.download_file_to_dataframe(in_container, dataset_path, sheet_name=sheet_name)
 
 # COMMAND ----------
 
 # Instancia del dataframe en Spark para su limpieza y procesamiento
+df = df.astype({col: "string" for col in df.select_dtypes(include="object").columns})
 df = spark.createDataFrame(df)
 
 # COMMAND ----------
@@ -145,12 +151,9 @@ rename_dict = {
     "Obsoleta": "obsolete",
     "Tipo de Fuente": "source_type",
     "Governance Quality": "governance_quality",
-    "Contacto Tecnico": "technical_contact",
-    "Contacto Funcional": "functional_contact",
     "Comment": "comment",
-    "URL FLUJO": "url_flow",
-    "RecomendacionTecnica": "recommendation",
-    "USO Oficial": "official_use"
+    "USO Oficial": "official_use",
+    "Consultas Databricks": "calculated_usage",
 }
 
 # COMMAND ----------
@@ -168,9 +171,6 @@ columns_to_upper = [
     "functional_source",
     "raw_tab",
     "source_type",
-    "technical_contact",
-    "functional_contact",
-    "recommendation",
 ]
 
 # COMMAND ----------
