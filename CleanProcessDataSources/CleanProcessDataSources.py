@@ -151,6 +151,8 @@ rename_dict = {
     "Obsoleta": "obsolete",
     "Tipo de Fuente": "source_type",
     "Governance Quality": "governance_quality",
+    "Contacto Técnico": "technical_contact",
+    "Contacto Funcional": "functional_contact",
     "Comment": "comment",
     "USO Oficial": "official_use",
     "Consultas Databricks": "calculated_usage",
@@ -171,6 +173,8 @@ columns_to_upper = [
     "functional_source",
     "raw_tab",
     "source_type",
+    "technical_contact",
+    "functional_contact",
 ]
 
 # COMMAND ----------
