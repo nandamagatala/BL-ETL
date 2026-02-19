@@ -113,8 +113,10 @@ token = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-TOKEN')
 repo = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-REPO')
 branch = dbutils.secrets.get(scope='kvBelivDataProd', key='LIBRARY-TOOLS-BRANCH')
 
-test_branch = os.environ.get("TEST_BRANCH")
-branch = test_branch or branch
+# test_branch = os.environ.get("TEST_BRANCH")
+# branch = test_branch or branch
+
+branch = "test_synexis"
 
 %pip install git+https://{token}@dev.azure.com/{repo}@{branch}
 
@@ -147,17 +149,34 @@ class Settings():
         try:
             self.env_mode = dbutils.widgets.get('ENV_MODE')
         except:
-            self.env_mode = "kvBelivDataProd" if env.lower() == "prd" else "kvBelivDataDev"
-            self.storage_env_mode = "kvBelivDataProd" if env.lower() == "prd" or "qa" else "kvBelivDataDev"
-
+            self.env_mode = (
+                "kvBelivDataProd" if env.lower() == "prd"
+                else "kvBelivDataQa" if env.lower() == "qa"
+                else "kvBelivDataDev"
+                )
+            
+        # self.env_mode_lower =  "kvBelivDataDev"
 
         # STORAGE CLOUD
-        self.DLBELIVDATA_NAME           = dbutils.secrets.get(scope=self.storage_env_mode, key='DLBELIVDATA-NAME')
-        self.DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=self.storage_env_mode, key='DLBELIVDATA-KEY-CONNECTION')
-        self.DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=self.storage_env_mode, key='DLBELIVDATA-CONNECTION')
+        self.DLBELIVDATA_NAME           = dbutils.secrets.get(scope=self.env_mode, key='DLBELIVDATA-NAME')
+        self.DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=self.env_mode, key='DLBELIVDATA-KEY-CONNECTION')
+        self.DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=self.env_mode, key='DLBELIVDATA-CONNECTION')
         self.SFTP_USERNAME = dbutils.secrets.get(scope=self.env_mode, key='SFTP-KINAXYS-USERNAME')
         self.SFTP_PASSWORD = dbutils.secrets.get(scope=self.env_mode, key='SFTP-KYNAXYS-PASSWORD')
 
+        if self.env_mode == "kvBelivDataProd":
+            self.SFTP_SERVER = os.environ.get('PROD_KINAXIS_SFTP_SERVER')
+            self.SFTP_PORT = os.environ.get('PROD_KINAXIS_SFTP_PORT')
+            self.STORAGE_ACCOUNT = os.environ.get('PROD_STORAGE_ACCOUNT')
+        elif self.env_mode == "kvBelivDataQa":
+            self.SFTP_SERVER = os.environ.get('DEV_KINAXIS_SFTP_SERVER')
+            self.SFTP_PORT = os.environ.get('DEV_KINAXIS_SFTP_PORT')
+            self.STORAGE_ACCOUNT = os.environ.get('QA_STORAGE_ACCOUNT')
+        else:
+            self.SFTP_SERVER = os.environ.get('DEV_KINAXIS_SFTP_SERVER')
+            self.SFTP_PORT = os.environ.get('DEV_KINAXIS_SFTP_PORT')
+            self.STORAGE_ACCOUNT = os.environ.get('DEV_STORAGE_ACCOUNT')
+        
         # CONTAINER
         self.CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
         self.PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
@@ -165,16 +184,43 @@ class Settings():
         self.LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
         self.LOG_FILE      = os.environ.get('LOG_FILE')
         self.SYNEXYS_CONTAINER_NAME = "synexys"
-        # self.STORAGE_ACCOUNT = os.environ.get('DEV_STORAGE_ACCOUNT')
 
-        if self.env_mode == "kvBelivDataProd":
-            self.SFTP_SERVER = os.environ.get('PROD_KINAXIS_SFTP_SERVER')
-            self.SFTP_PORT = os.environ.get('PROD_KINAXIS_SFTP_PORT')
-            self.STORAGE_ACCOUNT = os.environ.get('PROD_STORAGE_ACCOUNT')
-        else:
-            self.SFTP_SERVER = os.environ.get('DEV_KINAXIS_SFTP_SERVER')
-            self.SFTP_PORT = os.environ.get('DEV_KINAXIS_SFTP_PORT')
-            self.STORAGE_ACCOUNT = os.environ.get('DEV_STORAGE_ACCOUNT')
+# COMMAND ----------
+
+# class Settings():
+#     def __init__(self):
+#     # ENVIRONMENT
+#         try:
+#             self.env_mode = dbutils.widgets.get('ENV_MODE')
+#         except:
+#             self.env_mode = "kvBelivDataProd" if env.lower() == "prd" else "kvBelivDataDev"
+#             self.storage_env_mode = "kvBelivDataProd" if env.lower() == "prd" or "qa" else "kvBelivDataDev"
+
+
+#         # STORAGE CLOUD
+#         self.DLBELIVDATA_NAME           = dbutils.secrets.get(scope=self.storage_env_mode, key='DLBELIVDATA-NAME')
+#         self.DLBELIVDATA_KEY_CONNECTION = dbutils.secrets.get(scope=self.storage_env_mode, key='DLBELIVDATA-KEY-CONNECTION')
+#         self.DLBELIVDATA_CONNECTION     = dbutils.secrets.get(scope=self.storage_env_mode, key='DLBELIVDATA-CONNECTION')
+#         self.SFTP_USERNAME = dbutils.secrets.get(scope=self.env_mode, key='SFTP-KINAXYS-USERNAME')
+#         self.SFTP_PASSWORD = dbutils.secrets.get(scope=self.env_mode, key='SFTP-KYNAXYS-PASSWORD')
+
+#         # CONTAINER
+#         self.CRUDOS_CONTAINER_NAME     = os.environ.get('CRUDOS_CONTAINER_NAME')
+#         self.PROCESADOS_CONTAINER_NAME = os.environ.get('PROCESADOS_CONTAINER_NAME')
+#         # LOG
+#         self.LOG_CONTAINER = os.environ.get('LOG_CONTAINER')
+#         self.LOG_FILE      = os.environ.get('LOG_FILE')
+#         self.SYNEXYS_CONTAINER_NAME = "synexys"
+#         # self.STORAGE_ACCOUNT = os.environ.get('DEV_STORAGE_ACCOUNT')
+
+#         if self.env_mode == "kvBelivDataProd":
+#             self.SFTP_SERVER = os.environ.get('PROD_KINAXIS_SFTP_SERVER')
+#             self.SFTP_PORT = os.environ.get('PROD_KINAXIS_SFTP_PORT')
+#             self.STORAGE_ACCOUNT = os.environ.get('PROD_STORAGE_ACCOUNT')
+#         else:
+#             self.SFTP_SERVER = os.environ.get('DEV_KINAXIS_SFTP_SERVER')
+#             self.SFTP_PORT = os.environ.get('DEV_KINAXIS_SFTP_PORT')
+#             self.STORAGE_ACCOUNT = os.environ.get('DEV_STORAGE_ACCOUNT')
         
 
 # COMMAND ----------
