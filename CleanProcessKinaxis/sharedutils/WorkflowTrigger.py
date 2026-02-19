@@ -387,7 +387,7 @@ if __name__ == "__main__":
     try:
         # ---------------- Configurable Parameters ----------------
         workflow_list = [
-            "wf_bronze_schedule_receipt_requisition"
+            #"wf_bronze_schedule_receipt_requisition"
             # "wf_bronze_sku_producing_plant"
             # "wf_bronze_synaxis_cost_per_unit",
             # "wf_silver_bill_of_material",
@@ -403,7 +403,7 @@ if __name__ == "__main__":
             # "wf_gold_part_master",
             # "wf_gold_site_master",
             # "wf_gold_customer_master"
-            # "wf_gold_part_uom_conversion",
+           "wf_gold_part_uom_conversion",
             # "wf_gold_currency_conversion_actual",
             # "wf_gold_currency_conversion_forecast",
             # "wf_gold_unit_of_measure",
@@ -424,7 +424,7 @@ if __name__ == "__main__":
             # "wf_gold_bill_of_material"
 
         ]
-        env = "qa"             # Configurable environment
+        env = "dev"             # Configurable environment
         wait_time = 0         # Seconds gap between workflow executions
 
         # ---------------- Build batch_json dynamically ----------------
