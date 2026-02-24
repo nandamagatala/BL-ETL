@@ -139,6 +139,7 @@ dict_nielsen_beliv = {
             # variantes de la columna "segment"
             "segmento-6":["segment",str],
             "segmento-4":["segment",str],
+            "segmentos":["segment",str], # versión para, cam/aguas
             "segmento":["segment",str], # versión para, beliv_ecuador/gaseosas
             "aguas":["segment",str], # versión para, beliv_ecuador/aguas
             "bebidas energeticas":["segment",str], #versión para, beliv_ecuador/energia
