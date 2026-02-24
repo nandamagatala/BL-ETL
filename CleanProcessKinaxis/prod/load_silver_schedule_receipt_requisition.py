@@ -5,6 +5,7 @@ dbutils.widgets.text("task_name", "")
 dbutils.widgets.dropdown("is_first_task", "false", ["true", "false"])
 dbutils.widgets.dropdown("is_last_task", "false", ["true", "false"])
 dbutils.widgets.text("source_path", "")
+dbutils.widgets.text("bronze_schedule_receipt_requisition", "")
 dbutils.widgets.text("file_name", "")
 dbutils.widgets.text("target_table", "")
 dbutils.widgets.text("client_equivalence_matrix", "")
@@ -18,6 +19,7 @@ task_name = dbutils.widgets.get("task_name")
 is_first_task = dbutils.widgets.get("is_first_task") == "true"
 is_last_task = dbutils.widgets.get("is_last_task") == "true"
 source_path = dbutils.widgets.get("source_path")
+bronze_schedule_receipt_requisition = dbutils.widgets.get("bronze_schedule_receipt_requisition")
 file_name = dbutils.widgets.get("file_name")
 target_table = dbutils.widgets.get("target_table")
 client_equivalence_matrix = dbutils.widgets.get("client_equivalence_matrix")
@@ -134,41 +136,16 @@ print(settings.CRUDOS_CONTAINER_NAME)
 
 # COMMAND ----------
 
-def silver_reader(spark, source_path, file_name, schema, incremental_column=None, last_run_timestamp=None, 
-                  task_execution_id:str =None, workflow_execution_id:str =None):
+def silver_reader(spark, table_name: str = None, incremental_column=None, last_run_timestamp=None, 
+                  task_execution_id: str = None, workflow_execution_id: str = None):
     GLOBALLOG.info(f'{GLOBALLOG.filename} Silver Reader Process started', ignore=False)
+    print(source_path, settings.CRUDOS_CONTAINER_NAME)
     try:
-        files = azure_conn.lista_blobs(settings.CRUDOS_CONTAINER_NAME, basePath=source_path, extension='.xlsx')
-        if (source_path + file_name) in files:
-            file_path = source_path + file_name
-            df = azure_conn.download_file_to_dataframe(
-                container=settings.CRUDOS_CONTAINER_NAME,
-                path=file_path,
-                sheet_name='Hoja1', 
-                skiprows=1             
-            )
-
-            df.columns = [str(col) for col in df.columns]
-            for col in df.columns:
-                if df[col].dtype == 'object':
-                    df[col] = df[col].astype(str).replace('nan', None)
-
-            for field in schema.fields:
-                if field.name in df.columns and isinstance(field.dataType, StringType):
-                    df[field.name] = df[field.name].astype(str)
-
-            # Convert pandas DataFrame to Spark DataFrame
-            df = spark.createDataFrame(df, schema=schema)
-            count = df.count()
-            GLOBALLOG.info(f'{GLOBALLOG.filename} Silver Reader Process completed with count {count}', ignore=False)
-            # display(df)
-            return df
-    except FileNotFoundError as fnf_err:
-        # GLOBALLOG.error(msg=f'File not found error: {fnf_err}', optExcInfo=True)
-        raise fnf_err
-
+        df = spark.table(table_name)
+        GLOBALLOG.info(f'{GLOBALLOG.filename} Silver Reader Process of completed', ignore=False)
+        return df
     except Exception as e:
-        # GLOBALLOG.error(msg=f'Error reading file {source_path} / {file_name} :  ' + str(e), optExcInfo=True)
+        # GLOBALLOG.error(f'{GLOBALLOG.filename} Gold Reader Process failed for {table_name}', ignore=False)
         raise e
 
 # COMMAND ----------
@@ -241,19 +218,7 @@ def silver_transformer(df,client_equivalence_matrix:str = None ,sku_equivalence_
     GLOBALLOG.info(f'{GLOBALLOG.filename} Silver Transormation Process started', ignore=False)
     try:
         # Carefully alias each trimmed column to its correct name
-        base_df = df.select(
-            trim(col("sku_code")).alias("sku_code"),
-            trim(col("sku_description")).alias("sku_description"),
-            trim(col("client_code")).alias("client_code"),
-            trim(col("client_name")).alias("client_name"),
-            trim(col("id_producing_plant ")).alias("id_producing_plant"), 
-            trim(col("producing_plant")).alias("producing_plant"),
-            trim(col("Type")).alias("type"),
-            trim(col("MOQ")).alias("moq"),
-            trim(col("Lead time")).alias("lead_time"),
-            trim(col("Safety Stock")).alias("safety_stock"),
-            trim(col("Ratio")).alias("ratio")
-        )
+        base_df = df
 
         melted_df = base_df.selectExpr("sku_code", "sku_description", "client_code", "client_name", "id_producing_plant","producing_plant","type","moq","lead_time","safety_stock","ratio")
 
@@ -313,23 +278,6 @@ def delta_writer(df, target_table, task_execution_id: str = None, workflow_execu
 
 # COMMAND ----------
 
-schedule_receipt_schema = (
-    StructType()
-    .add("sku_code",            StringType(),  True)
-    .add("sku_description",       StringType(),  True)
-    .add("client_code",               StringType(),  True)
-    .add("client_name",        StringType(),  True)
-    .add("id_producing_plant ",              StringType(),  True)
-    .add("producing_plant",           StringType(),  True)
-    .add("Type",           StringType(),  True)
-    .add("MOQ",            StringType(),  True)
-    .add("Lead time",            StringType(),  True)
-    .add("Safety Stock",            StringType(),  True)
-    .add("Ratio",            StringType(),  True)
-)
-
-# COMMAND ----------
-
 pipeline = ETLPipeline(
     spark=spark,
     globallog= GLOBALLOG,
@@ -342,11 +290,7 @@ pipeline = ETLPipeline(
     transformer=silver_transformer,
     writer=delta_writer,
     reader_kwargs={
-        "source_path": source_path,
-        "file_name": file_name,
-        "schema": schedule_receipt_schema,
-        "incremental_column": None,
-        "last_run_timestamp": None
+         "table_name": bronze_schedule_receipt_requisition
     },
     transformer_kwargs={"client_equivalence_matrix": client_equivalence_matrix, 
                         "sku_equivalence_matrix": sku_equivalence_matrix},
